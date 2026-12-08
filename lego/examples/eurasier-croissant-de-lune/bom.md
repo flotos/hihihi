@@ -1,28 +1,28 @@
 # Pièces — Eurasier croissant de lune
 
-**699 pièces, 66 références**
+**700 pièces, 66 références**
 
 | Qté | Pièce | Couleur | BrickLink | Élément LEGO | Sets | Dernière année |
 |---:|---|---|---|---|---:|---:|
 | 67 | Brick 1 x 1 (`brick_1x1`) | Dark Orange | 3005 / 68 | 6254484 | 110 | 2026 |
-| 57 | Brick 1 x 2 (`brick_1x2`) | Dark Orange | 3004 / 68 | 4579659 | 126 | 2026 |
+| 56 | Brick 1 x 2 (`brick_1x2`) | Dark Orange | 3004 / 68 | 4579659 | 126 | 2026 |
+| 47 | Brick 1 x 3 (`brick_1x3`) | Dark Orange | 3622 / 68 | 6263221 | 49 | 2026 |
 | 47 | Slope Brick 45 2 x 1 (`slope_45_2x1`) | Dark Orange | 3040 / 68 | 6069259 | 62 | 2026 |
-| 44 | Brick 1 x 3 (`brick_1x3`) | Dark Orange | 3622 / 68 | 6263221 | 49 | 2026 |
 | 33 | Brick 1 x 3 (`brick_1x3`) | Tan | 3622 / 2 | 4162465 | 371 | 2026 |
-| 32 | Brick 1 x 4 (`brick_1x4`) | Dark Orange | 3010 / 68 | 6223040 | 65 | 2026 |
+| 33 | Brick 1 x 4 (`brick_1x4`) | Dark Orange | 3010 / 68 | 6223040 | 65 | 2026 |
 | 27 | Brick 2 x 3 (`brick_2x3`) | Dark Orange | 3002 / 68 | 6536259 | 13 | 2026 |
 | 22 | Brick 1 x 1 (`brick_1x1`) | Tan | 3005 / 2 | 4113915 | 521 | 2026 |
 | 21 | Brick 1 x 1 (`brick_1x1`) | Medium Nougat | 3005 / 150 | 6057986 | 251 | 2026 |
 | 19 | Brick 1 x 2 (`brick_1x2`) | Medium Nougat | 3004 / 150 | 4569382 | 220 | 2026 |
 | 19 | Brick 2 x 4 (`brick_2x4`) | Dark Orange | 3001 / 68 | 6487946 | 23 | 2026 |
 | 19 | Brick 2 x 4 (`brick_2x4`) | Tan | 3001 / 2 | 4114319 | 375 | 2026 |
-| 17 | Brick 1 x 3 (`brick_1x3`) | Medium Nougat | 3622 / 150 | 6192922 | 78 | 2026 |
 | 17 | Brick 2 x 3 (`brick_2x3`) | Tan | 3002 / 2 | 4159739 | 245 | 2026 |
 | 16 | Brick 1 x 4 (`brick_1x4`) | Tan | 3010 / 2 | 4113916 | 492 | 2026 |
 | 16 | Slope Brick 45 2 x 1 (`slope_45_2x1`) | Medium Nougat | 3040 / 150 | 6058135 | 55 | 2026 |
+| 15 | Brick 1 x 3 (`brick_1x3`) | Medium Nougat | 3622 / 150 | 6192922 | 78 | 2026 |
+| 15 | Slope Brick 45 2 x 2 (`slope_45_2x2`) | Dark Orange | 3039 / 68 | 6248859 | 37 | 2026 |
 | 15 | Tile 1 x 1 with Groove (`tile_1x1`) | Dark Orange | 3070 / 68 | 6143431 | 87 | 2026 |
 | 14 | Brick 2 x 6 (`brick_2x6`) | Dark Orange | 2456 / 68 | 6511224 | 6 | 2026 |
-| 14 | Slope Brick 45 2 x 2 (`slope_45_2x2`) | Dark Orange | 3039 / 68 | 6248859 | 37 | 2026 |
 | 14 | Slope Brick 45 2 x 2 Inverted with Flat Bottom Pin with Inner Stopper Ring (`slope_45_2x2_inv`) | Dark Orange | 3660 / 68 | 6187575 | 25 | 2026 |
 | 11 | Brick 1 x 2 (`brick_1x2`) | Tan | 3004 / 2 | 4109995 | 697 | 2026 |
 | 10 | Tile 1 x 1 with Groove (`tile_1x1`) | Medium Nougat | 3070 / 150 | 6177146 | 126 | 2026 |
@@ -35,10 +35,10 @@
 | 6 | Brick 1 x 2 (`brick_1x2`) | Dark Brown | 3004 / 120 | 6058257 | 54 | 2026 |
 | 6 | Brick 2 x 4 (`brick_2x4`) | Medium Nougat | 3001 / 150 | 6135191 | 94 | 2026 |
 | 6 | Slope Brick 45 2 x 1 (`slope_45_2x1`) | Tan | 3040 / 2 | 4121972 | 261 | 2026 |
-| 6 | Tile 1 x 2 with Groove (`tile_1x2`) | Dark Orange | 3069 / 68 | 4614158 | 165 | 2026 |
 | 5 | Brick 2 x 6 (`brick_2x6`) | Tan | 2456 / 2 | 4181134 | 218 | 2026 |
 | 5 | Slope Brick 45 2 x 2 Inverted with Flat Bottom Pin with Inner Stopper Ring (`slope_45_2x2_inv`) | Dark Bluish Gray | 3660 / 85 | 6622623 | 465 | 2026 |
 | 5 | Tile 1 x 1 with Groove (`tile_1x1`) | Tan | 3070 / 2 | 4125253 | 366 | 2026 |
+| 5 | Tile 1 x 2 with Groove (`tile_1x2`) | Dark Orange | 3069 / 68 | 4614158 | 165 | 2026 |
 | 4 | Plate 1 x 1 (`plate_1x1`) | Black | 3024 / 11 | 302426 | 1461 | 2026 |
 | 4 | Slope Brick 45 2 x 1 (`slope_45_2x1`) | Dark Brown | 3040 / 120 | 4518557 | 80 | 2026 |
 | 4 | Tile 1 x 3 (`tile_1x3`) | Tan | 63864 / 2 | 6131896 | 199 | 2026 |

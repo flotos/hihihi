@@ -142,9 +142,10 @@ const cut = courseAt(17.6)
 for (let c = cut; c < COURSES; c++)
   for (let y = Y0; y <= YB; y++) for (let x = 20; x <= X1; x++) if (get(x, y, c) === 'hindFar') put(null, x, y, c)
 const HOCK: [number, number, number, Region][] = [
-  [cut, 25, 28, 'hindFar'], // le genou pointe vers l'intérieur
-  [cut + 1, 26, 29, 'hindFar'], [cut + 2, 26, 29, 'hindFar'], // le talon pointe vers l'extérieur, en coin
-  [cut + 3, 26, 27, 'pawHindFar'], [cut + 4, 26, 27, 'pawHindFar'], [cut + 5, 26, 27, 'pawHindFar'],
+  [cut, 25, 28, 'hindFar'],
+  [cut + 1, 25, 29, 'hindFar'], [cut + 2, 25, 29, 'hindFar'], // le talon pointe vers l'extérieur, en coin
+  // Le canon puis le pied : le bord intérieur reste d'aplomb, l'extérieur rentre en pente jusqu'à la pointe.
+  [cut + 3, 25, 27, 'hindFar'], [cut + 4, 25, 26, 'pawHindFar'], [cut + 5, 25, 26, 'pawHindFar'],
 ]
 for (const [c, xa, xb, r] of HOCK) for (let x = xa; x <= xb; x++) for (const y of [-2, -1, 0]) put(r, x, y, c)
 
@@ -315,7 +316,7 @@ b.sculpt({
   voxel: (x, y, z) => plateColors.get(`${x},${y},${z}`) ?? colors.get(`${x},${y},${Math.floor(z / 3)}`) ?? null,
   // Pas de pente vers le mur (le dos reste plan), ni sous les oreilles, ni sur les bouts de pattes, ni autour des yeux.
   // Pas de pente en travers sur le museau : elle ne tomberait que d'un côté et le rendrait dissymétrique.
-  smooth: (x, y, z, dx, dy) => dy !== 1 && (z === 0 || !!get(x, y, Math.floor(z / 3) - 1)) && !(get(x, y, Math.floor(z / 3)) === 'pawHindFar' && dx !== -1) && !(dx !== 0 && get(x, y, Math.floor(z / 3)) === 'muzzle') && !underEar(x, y, z) && !flat.has(`${x},${y},${Math.floor(z / 3)}`) && !(dy === -1 && Math.floor(z / 3) <= EYE_C + 1 && Math.floor(z / 3) >= NOSE_C - 1 && Math.abs(x - HEAD[0]) <= 2 && get(x, y, Math.floor(z / 3)) === 'head' && y < -5) && !(Math.floor(z / 3) === EYE_C + 1 && get(x, y, EYE_C + 1) === 'head' && dy === -1),
+  smooth: (x, y, z, dx, dy) => dy !== 1 && (z === 0 || !!get(x, y, Math.floor(z / 3) - 1)) && !(['pawHindFar', 'hindFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && Math.floor(z / 3) >= cut + 3 && dx !== 1) && !(dx !== 0 && get(x, y, Math.floor(z / 3)) === 'muzzle') && !underEar(x, y, z) && !flat.has(`${x},${y},${Math.floor(z / 3)}`) && !(dy === -1 && Math.floor(z / 3) <= EYE_C + 1 && Math.floor(z / 3) >= NOSE_C - 1 && Math.abs(x - HEAD[0]) <= 2 && get(x, y, Math.floor(z / 3)) === 'head' && y < -5) && !(Math.floor(z / 3) === EYE_C + 1 && get(x, y, EYE_C + 1) === 'head' && dy === -1),
   // Dessous du croissant : des pentes inversées à la place des marches, sauf contre le mur et sur le museau et les bouts de pattes.
   smoothUnder: (x, y, z, dx, dy) => dy !== 1 && !['muzzle', 'paw', 'pawFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && !flat.has(`${x},${y},${Math.floor(z / 3)}`),
 })
