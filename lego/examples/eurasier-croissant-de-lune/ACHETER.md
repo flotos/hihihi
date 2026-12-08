@@ -1,6 +1,6 @@
 # Acheter les pièces — Eurasier croissant de lune
 
-614 pièces, 48 références. Trois fichiers prêts à importer ; le paiement reste à faire à la main sur le site choisi.
+622 pièces, 48 références. Trois fichiers prêts à importer ; le paiement reste à faire à la main sur le site choisi.
 
 ## Option A — BrickLink (neuf ou occasion, le plus complet)
 

@@ -1,0 +1,478 @@
+{
+ "name": "Tour de guet",
+ "description": "Exemple au format JSON (celui des outils MCP) : une petite tour grise à toit bleu foncé.",
+ "placements": [
+  {
+   "part": "plate_8x8",
+   "color": "dark_gray",
+   "x": 0,
+   "y": 0,
+   "z": 0,
+   "rot": 0
+  },
+  {
+   "part": "brick_1x6",
+   "color": "light_gray",
+   "x": 1,
+   "y": 1,
+   "z": 1,
+   "rot": 90
+  },
+  {
+   "part": "brick_1x1",
+   "color": "light_gray",
+   "x": 2,
+   "y": 1,
+   "z": 1,
+   "rot": 0
+  },
+  {
+   "part": "brick_1x2",
+   "color": "light_gray",
+   "x": 5,
+   "y": 1,
+   "z": 1,
+   "rot": 0
+  },
+  {
+   "part": "brick_1x4",
+   "color": "light_gray",
+   "x": 6,
+   "y": 2,
+   "z": 1,
+   "rot": 90
+  },
+  {
+   "part": "brick_1x4",
+   "color": "light_gray",
+   "x": 2,
+   "y": 6,
+   "z": 1,
+   "rot": 0
+  },
+  {
+   "part": "brick_1x1",
+   "color": "light_gray",
+   "x": 6,
+   "y": 6,
+   "z": 1,
+   "rot": 0
+  },
+  {
+   "part": "brick_1x2",
+   "color": "light_gray",
+   "x": 1,
+   "y": 1,
+   "z": 4,
+   "rot": 0
+  },
+  {
+   "part": "brick_1x1",
+   "color": "light_gray",
+   "x": 5,
+   "y": 1,
+   "z": 4,
+   "rot": 0
+  },
+  {
+   "part": "brick_1x6",
+   "color": "light_gray",
+   "x": 6,
+   "y": 1,
+   "z": 4,
+   "rot": 90
+  },
+  {
+   "part": "brick_1x4",
+   "color": "light_gray",
+   "x": 1,
+   "y": 2,
+   "z": 4,
+   "rot": 90
+  },
+  {
+   "part": "brick_1x4",
+   "color": "light_gray",
+   "x": 1,
+   "y": 6,
+   "z": 4,
+   "rot": 0
+  },
+  {
+   "part": "brick_1x1",
+   "color": "light_gray",
+   "x": 5,
+   "y": 6,
+   "z": 4,
+   "rot": 0
+  },
+  {
+   "part": "brick_1x6",
+   "color": "light_gray",
+   "x": 1,
+   "y": 1,
+   "z": 7,
+   "rot": 90
+  },
+  {
+   "part": "brick_1x1",
+   "color": "light_gray",
+   "x": 2,
+   "y": 1,
+   "z": 7,
+   "rot": 0
+  },
+  {
+   "part": "brick_1x2",
+   "color": "light_gray",
+   "x": 5,
+   "y": 1,
+   "z": 7,
+   "rot": 0
+  },
+  {
+   "part": "brick_1x4",
+   "color": "light_gray",
+   "x": 6,
+   "y": 2,
+   "z": 7,
+   "rot": 90
+  },
+  {
+   "part": "brick_1x4",
+   "color": "light_gray",
+   "x": 2,
+   "y": 6,
+   "z": 7,
+   "rot": 0
+  },
+  {
+   "part": "brick_1x1",
+   "color": "light_gray",
+   "x": 6,
+   "y": 6,
+   "z": 7,
+   "rot": 0
+  },
+  {
+   "part": "brick_1x6",
+   "color": "light_gray",
+   "x": 1,
+   "y": 1,
+   "z": 10,
+   "rot": 0
+  },
+  {
+   "part": "brick_1x1",
+   "color": "light_gray",
+   "x": 1,
+   "y": 2,
+   "z": 10,
+   "rot": 0
+  },
+  {
+   "part": "brick_1x1",
+   "color": "light_gray",
+   "x": 6,
+   "y": 2,
+   "z": 10,
+   "rot": 0
+  },
+  {
+   "part": "brick_1x1",
+   "color": "light_gray",
+   "x": 1,
+   "y": 5,
+   "z": 10,
+   "rot": 0
+  },
+  {
+   "part": "brick_1x2",
+   "color": "light_gray",
+   "x": 6,
+   "y": 5,
+   "z": 10,
+   "rot": 90
+  },
+  {
+   "part": "brick_1x4",
+   "color": "light_gray",
+   "x": 1,
+   "y": 6,
+   "z": 10,
+   "rot": 0
+  },
+  {
+   "part": "brick_1x1",
+   "color": "light_gray",
+   "x": 5,
+   "y": 6,
+   "z": 10,
+   "rot": 0
+  },
+  {
+   "part": "brick_1x2",
+   "color": "light_gray",
+   "x": 1,
+   "y": 1,
+   "z": 13,
+   "rot": 90
+  },
+  {
+   "part": "brick_1x4",
+   "color": "light_gray",
+   "x": 2,
+   "y": 1,
+   "z": 13,
+   "rot": 0
+  },
+  {
+   "part": "brick_1x2",
+   "color": "light_gray",
+   "x": 6,
+   "y": 1,
+   "z": 13,
+   "rot": 90
+  },
+  {
+   "part": "brick_1x2",
+   "color": "light_gray",
+   "x": 1,
+   "y": 5,
+   "z": 13,
+   "rot": 90
+  },
+  {
+   "part": "brick_1x2",
+   "color": "light_gray",
+   "x": 6,
+   "y": 5,
+   "z": 13,
+   "rot": 90
+  },
+  {
+   "part": "brick_1x4",
+   "color": "light_gray",
+   "x": 2,
+   "y": 6,
+   "z": 13,
+   "rot": 0
+  },
+  {
+   "part": "brick_1x6",
+   "color": "light_gray",
+   "x": 1,
+   "y": 1,
+   "z": 16,
+   "rot": 0
+  },
+  {
+   "part": "brick_1x4",
+   "color": "light_gray",
+   "x": 1,
+   "y": 2,
+   "z": 16,
+   "rot": 90
+  },
+  {
+   "part": "brick_1x4",
+   "color": "light_gray",
+   "x": 6,
+   "y": 2,
+   "z": 16,
+   "rot": 90
+  },
+  {
+   "part": "brick_1x6",
+   "color": "light_gray",
+   "x": 1,
+   "y": 6,
+   "z": 16,
+   "rot": 0
+  },
+  {
+   "part": "plate_8x8",
+   "color": "dark_gray",
+   "x": 0,
+   "y": 0,
+   "z": 19,
+   "rot": 0
+  },
+  {
+   "part": "slope_45_2x4",
+   "color": "dark_blue",
+   "x": 0,
+   "y": 0,
+   "z": 20,
+   "rot": 270
+  },
+  {
+   "part": "slope_45_2x4",
+   "color": "dark_blue",
+   "x": 0,
+   "y": 4,
+   "z": 20,
+   "rot": 270
+  },
+  {
+   "part": "slope_45_2x4",
+   "color": "dark_blue",
+   "x": 6,
+   "y": 0,
+   "z": 20,
+   "rot": 90
+  },
+  {
+   "part": "slope_45_2x4",
+   "color": "dark_blue",
+   "x": 6,
+   "y": 4,
+   "z": 20,
+   "rot": 90
+  },
+  {
+   "part": "brick_1x4",
+   "color": "light_gray",
+   "x": 2,
+   "y": 0,
+   "z": 20,
+   "rot": 0
+  },
+  {
+   "part": "brick_1x4",
+   "color": "light_gray",
+   "x": 2,
+   "y": 7,
+   "z": 20,
+   "rot": 0
+  },
+  {
+   "part": "slope_45_2x2",
+   "color": "dark_blue",
+   "x": 1,
+   "y": 0,
+   "z": 23,
+   "rot": 270
+  },
+  {
+   "part": "slope_45_2x4",
+   "color": "dark_blue",
+   "x": 1,
+   "y": 2,
+   "z": 23,
+   "rot": 270
+  },
+  {
+   "part": "slope_45_2x2",
+   "color": "dark_blue",
+   "x": 1,
+   "y": 6,
+   "z": 23,
+   "rot": 270
+  },
+  {
+   "part": "slope_45_2x2",
+   "color": "dark_blue",
+   "x": 5,
+   "y": 0,
+   "z": 23,
+   "rot": 90
+  },
+  {
+   "part": "slope_45_2x4",
+   "color": "dark_blue",
+   "x": 5,
+   "y": 2,
+   "z": 23,
+   "rot": 90
+  },
+  {
+   "part": "slope_45_2x2",
+   "color": "dark_blue",
+   "x": 5,
+   "y": 6,
+   "z": 23,
+   "rot": 90
+  },
+  {
+   "part": "brick_1x2",
+   "color": "light_gray",
+   "x": 3,
+   "y": 0,
+   "z": 23,
+   "rot": 0
+  },
+  {
+   "part": "brick_1x2",
+   "color": "light_gray",
+   "x": 3,
+   "y": 7,
+   "z": 23,
+   "rot": 0
+  },
+  {
+   "part": "slope_45_2x4",
+   "color": "dark_blue",
+   "x": 2,
+   "y": 0,
+   "z": 26,
+   "rot": 270
+  },
+  {
+   "part": "slope_45_2x4",
+   "color": "dark_blue",
+   "x": 2,
+   "y": 4,
+   "z": 26,
+   "rot": 270
+  },
+  {
+   "part": "slope_45_2x4",
+   "color": "dark_blue",
+   "x": 4,
+   "y": 0,
+   "z": 26,
+   "rot": 90
+  },
+  {
+   "part": "slope_45_2x4",
+   "color": "dark_blue",
+   "x": 4,
+   "y": 4,
+   "z": 26,
+   "rot": 90
+  },
+  {
+   "part": "slope_45_2x2_double",
+   "color": "dark_blue",
+   "x": 3,
+   "y": 0,
+   "z": 29,
+   "rot": 90
+  },
+  {
+   "part": "slope_45_2x2_double",
+   "color": "dark_blue",
+   "x": 3,
+   "y": 2,
+   "z": 29,
+   "rot": 90
+  },
+  {
+   "part": "slope_45_2x2_double",
+   "color": "dark_blue",
+   "x": 3,
+   "y": 4,
+   "z": 29,
+   "rot": 90
+  },
+  {
+   "part": "slope_45_2x2_double",
+   "color": "dark_blue",
+   "x": 3,
+   "y": 6,
+   "z": 29,
+   "rot": 90
+  }
+ ]
+}

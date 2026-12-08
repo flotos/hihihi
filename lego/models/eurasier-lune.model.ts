@@ -1,13 +1,14 @@
 // Eurasier en croissant de lune — sculpture murale en demi-ronde-bosse.
-// La chienne est sur le dos, pattes en l'air, le dos arrondi comme un berceau :
-// la tête forme la corne gauche du croissant, les pattes arrière la corne
-// droite, le panache s'enroule sous la croupe.
+// La chienne est sur le dos, le dos arrondi comme un berceau : la tête, tournée
+// vers le spectateur, forme la corne gauche du croissant ; une patte arrière
+// dressée forme la corne droite ; l'autre se lève vers le spectateur, dans le
+// sens du museau, et découvre le ventre ; le panache s'enroule sous la croupe.
 //
 // Contrairement à un relief posé à plat, elle se monte debout, comme une
 // sculpture : x court le long du mur, z monte, y est l'épaisseur (le spectateur
 // est du côté -y, le mur du côté +y). On voit donc les flancs lisses des
-// briques, et chaque volume (collerette, cuisse, pattes, oreille) avance plus ou
-// moins vers le spectateur. Le dos de la sculpture est plan, contre le mur.
+// briques, et chaque volume (collerette, museau, pattes) avance plus ou moins
+// vers le spectateur. Le dos de la sculpture est plan, contre le mur.
 import { Builder } from '../src/index.ts'
 
 type P = [number, number, number] // x, y (épaisseur), u (hauteur), en tenons
@@ -20,7 +21,7 @@ const DROP = 0.5 // le dessous du berceau est arasé d'un demi-tenon : une assis
 // ---------------------------------------------------------------- anatomie
 type Region =
   | 'muzzle' | 'head' | 'ruff' | 'trunk' | 'tail' | 'plume'
-  | 'front' | 'paw' | 'frontFar' | 'pawFar' | 'hind' | 'pawHind' | 'hindFar' | 'pawHindFar'
+  | 'front' | 'paw' | 'frontFar' | 'pawFar' | 'hind' | 'hindFar' | 'pawHindFar'
 interface Shape { region: Region; inside: (p: P) => boolean }
 const shapes: Shape[] = []
 
@@ -42,6 +43,18 @@ const limb = (region: Region, pts: [number, number, number][], yc = YM, flat = 1
   }
 }
 
+/** Membre qui sort du mur : chaîne de cônes arrondis le long de points [x, y, u, rayon]. */
+const reach = (region: Region, pts: [number, number, number, number][]) => {
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [a, b] = [pts[i], pts[i + 1]]
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
+    shapes.push({ region, inside: ([x, y, u]) => {
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * d[0] + (y - a[1]) * d[1] + (u - a[2]) * d[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2)))
+      return Math.hypot(x - a[0] - t * d[0], y - a[1] - t * d[1], u - a[2] - t * d[2]) <= a[3] + t * (b[3] - a[3])
+    } })
+  }
+}
+
 // L'ordre compte : la première forme qui contient un point lui donne sa région.
 // Tête, corne gauche : sur le dos, elle tourne la tête vers le spectateur. On
 // la voit donc de face, droite, le museau en avant du mur.
@@ -55,9 +68,9 @@ shapes.push({ region: 'head', inside: ([x, y, u]) => ((x - HEAD[0]) / 4.4) ** 2 
 // Membres du premier plan (côté spectateur) : poignet cassé, la patte retombe.
 limb('front', [[10.6, 13.8, 2.0], [12.6, 17.4, 1.55], [13.2, 19.8, 1.35]], -4)
 limb('paw', [[13.4, 20.4, 1.6], [14.8, 20.4, 1.5]], -4)
-// Patte arrière du premier plan : ouverte sur le côté, relâchée, elle découvre le ventre.
-limb('hind', [[24.8, 11.4, 2.5], [28.2, 11.8, 1.9], [30.4, 10.0, 1.45]], -3.4)
-limb('pawHind', [[30.3, 9.7, 1.4], [30.4, 8.0, 1.25]], -3.4)
+// Patte arrière du premier plan : levée vers le spectateur, dans le sens du
+// museau. Elle sort du mur en montant un peu et découvre le ventre.
+reach('hind', [[25.4, -2.4, 11.6, 2.4], [26.0, -5.6, 14.0, 1.75], [26.3, -7.9, 16.4, 1.5]])
 // Membres du second plan (côté mur).
 limb('frontFar', [[11.8, 12.4, 1.9], [14.6, 15.6, 1.5], [15.8, 18.0, 1.3]], 0.2)
 limb('pawFar', [[15.8, 18.2, 1.3], [16.8, 19.6, 1.15]], 0.2)
@@ -122,9 +135,10 @@ function coat(r: Region, [x, y, u]: P): string {
       return inner(x, u) < (x > 15 ? 12.4 : 11.0) || stripe(x, u) ? LIGHT : COAT
     case 'tail': return LIGHT
     case 'plume': return CREAM
-    case 'front': case 'frontFar': case 'hind': return COAT
+    case 'front': case 'frontFar': return COAT
+    case 'hind': return u > 15.6 ? LIGHT : COAT // le bout de la patte, plus clair
     case 'hindFar': return x < 23.4 && u < 18 ? LIGHT : COAT // intérieur de la cuisse
-    case 'paw': case 'pawFar': case 'pawHind': case 'pawHindFar': return LIGHT
+    case 'paw': case 'pawFar': case 'pawHindFar': return LIGHT
   }
 }
 
@@ -133,8 +147,8 @@ for (let c = 0; c < COURSES; c++)
   for (let y = Y0; y <= YB; y++)
     for (let x = X0; x <= X1; x++) {
       const r = get(x, y, c)
-      // Le museau reste noir à cœur : de longues briques le prennent dans la tête.
-      if (r) colors.set(`${x},${y},${c}`, r !== 'muzzle' && isHidden(x, y, c) ? HIDDEN : coat(r, center(x, y, c)))
+      // Le museau et la patte levée gardent leur couleur à cœur : de longues briques les prennent dans la masse.
+      if (r) colors.set(`${x},${y},${c}`, r !== 'muzzle' && r !== 'hind' && isHidden(x, y, c) ? HIDDEN : coat(r, center(x, y, c)))
     }
 
 const courseAt = (u: number) => Math.floor(((u - DROP) * S * PLATES_PER_UNIT) / 3)
@@ -192,7 +206,7 @@ const underEar = (x: number, y: number, z: number) => ears.some((e) => y === e.y
 const b = new Builder({
   name: 'Eurasier croissant de lune',
   description:
-    'Sculpture murale : une Eurasier fauve sur le dos, pattes en l\'air, arrondie en croissant de lune. ' +
+    'Sculpture murale : une Eurasier fauve sur le dos, arrondie en croissant de lune, la tête tournée vers vous, une patte arrière levée vers l\'avant. ' +
     'Deux briques à trou cachées au dos (derrière la tête et la cuisse) reçoivent la cordelette : l\'enfiler au moment de poser ces briques.',
 })
 
@@ -201,7 +215,7 @@ b.sculpt({
   size: [W, D, COURSES * 3],
   voxel: (x, y, z) => plateColors.get(`${x},${y},${z}`) ?? colors.get(`${x},${y},${Math.floor(z / 3)}`) ?? null,
   // Pas de pente vers le mur (le dos reste plan), ni sous les oreilles, ni sur les pattes avant, ni autour des yeux.
-  smooth: (x, y, z, _dx, dy) => dy !== 1 && !underEar(x, y, z) && !['paw', 'pawFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && !(Math.floor(z / 3) === eyeCourse && get(x, y, eyeCourse) === 'head' && y < HEAD[1] - 1.5),
+  smooth: (x, y, z, _dx, dy) => dy !== 1 && !underEar(x, y, z) && !['paw', 'pawFar', 'hind'].includes(get(x, y, Math.floor(z / 3)) ?? '') && !(Math.floor(z / 3) === eyeCourse && get(x, y, eyeCourse) === 'head' && y < HEAD[1] - 1.5),
 })
 
 for (const h of hooks) b.retype([h.x, YB, h.c * 3], 'technic_brick_1x2')

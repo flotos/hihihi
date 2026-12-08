@@ -90,8 +90,15 @@ async function main() {
   const loader = new LDrawLoader()
   loader.setConditionalLineMaterial(LDrawConditionalLineMaterial)
   loader.smoothNormals = true
-  const colours = URL.createObjectURL(new Blob([text('ldconfig')], { type: 'text/plain' }))
-  await loader.preloadMaterials(colours)
+  // Les couleurs sont dans la page : on les sert au chargeur sans requête réseau.
+  // (Certains aperçus intégrés interceptent fetch et refusent les URL blob.)
+  const realFetch = globalThis.fetch
+  globalThis.fetch = async () => new Response(text('ldconfig'), { status: 200 })
+  try {
+    await loader.preloadMaterials('https://brickforge.invalid/ldconfig.ldr') // adresse factice, jamais appelée
+  } finally {
+    globalThis.fetch = realFetch
+  }
   model = await new Promise((resolve, reject) => loader.parse(text('model'), resolve, reject))
   model.rotation.x = Math.PI // LDraw : -Y vers le haut
   scene.add(model)
