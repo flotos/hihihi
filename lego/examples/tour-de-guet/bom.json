@@ -1,0 +1,218 @@
+[
+ {
+  "qty": 13,
+  "part": "brick_1x4",
+  "name": "Brick 1 x 4",
+  "color": "light_gray",
+  "colorName": "Light Bluish Gray",
+  "ldraw": {
+   "part": "3010",
+   "color": 71
+  },
+  "bricklink": {
+   "item": "3010",
+   "color": 86
+  },
+  "rebrickable": {
+   "part": "3010",
+   "color": 71
+  },
+  "lego": {
+   "design": "3010",
+   "color": 194,
+   "element": "4211394"
+  },
+  "brickowl": "752369",
+  "sets": 691,
+  "lastYear": 2026
+ },
+ {
+  "qty": 10,
+  "part": "brick_1x1",
+  "name": "Brick 1 x 1",
+  "color": "light_gray",
+  "colorName": "Light Bluish Gray",
+  "ldraw": {
+   "part": "3005",
+   "color": 71
+  },
+  "bricklink": {
+   "item": "3005",
+   "color": 86
+  },
+  "rebrickable": {
+   "part": "3005",
+   "color": 71
+  },
+  "lego": {
+   "design": "3005",
+   "color": 194,
+   "element": "4211389"
+  },
+  "brickowl": "656416",
+  "sets": 800,
+  "lastYear": 2026
+ },
+ {
+  "qty": 10,
+  "part": "brick_1x2",
+  "name": "Brick 1 x 2",
+  "color": "light_gray",
+  "colorName": "Light Bluish Gray",
+  "ldraw": {
+   "part": "3004",
+   "color": 71
+  },
+  "bricklink": {
+   "item": "3004",
+   "color": 86
+  },
+  "rebrickable": {
+   "part": "3004",
+   "color": 71
+  },
+  "lego": {
+   "design": "93792",
+   "color": 194,
+   "element": "4211388"
+  },
+  "brickowl": "442413",
+  "sets": 953,
+  "lastYear": 2026
+ },
+ {
+  "qty": 10,
+  "part": "slope_45_2x4",
+  "name": "Slope Brick 45 2 x 4",
+  "color": "dark_blue",
+  "colorName": "Dark Blue",
+  "ldraw": {
+   "part": "3037",
+   "color": 272
+  },
+  "bricklink": {
+   "item": "3037",
+   "color": 63
+  },
+  "rebrickable": {
+   "part": "3037",
+   "color": 272
+  },
+  "lego": {
+   "design": "3037",
+   "color": 140,
+   "element": "4578094"
+  },
+  "brickowl": "935193",
+  "sets": 29,
+  "lastYear": 2024
+ },
+ {
+  "qty": 6,
+  "part": "brick_1x6",
+  "name": "Brick 1 x 6",
+  "color": "light_gray",
+  "colorName": "Light Bluish Gray",
+  "ldraw": {
+   "part": "3009",
+   "color": 71
+  },
+  "bricklink": {
+   "item": "3009",
+   "color": 86
+  },
+  "rebrickable": {
+   "part": "3009",
+   "color": 71
+  },
+  "lego": {
+   "design": "3009",
+   "color": 194,
+   "element": "4211393"
+  },
+  "brickowl": "340943",
+  "sets": 492,
+  "lastYear": 2026
+ },
+ {
+  "qty": 4,
+  "part": "slope_45_2x2",
+  "name": "Slope Brick 45 2 x 2",
+  "color": "dark_blue",
+  "colorName": "Dark Blue",
+  "ldraw": {
+   "part": "3039",
+   "color": 272
+  },
+  "bricklink": {
+   "item": "3039",
+   "color": 63
+  },
+  "rebrickable": {
+   "part": "3039",
+   "color": 272
+  },
+  "lego": {
+   "design": "3039",
+   "color": 140,
+   "element": "4153653"
+  },
+  "brickowl": "822931",
+  "sets": 126,
+  "lastYear": 2026
+ },
+ {
+  "qty": 4,
+  "part": "slope_45_2x2_double",
+  "name": "Slope Brick 45 2 x 2 Double",
+  "color": "dark_blue",
+  "colorName": "Dark Blue",
+  "ldraw": {
+   "part": "3043",
+   "color": 272
+  },
+  "bricklink": {
+   "item": "3043",
+   "color": 63
+  },
+  "rebrickable": {
+   "part": "3043",
+   "color": 272
+  },
+  "lego": {
+   "design": "3043",
+   "color": 140,
+   "element": "6285473"
+  },
+  "brickowl": "528318",
+  "sets": 5,
+  "lastYear": 2024
+ },
+ {
+  "qty": 2,
+  "part": "plate_8x8",
+  "name": "Plate 8 x 8",
+  "color": "dark_gray",
+  "colorName": "Dark Bluish Gray",
+  "ldraw": {
+   "part": "41539",
+   "color": 72
+  },
+  "bricklink": {
+   "item": "41539",
+   "color": 85
+  },
+  "rebrickable": {
+   "part": "41539",
+   "color": 72
+  },
+  "lego": {
+   "design": "42534",
+   "color": 199,
+   "element": "4210802"
+  },
+  "brickowl": "511179",
+  "sets": 140,
+  "lastYear": 2026
+ }
+]

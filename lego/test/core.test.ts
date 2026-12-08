@@ -1,0 +1,132 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { Builder, BuildError, validate, toLDraw, bom, toBrickLinkXml, toPickABrickCsv, toRebrickableCsv } from '../src/index.ts'
+import { loadModel } from '../src/load.ts'
+import { placementLine } from '../src/ldraw/export.ts'
+
+const codes = (issues: { code: string }[]) => issues.map((i) => i.code)
+
+test('une pose en collision est refusée avec les coordonnées', () => {
+  const b = new Builder({ name: 't' }).place('brick_2x4', 'red', [0, 0, 0])
+  assert.throws(() => b.place('brick_2x2', 'blue', [3, 1, 0]), (e: Error) => e instanceof BuildError && /collision/.test(e.message) && /\[3,1,0\]/.test(e.message))
+})
+
+test('pièce ou couleur inconnue : erreur explicite', () => {
+  const b = new Builder({ name: 't' })
+  assert.throws(() => b.place('brick_9x9', 'red', [0, 0, 0]), /pièce inconnue/)
+  assert.throws(() => b.place('brick_2x4', 'fuchsia_fluo', [0, 0, 0]), /couleur inconnue/)
+  assert.throws(() => b.place('brick_2x4', 'red', [0, 0, -1]), /sous le sol/)
+})
+
+test('les numéros LDraw / BrickLink sont acceptés comme alias', () => {
+  const m = new Builder({ name: 't' }).place('3001', 'Light Bluish Gray', [0, 0, 0]).build()
+  assert.equal(m.placements[0].part, 'brick_2x4')
+  assert.equal(m.placements[0].color, 'light_gray')
+})
+
+test('conversion LDraw : origine, hauteur et rotation', () => {
+  // Brique 2×4 au coin [0,0,0] : centre de l'empreinte (40, 20) LDU, dessus à -24.
+  assert.equal(placementLine({ part: 'brick_2x4', color: 'red', x: 0, y: 0, z: 0, rot: 0 }), '1 4 40 -24 20 1 0 0 0 1 0 0 0 1 3001.dat')
+  // Tournée de 90° : empreinte 2×4, centre (20, 40).
+  assert.equal(placementLine({ part: 'brick_2x4', color: 'red', x: 0, y: 0, z: 0, rot: 90 }), '1 4 20 -24 40 0 0 -1 0 1 0 1 0 0 3001.dat')
+  // Plate posée sur une brique : z = 3 plates -> dessus à -(3+1)*8.
+  assert.equal(placementLine({ part: 'plate_2x2', color: 'white', x: 2, y: 0, z: 3, rot: 0 }), '1 15 60 -32 20 1 0 0 0 1 0 0 0 1 3022.dat')
+  // Pente 45° 2×2 : l'origine LDraw n'est pas au centre de l'empreinte (décalage de 10 LDU).
+  assert.equal(placementLine({ part: 'slope_45_2x2', color: 'red', x: 0, y: 0, z: 0, rot: 0 }), '1 4 20 -24 30 1 0 0 0 1 0 0 0 1 3039.dat')
+  assert.equal(placementLine({ part: 'slope_45_2x2', color: 'red', x: 0, y: 0, z: 0, rot: 180 }), '1 4 20 -24 10 -1 0 0 0 1 0 0 0 -1 3039.dat')
+})
+
+test('pièce flottante et assemblage détaché : erreurs', () => {
+  const floating = new Builder({ name: 't' }).place('brick_2x4', 'red', [0, 0, 0]).place('brick_2x4', 'red', [0, 0, 6]).build()
+  assert.deepEqual(codes(validate(floating).errors), ['floating'])
+  const detached = new Builder({ name: 't' }).place('brick_2x4', 'red', [0, 0, 0]).place('brick_2x4', 'red', [6, 0, 0]).build()
+  assert.deepEqual(codes(validate(detached).errors), ['detached'])
+})
+
+test('un tenon sous une tuile ne fait pas liaison ; une pente ne porte que sur ses tenons', () => {
+  // Brique posée sur une tuile lisse : pas de tenon, donc flottante.
+  const onTile = new Builder({ name: 't' }).place('tile_2x2', 'white', [0, 0, 0]).place('brick_2x2', 'red', [0, 0, 1]).build()
+  assert.ok(codes(validate(onTile).errors).includes('floating') || codes(validate(onTile).errors).includes('detached'))
+  // Pente 2×2 à rot 0 : tenons en y=1 seulement.
+  const low = new Builder({ name: 't' }).place('slope_45_2x2', 'red', [0, 0, 0]).place('brick_1x2', 'red', [0, 0, 3]).build()
+  assert.equal(validate(low).ok, false)
+  const high = new Builder({ name: 't' }).place('slope_45_2x2', 'red', [0, 0, 0]).place('brick_1x2', 'red', [0, 1, 3]).build()
+  assert.equal(validate(high).ok, true)
+})
+
+test('couleur jamais produite : erreur ; liaison par un seul tenon : avertissement', () => {
+  const m = new Builder({ name: 't' }).place('slope_45_2x4', 'bright_pink', [0, 0, 0]).build()
+  assert.deepEqual(codes(validate(m).errors), ['no-such-element'])
+  const weak = new Builder({ name: 't' }).place('brick_2x4', 'red', [0, 0, 0]).place('brick_2x4', 'red', [3, 1, 3]).build()
+  const r = validate(weak)
+  assert.equal(r.ok, true)
+  assert.ok(codes(r.warnings).includes('weak-link'))
+})
+
+test('fill : murs creux d\'un seul tenant, joints croisés, sans trou ni chevauchement', () => {
+  const b = new Builder({ name: 't' })
+  b.fill({ color: 'white', from: [0, 0, 0], size: [10, 8, 5], hollow: true, cut: [{ from: [4, 0, 0], size: [2, 1, 12] }] })
+  const m = b.build()
+  const r = validate(m)
+  assert.equal(r.ok, true, JSON.stringify(r.errors))
+  assert.equal(r.stats.assemblies, 1)
+  // Volume couvert = périmètre (32 cellules) × 5 rangs − porte (2 cellules × 4 rangs).
+  const cells = m.placements.reduce((s, p) => s + Number(p.part.match(/(\d+)x(\d+)/)!.slice(1).reduce((a, n) => a * Number(n), 1)), 0)
+  assert.equal(cells, 32 * 5 - 2 * 4)
+})
+
+test('fill : un mur droit décale ses joints d\'un rang sur l\'autre', () => {
+  const b = new Builder({ name: 't' })
+  b.fill({ color: 'red', from: [0, 0, 0], size: [16, 1, 2] })
+  const m = b.build()
+  const seams = (z: number) => m.placements.filter((p) => p.z === z).map((p) => p.x).filter((x) => x > 0)
+  assert.equal(seams(0).some((x) => seams(3).includes(x)), false, 'joints alignés')
+  assert.equal(validate(m).stats.assemblies, 1)
+})
+
+test('fill : choisit les briques transparentes réellement produites', () => {
+  const b = new Builder({ name: 't' })
+  b.place('plate_2x2', 'white', [0, 0, 0]).fill({ color: 'trans_clear', from: [0, 0, 1], size: [2, 1, 1] })
+  assert.equal(b.build().placements[1].part, 'brick_1x2_trans')
+})
+
+test('roof : toit valide dans les deux directions de faîte', () => {
+  for (const ridge of ['x', 'y'] as const) {
+    const b = new Builder({ name: 't' })
+    b.fill({ family: 'plate', color: 'dark_gray', from: [0, 0, 0], size: [8, 6, 1] })
+    b.roof({ color: 'red', from: [0, 0, 1], size: [8, 6], ridge })
+    const r = validate(b.build())
+    assert.equal(r.ok, true, `${ridge}: ${JSON.stringify(r.errors)}`)
+    assert.equal(r.stats.size.plates, 1 + (ridge === 'x' ? 3 : 4) * 3)
+  }
+  assert.throws(() => new Builder({ name: 't' }).roof({ color: 'red', from: [0, 0, 0], size: [8, 5], ridge: 'x' }), /paire/)
+})
+
+test('exports d\'achat : identifiants de chaque système', () => {
+  const m = new Builder({ name: 't' })
+    .place('brick_2x4', 'red', [0, 0, 0])
+    .place('brick_2x4', 'red', [0, 2, 0])
+    .place('tile_1x2', 'light_gray', [0, 0, 3])
+    .place('round_plate_1x1', 'trans_light_blue', [0, 2, 3])
+    .build()
+  const lots = bom(m)
+  assert.equal(lots[0].qty, 2)
+  const xml = toBrickLinkXml(lots)
+  assert.match(xml, /^<INVENTORY>\n<ITEM><ITEMTYPE>P<\/ITEMTYPE><ITEMID>3001<\/ITEMID><COLOR>5<\/COLOR><MINQTY>2<\/MINQTY><\/ITEM>/)
+  assert.match(xml, /<ITEMID>3069<\/ITEMID><COLOR>86<\/COLOR>/) // 3069b LDraw -> 3069 BrickLink
+  assert.match(xml, /<ITEMID>4073<\/ITEMID><COLOR>15<\/COLOR>/) // 6141 LDraw -> 4073 BrickLink ; LDraw 43 -> BrickLink 15
+  const csv = toRebrickableCsv(lots)
+  assert.match(csv, /^Part,Color,Quantity\n3001,4,2\n/)
+  assert.match(csv, /\n6141,41,1\n/) // couleur Rebrickable 41 ≠ LDraw 43
+  const pab = toPickABrickCsv(lots)
+  assert.match(pab.files[0], /^elementId,quantity\n300121,2\n/)
+  assert.equal(pab.missing.length, 0)
+  assert.match(toLDraw(m), /\n0 STEP\n/)
+})
+
+test('les modèles d\'exemple sont valides', async () => {
+  for (const file of ['models/petite-maison.model.ts', 'models/exemple-tour.json']) {
+    const r = validate(await loadModel(new URL(`../${file}`, import.meta.url).pathname))
+    assert.equal(r.ok, true, `${file}: ${JSON.stringify(r.errors)}`)
+  }
+})

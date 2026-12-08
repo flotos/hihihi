@@ -1,0 +1,102 @@
+# brickforge — créer des sets LEGO par code
+
+Un outil en ligne de commande et un serveur MCP pour qu'un agent (Claude) conçoive un set LEGO sur demande, le **valide**, le **montre**, et sorte les **fichiers d'achat** des pièces, livrables en France.
+
+```
+modèle (script ou JSON)  →  validation  →  LDraw  →  rendus 3D + étapes  →  liste de pièces  →  BrickLink / Pick a Brick / Rebrickable
+```
+
+![Petite maison](examples/petite-maison/render.png)
+
+Le modèle ci-dessus (`models/petite-maison.model.ts`, 103 pièces) et sa sortie complète sont dans [`examples/petite-maison/`](examples/petite-maison/) — voir [`ACHETER.md`](examples/petite-maison/ACHETER.md) pour commander les pièces.
+
+## Démarrer
+
+Prérequis : Node.js ≥ 22.18 (le TypeScript s'exécute directement, sans compilation).
+
+```bash
+cd lego
+npm install
+npm run setup                                         # bibliothèque LDraw (~140 Mo) pour la vue 3D
+node bin/brick.mjs build models/petite-maison.model.ts
+```
+
+Les rendus PNG demandent Playwright et Chromium (`npm i -D playwright && npx playwright install chromium`) ; sans eux, `viewer.html` reste produit.
+
+## Commandes
+
+| Commande | Rôle |
+|---|---|
+| `brick parts [filtre]` | Catalogue ; avec un id exact, les couleurs réellement produites, années et numéro d'élément |
+| `brick colors` | Couleurs et leurs identifiants dans chaque système |
+| `brick check <modèle> [--layers]` | Validation, et vue texte niveau par niveau |
+| `brick build <modèle> [-o dossier] [--steps]` | Validation puis export complet |
+| `brick guide` | Format des modèles ([`docs/guide-modelisation.md`](docs/guide-modelisation.md)) |
+| `brick setup` | Télécharge la bibliothèque de pièces LDraw |
+
+`brick` = `node bin/brick.mjs`. Tests : `npm test`. Typage : `npm run typecheck`.
+
+### Ce que produit `build`
+
+| Fichier | Usage |
+|---|---|
+| `model.ldr` | Modèle LDraw avec étapes, à ouvrir dans BrickLink Studio, LeoCAD, LPub3D |
+| `viewer.html` | Vue 3D autonome (un seul fichier) avec curseur d'étapes de montage et liste de pièces |
+| `render.png`, `render-back.png`, `render-top.png` | Rendus ; `--steps` ajoute une image par étape |
+| `bricklink-wanted-list.xml` | À coller dans l'import de Wanted List BrickLink ; aussi accepté par BrickOwl |
+| `pick-a-brick.csv` | `elementId,quantity` pour « Envoyer la liste » sur LEGO Pick a Brick (200 lignes par fichier) |
+| `rebrickable.csv` | Import d'une Part List Rebrickable (comparaison des boutiques) |
+| `bom.md`, `bom.json` | Liste de pièces avec tous les identifiants |
+| `ACHETER.md` | Marche à suivre pour commander, canal par canal |
+
+## Utilisation par Claude
+
+- **Claude Code** : le skill [`.claude/skills/lego-set`](../.claude/skills/lego-set/SKILL.md) décrit la boucle de travail (écrire le modèle, valider, regarder le rendu, corriger, livrer). Il suffit de demander « crée-moi un set … ».
+- **MCP** : [`.mcp.json`](../.mcp.json) à la racine déclare le serveur `brickforge` (`node lego/bin/brick-mcp.mjs`, stdio). Outils : `lego_guide`, `lego_parts`, `lego_colors`, `lego_check`, `lego_build` (renvoie le rapport, les fichiers et l'image du rendu). Pour Claude Desktop, reprendre la même commande avec un chemin absolu.
+
+## Comment c'est fait
+
+| Fichier | Rôle |
+|---|---|
+| `scripts/catalog-spec.ts` | Liste des pièces supportées (une ligne par pièce) |
+| `scripts/build-data.ts` | Dérive `data/catalog.json` de la bibliothèque LDraw (dimensions, tenons, origine) et `data/availability.json` des exports CSV de Rebrickable (identifiants BrickLink / LEGO / BrickOwl, éléments, années) ; échoue au moindre écart |
+| `src/builder.ts` | `place`, `fill` (remplissage à joints croisés), `roof` ; refuse les poses invalides |
+| `src/validate.ts` | Collisions, pièces flottantes, assemblage d'un seul tenant, liaisons fragiles, équilibre, couleurs inexistantes ou retirées |
+| `src/ldraw/` | Conversion grille → LDraw, lecture de la bibliothèque, empaquetage pour le rendu |
+| `src/bom.ts` | Nomenclature et exports d'achat |
+| `src/render/` | Visionneuse three.js autonome et captures PNG |
+| `src/cli.ts`, `src/mcp.ts` | Les deux interfaces, au-dessus de la même chaîne (`src/pipeline.ts`) |
+
+Trois choix structurent l'outil :
+
+1. **Grille entière, pièces réelles.** `x`, `y` en tenons, `z` en plates, rotations par quarts de tour. L'agent ne manipule ni matrices ni unités LDraw ; c'est la conversion qui s'en charge, et elle est testée.
+2. **La validité vient de l'outil.** Une pose en collision est refusée sur-le-champ avec ses coordonnées ; l'export est bloqué tant qu'une pièce flotte ou n'existe pas dans la couleur demandée.
+3. **Achetable dès la conception.** `fill` et `roof` ne piochent que des pièces encore produites dans la couleur voulue ; la validation signale les couleurs retirées ou rares avant qu'elles n'arrivent dans le panier.
+
+## Ajouter une pièce
+
+Ajouter une ligne dans `scripts/catalog-spec.ts` (id lisible, numéro LDraw, famille), puis `npm run build:data`. La géométrie et les identifiants des autres systèmes sont déduits automatiquement ; le script signale ce qui ne tombe pas sur la grille. Seules les pièces à empreinte rectangulaire sont gérées.
+
+## État de l'art et écarts avec le rapport
+
+Le rapport de recherche est dans [`reports/Création sets LEGO par agent IA.md`](reports/Cr%C3%A9ation%20sets%20LEGO%20par%20agent%20IA.md) (notes détaillées dans `research_notes/`). Le POC suit son architecture (CLI + bibliothèque de construction + validateur, MCP en enveloppe, chaîne d'achat multi-canaux) mais s'en écarte sur deux points :
+
+- **TypeScript plutôt que Python.** Le dépôt est déjà en Node/TypeScript, le SDK MCP officiel et three.js (rendu) vivent dans la même pile, et rien n'est à installer côté système (ni LDView ni LeoCAD). Le rapport recommandait Python pour réutiliser pyldraw3 et la bibliothèque de BrickWright.
+- **Bibliothèque de grille maison plutôt que BrickWright.** Vérification faite, le paquet `bricklayer` de PyPI est un outil sans rapport ; la bibliothèque de BrickWright est à récupérer sur son dépôt GitHub et reste à évaluer, surtout pour la construction hors grille.
+
+## Limites connues
+
+- **Aucune commande réelle n'a été passée.** Les formats d'import suivent la documentation relevée dans le rapport ; l'import effectif sur BrickLink, BrickOwl et lego.com reste à essayer avec un compte.
+- **Pas de prix.** Aucune source de prix n'est branchée (l'API BrickLink est réservée aux vendeurs ; celle de BrickOwl demande une clé).
+- **Périmètre de pièces** : 55 pièces sur la grille (briques, plates, tuiles, pentes, rondes 1×1), 35 couleurs. Pas de portes, fenêtres, minifigs, Technic ni construction latérale.
+- **Stabilité** : vérifiée par le graphe de connexions et le centre de gravité, pas par un calcul de forces. Une pente compte comme un bloc plein pour les collisions.
+- **Notice** : étapes dans `viewer.html` et images `--steps` ; pas encore de PDF.
+- **Données** : `data/availability.json` est extrait des exports publics de Rebrickable (daté dans le fichier). Leurs conditions d'utilisation n'ont pas pu être relues pendant la recherche : à vérifier avant toute redistribution publique. La bibliothèque LDraw (CC BY 4.0) n'est pas versionnée, elle est téléchargée par `setup`.
+
+## Suite proposée
+
+1. Commander pour de bon la petite maison (ou un modèle plus petit) et monter le set : c'est le seul test qui valide la chaîne d'achat et la solidité.
+2. Brancher BrickOwl (clé d'API) : estimation de prix et panier créé par API pour la France.
+3. Élargir le catalogue : portes, fenêtres, plaques à tenon décalé, arches ; puis une couche à connecteurs pour la construction latérale.
+4. Notice PDF (LPub3D ou mise en page des images d'étapes).
+5. Conversion volume ou image → briques en s'appuyant sur `fill`.

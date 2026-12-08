@@ -1,0 +1,92 @@
+# Guide de modélisation
+
+Ce guide s'adresse à l'agent (ou à la personne) qui écrit un modèle. Le principe : décrire des **pièces réelles sur une grille entière**, laisser l'outil convertir en LDraw et **valider** ; ne jamais écrire de LDraw à la main.
+
+## Repère
+
+- `x`, `y` : en **tenons** (plan horizontal). `z` : en **plates** (vertical, `0` = sol).
+- 1 brique = **3 plates** de haut. 1 tenon = 8 mm ; 1 plate = 3,2 mm.
+- `at: [x, y, z]` est toujours le coin **x min, y min, z bas** de la pièce *après* rotation.
+- `rot` : `0`, `90`, `180` ou `270`, sens antihoraire vu du dessus. À `rot 0` une pièce « 2×4 » fait 4 tenons en x et 2 en y ; à `rot 90`, 2 en x et 4 en y.
+- La façade visible sur le rendu principal est le côté **y min** (et le côté x max).
+
+## Deux façons d'écrire un modèle
+
+**Script TypeScript** (recommandé avec un shell : boucles, variables) — `models/<nom>.model.ts` :
+
+```ts
+import { Builder } from '../src/index.ts'
+const b = new Builder({ name: 'Mon set' })
+b.place('plate_8x8', 'green', [0, 0, 0])
+b.fill({ color: 'white', from: [1, 1, 1], size: [6, 6, 3], hollow: true })
+export default b
+```
+
+**JSON déclaratif** (outils MCP, ou `models/<nom>.json`) :
+
+```json
+{ "name": "Mon set", "ops": [
+  { "op": "place", "part": "plate_8x8", "color": "green", "at": [0, 0, 0] },
+  { "op": "fill", "color": "white", "from": [1, 1, 1], "size": [6, 6, 3], "hollow": true }
+] }
+```
+
+## Opérations
+
+### `place` — une pièce
+
+`{ op: 'place', part, color, at: [x, y, z], rot?: 0 }` · script : `b.place(part, color, [x, y, z], rot)`
+
+Une pose invalide (pièce ou couleur inconnue, collision, z < 0) est **refusée immédiatement** avec les coordonnées en cause.
+
+### `fill` — remplir un volume
+
+`{ op: 'fill', color, from: [x, y, z], size: [w, d, rangs], family?, hollow?, cut?, only?, maxLength? }`
+
+- `family` : `brick` (défaut, rang de 3 plates), `plate` ou `tile` (rang de 1 plate).
+- `size` : largeur x, profondeur y, **nombre de rangs** (pas de plates).
+- `hollow: true` : ne garde que le pourtour (murs d'un tenon d'épaisseur).
+- `cut: [{ from, size: [w, d, hauteurEnPlates] }]` : volumes retirés (portes, fenêtres), en coordonnées absolues.
+- `only` / `maxLength` : restreindre les pièces employées.
+
+L'outil choisit les pièces les plus grandes possibles, **croise les joints** d'un rang sur l'autre (murs solidaires, angles imbriqués) et n'utilise que des pièces **encore produites dans la couleur demandée**.
+
+### `roof` — toit à deux pans (pentes 45°)
+
+`{ op: 'roof', color, from: [x, y, z], size: [w, d], ridge?: 'x' | 'y', ridgeColor?, gable?: { color, inset? } }`
+
+- `z` = dessus des murs. La dimension perpendiculaire au faîte doit être **paire** (≥ 4).
+- `ridgeColor` : couleur de la faîtière quand les pentes doubles n'existent pas dans la couleur du toit (la validation le signale).
+- Pour un débord d'un tenon, partir d'un tenon avant les murs et mettre `gable.inset: 1`.
+
+## Pentes : orientation
+
+À `rot 0`, le côté **haut** (celui qui porte les tenons) est vers **+y** et la pente descend vers −y. `rot 90` : haut vers −x ; `rot 180` : haut vers −y ; `rot 270` : haut vers +x. Les pentes doubles (`*_double`) ont leur faîte le long de x à `rot 0`.
+
+## Ce que vérifie la validation
+
+| Code | Gravité | Signification |
+|---|---|---|
+| `collision` | erreur | deux pièces occupent la même cellule |
+| `floating` | erreur | pièces en l'air, emboîtées sur rien |
+| `detached` | erreur | pièces au sol non reliées au reste (il manque une plaque de base ou un croisement de joints) |
+| `no-such-element` | erreur | la pièce n'a jamais existé dans cette couleur : inachetable |
+| `weak-link` | attention | pièce tenue par un seul tenon (elle pivote) |
+| `unbalanced` | attention | centre de gravité hors de la base |
+| `retired` / `rare` | attention | couleur plus produite ou très rare : chère, absente de Pick a Brick |
+
+`brick build` **refuse d'exporter** tant qu'il reste une erreur.
+
+## Méthode de travail
+
+1. `brick parts` et `brick parts <id>` pour choisir des pièces et des couleurs **qui existent**.
+2. Écrire le modèle par volumes (`fill`, `roof`) puis les détails (`place`).
+3. `brick check <modèle> --layers` : lire le rapport et la vue niveau par niveau ; corriger.
+4. `brick build <modèle>` puis **regarder** `render.png`, `render-back.png`, `render-top.png` ; corriger ce qui ne ressemble pas à l'intention.
+5. Livrer le dossier `out/<nom>/` : `ACHETER.md` explique comment commander.
+
+## Limites actuelles
+
+- Pièces sur la grille uniquement (briques, plates, tuiles, pentes, rondes 1×1). Pas de SNOT, charnières, Technic, minifigs, pièces décorées.
+- Une pente est traitée comme un bloc plein pour les collisions.
+- La stabilité est vérifiée par connexions (graphe de tenons), pas par un calcul de forces.

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "brickforge": {
+      "command": "node",
+      "args": ["lego/bin/brick-mcp.mjs"]
+    }
+  }
+}

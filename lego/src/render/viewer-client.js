@@ -1,0 +1,121 @@
+// Code client de la visionneuse 3D (empaqueté par esbuild dans viewer.html).
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { LDrawLoader } from 'three/addons/loaders/LDrawLoader.js'
+import { LDrawConditionalLineMaterial } from 'three/addons/materials/LDrawConditionalLineMaterial.js'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+
+const text = (id) => document.getElementById(id).textContent
+const meta = JSON.parse(text('meta'))
+const params = new URLSearchParams(location.search)
+const shot = params.has('shot')
+if (shot) document.body.classList.add('shot')
+
+const canvas = document.getElementById('view')
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
+renderer.setPixelRatio(shot ? 1 : Math.min(devicePixelRatio, 2))
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1.05
+
+const scene = new THREE.Scene()
+scene.background = new THREE.Color(shot ? 0xffffff : 0xeef1f5)
+const pmrem = new THREE.PMREMGenerator(renderer)
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+const sun = new THREE.DirectionalLight(0xffffff, 1.6)
+scene.add(sun)
+
+const camera = new THREE.PerspectiveCamera(28, 1, 1, 100000)
+const controls = new OrbitControls(camera, canvas)
+controls.enableDamping = true
+
+let model = null
+let radius = 100
+const center = new THREE.Vector3()
+
+const VIEWS = { iso: [35, 28], back: [215, 28], left: [-55, 28], top: [0.01, 89.9], front: [0, 8] }
+function setView(name) {
+  const [az, el] = VIEWS[name] ?? VIEWS.iso
+  const a = THREE.MathUtils.degToRad(az)
+  const e = THREE.MathUtils.degToRad(el)
+  const dist = (radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.08
+  camera.position.set(
+    center.x + dist * Math.cos(e) * Math.sin(a),
+    center.y + dist * Math.sin(e),
+    center.z + dist * Math.cos(e) * Math.cos(a),
+  )
+  camera.near = dist / 100
+  camera.far = dist * 10
+  camera.updateProjectionMatrix()
+  controls.target.copy(center)
+  controls.update()
+  sun.position.copy(camera.position).add(new THREE.Vector3(radius, radius * 2, 0))
+}
+
+function setStep(n) {
+  if (!model) return
+  const total = meta.steps.length
+  const step = Math.max(1, Math.min(total, n))
+  model.traverse((c) => {
+    if (c.isGroup && c.userData.buildingStep !== undefined) c.visible = c.userData.buildingStep < step
+  })
+  const ui = document.getElementById('step')
+  if (ui) {
+    ui.value = step
+    document.getElementById('stepLabel').textContent = `Étape ${step} / ${total}`
+    document.getElementById('stepParts').innerHTML = meta.steps[step - 1]
+      .map((l) => `<li><span class="sw" style="background:${l.hex}"></span>${l.qty} × ${l.name} <em>${l.colorName}</em></li>`)
+      .join('')
+  }
+}
+
+function resize() {
+  const w = canvas.clientWidth
+  const h = canvas.clientHeight
+  if (canvas.width !== w || canvas.height !== h) {
+    renderer.setSize(w, h, false)
+    camera.aspect = w / h
+    camera.updateProjectionMatrix()
+  }
+}
+
+async function main() {
+  const loader = new LDrawLoader()
+  loader.setConditionalLineMaterial(LDrawConditionalLineMaterial)
+  loader.smoothNormals = true
+  const colours = URL.createObjectURL(new Blob([text('ldconfig')], { type: 'text/plain' }))
+  await loader.preloadMaterials(colours)
+  model = await new Promise((resolve, reject) => loader.parse(text('model'), resolve, reject))
+  model.rotation.x = Math.PI // LDraw : -Y vers le haut
+  scene.add(model)
+  model.updateMatrixWorld(true)
+  const box = new THREE.Box3().setFromObject(model)
+  box.getCenter(center)
+  radius = box.getSize(new THREE.Vector3()).length() / 2
+
+  // UI
+  const total = meta.steps.length
+  const slider = document.getElementById('step')
+  slider.max = total
+  slider.addEventListener('input', () => setStep(Number(slider.value)))
+  document.getElementById('prev').onclick = () => setStep(Number(slider.value) - 1)
+  document.getElementById('next').onclick = () => setStep(Number(slider.value) + 1)
+  for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => setView(b.dataset.view)
+
+  resize()
+  setView(params.get('shot') || 'iso')
+  setStep(params.has('step') ? Number(params.get('step')) : total)
+  renderer.setAnimationLoop(() => {
+    resize()
+    controls.update()
+    renderer.render(scene, camera)
+  })
+  // Deux images pour laisser les shaders se compiler avant une capture.
+  requestAnimationFrame(() => requestAnimationFrame(() => (window.__ready = true)))
+}
+
+window.__view = (name) => { resize(); setView(name); renderer.render(scene, camera) }
+window.__step = (n) => { setStep(n); renderer.render(scene, camera) }
+main().catch((e) => {
+  window.__error = String(e?.stack ?? e)
+  document.getElementById('error').textContent = window.__error
+})
