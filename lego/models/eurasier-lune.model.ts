@@ -233,7 +233,7 @@ const bellyDepth = (x: number, u: number) => {
  * Trait plus clair du flanc (la marque « de harnais » des spitz), en arrière des pattes avant : large
  * de trois tenons sous le ventre, il s'effile en biais vers le dos et s'arrête avant la quille.
  */
-const STRIPE: Record<number, number[]> = { 8: [13, 14], 7: [13, 14], 6: [13, 14], 5: [12, 13], 4: [12, 13], 3: [12, 13] }
+const STRIPE: Record<number, number[]> = { 8: [14, 15], 7: [14, 15], 6: [13, 14], 5: [13, 14], 4: [12, 13, 14], 3: [12, 13] }
 const stripe = (x: number, u: number) => STRIPE[courseAt(u)]?.includes(Math.round(x)) ?? false
 
 function coat(r: Region, [x, y, u]: P): string {
@@ -390,6 +390,9 @@ for (const e of ears)
 
 // Truffe lisse : une tuile noire en travers du bout du museau.
 b.place('tile_1x3', 'black', [HEAD[0] - 1, NOSE_Y, (NOSE_C + 1) * 3])
+
+// Le dos du poignet, lisse : une tuile sur les deux tenons du haut de la pente.
+for (const { cw, y0, cols } of PAWS) b.place('tile_1x2', CREAM, [cols[0][1], y0, (cw + 2) * 3], 90)
 
 // Les griffes s'accrochent sous le bout de la patte, par leurs deux tenons.
 for (const k of claws) b.place('plate_1x2_teeth', CLAW, k.at, k.rot)
