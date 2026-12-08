@@ -48,7 +48,15 @@ function setView(name) {
   camera.updateProjectionMatrix()
   controls.target.copy(center)
   controls.update()
-  sun.position.copy(camera.position).add(new THREE.Vector3(radius, radius * 2, 0))
+  if (el > 60) {
+    // Vue de dessus : lumière rasante venue du haut de l'image, reflets du décor atténués,
+    // sinon le dessus brillant des pièces renvoie tout vers l'objectif et délave les couleurs.
+    sun.position.set(center.x - dist * 0.55, center.y + dist * 0.6, center.z - dist * 0.6)
+    scene.environmentIntensity = 0.55
+  } else {
+    sun.position.copy(camera.position).add(new THREE.Vector3(radius, radius * 2, 0))
+    scene.environmentIntensity = 1
+  }
 }
 
 function setStep(n) {
