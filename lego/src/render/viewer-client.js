@@ -52,7 +52,7 @@ function setView(name) {
     // Vue de dessus : lumière rasante venue du haut de l'image, reflets du décor atténués,
     // sinon le dessus brillant des pièces renvoie tout vers l'objectif et délave les couleurs.
     sun.position.set(center.x - dist * 0.55, center.y + dist * 0.6, center.z - dist * 0.6)
-    scene.environmentIntensity = 0.55
+    scene.environmentIntensity = 0.38
   } else {
     sun.position.copy(camera.position).add(new THREE.Vector3(radius, radius * 2, 0))
     scene.environmentIntensity = 1

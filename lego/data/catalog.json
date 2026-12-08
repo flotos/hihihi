@@ -53,5 +53,6 @@
   {"id":"slope_45_2x1_double","name":"Slope Brick 45 2 x 1 Double","family":"slope","ldraw":"3044b","bricklink":"3044b","rebrickable":"3044b","design":"3044","brickowl":"647919","w":1,"d":2,"h":3,"studs":[],"origin":[0,24,0]},
   {"id":"slope_45_2x2_double","name":"Slope Brick 45 2 x 2 Double","family":"slope","ldraw":"3043","bricklink":"3043","rebrickable":"3043","design":"3043","brickowl":"528318","w":2,"d":2,"h":3,"studs":[],"origin":[0,24,0]},
   {"id":"round_brick_1x1","name":"Brick 1 x 1 Round with Hollow Stud","family":"round","ldraw":"3062b","bricklink":"3062","rebrickable":"3062b","design":"3062","brickowl":"763649","w":1,"d":1,"h":3,"studs":"all","origin":[0,24,0]},
-  {"id":"round_plate_1x1","name":"Plate 1 x 1 Round","family":"round","ldraw":"6141","bricklink":"4073","rebrickable":"6141","design":"30057","brickowl":"961948","w":1,"d":1,"h":1,"studs":"all","origin":[0,8,0]}
+  {"id":"round_plate_1x1","name":"Plate 1 x 1 Round","family":"round","ldraw":"6141","bricklink":"4073","rebrickable":"6141","design":"30057","brickowl":"961948","w":1,"d":1,"h":1,"studs":"all","origin":[0,8,0]},
+  {"id":"technic_brick_1x2","name":"Technic Brick 1 x 2 with Hole","family":"technic","ldraw":"3700","bricklink":"3700","rebrickable":"3700","design":"3700","brickowl":"64503","w":2,"d":1,"h":3,"studs":"all","origin":[0,24,0]}
 ]

@@ -2,7 +2,7 @@
 // dérivée automatiquement de la bibliothèque LDraw par build-data.ts : pour
 // ajouter une pièce à empreinte rectangulaire, il suffit d'une ligne ici.
 
-export type Family = 'brick' | 'plate' | 'tile' | 'slope' | 'round'
+export type Family = 'brick' | 'plate' | 'tile' | 'slope' | 'round' | 'technic'
 
 export interface PartSpec {
   /** Identifiant lisible utilisé dans les modèles. */
@@ -82,4 +82,6 @@ export const PART_SPECS: PartSpec[] = [
   // Rondes
   p('round_brick_1x1', '3062b', 'round'),
   p('round_plate_1x1', '6141', 'round', { bricklink: '4073' }),
+  // Briques à trou : pour passer une cordelette ou un axe (suspension, articulation)
+  p('technic_brick_1x2', '3700', 'technic'),
 ]

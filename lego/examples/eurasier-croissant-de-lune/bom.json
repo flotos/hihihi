@@ -1,0 +1,1865 @@
+[
+ {
+  "qty": 73,
+  "part": "plate_1x8",
+  "name": "Plate 1 x 8",
+  "color": "reddish_brown",
+  "colorName": "Reddish Brown",
+  "ldraw": {
+   "part": "3460",
+   "color": 70
+  },
+  "bricklink": {
+   "item": "3460",
+   "color": 88
+  },
+  "rebrickable": {
+   "part": "3460",
+   "color": 70
+  },
+  "lego": {
+   "design": "3460",
+   "color": 192,
+   "element": "4216945"
+  },
+  "brickowl": "840367",
+  "sets": 293,
+  "lastYear": 2026
+ },
+ {
+  "qty": 56,
+  "part": "brick_1x1",
+  "name": "Brick 1 x 1",
+  "color": "dark_orange",
+  "colorName": "Dark Orange",
+  "ldraw": {
+   "part": "3005",
+   "color": 484
+  },
+  "bricklink": {
+   "item": "3005",
+   "color": 68
+  },
+  "rebrickable": {
+   "part": "3005",
+   "color": 484
+  },
+  "lego": {
+   "design": "3005",
+   "color": 38,
+   "element": "6254484"
+  },
+  "brickowl": "656416",
+  "sets": 110,
+  "lastYear": 2026
+ },
+ {
+  "qty": 52,
+  "part": "brick_1x1",
+  "name": "Brick 1 x 1",
+  "color": "medium_nougat",
+  "colorName": "Medium Nougat",
+  "ldraw": {
+   "part": "3005",
+   "color": 84
+  },
+  "bricklink": {
+   "item": "3005",
+   "color": 150
+  },
+  "rebrickable": {
+   "part": "3005",
+   "color": 84
+  },
+  "lego": {
+   "design": "3005",
+   "color": 312,
+   "element": "6057986"
+  },
+  "brickowl": "656416",
+  "sets": 251,
+  "lastYear": 2026
+ },
+ {
+  "qty": 44,
+  "part": "brick_1x1",
+  "name": "Brick 1 x 1",
+  "color": "tan",
+  "colorName": "Tan",
+  "ldraw": {
+   "part": "3005",
+   "color": 19
+  },
+  "bricklink": {
+   "item": "3005",
+   "color": 2
+  },
+  "rebrickable": {
+   "part": "3005",
+   "color": 19
+  },
+  "lego": {
+   "design": "3005",
+   "color": 5,
+   "element": "4113915"
+  },
+  "brickowl": "656416",
+  "sets": 521,
+  "lastYear": 2026
+ },
+ {
+  "qty": 44,
+  "part": "slope_45_2x1",
+  "name": "Slope Brick 45 2 x 1",
+  "color": "dark_orange",
+  "colorName": "Dark Orange",
+  "ldraw": {
+   "part": "3040b",
+   "color": 484
+  },
+  "bricklink": {
+   "item": "3040",
+   "color": 68
+  },
+  "rebrickable": {
+   "part": "3040b",
+   "color": 484
+  },
+  "lego": {
+   "design": "3040",
+   "color": 38,
+   "element": "6069259"
+  },
+  "brickowl": "735007",
+  "sets": 62,
+  "lastYear": 2026
+ },
+ {
+  "qty": 39,
+  "part": "plate_1x6",
+  "name": "Plate 1 x 6",
+  "color": "reddish_brown",
+  "colorName": "Reddish Brown",
+  "ldraw": {
+   "part": "3666",
+   "color": 70
+  },
+  "bricklink": {
+   "item": "3666",
+   "color": 88
+  },
+  "rebrickable": {
+   "part": "3666",
+   "color": 70
+  },
+  "lego": {
+   "design": "3666",
+   "color": 192,
+   "element": "4221590"
+  },
+  "brickowl": "804561",
+  "sets": 513,
+  "lastYear": 2026
+ },
+ {
+  "qty": 35,
+  "part": "brick_1x2",
+  "name": "Brick 1 x 2",
+  "color": "dark_orange",
+  "colorName": "Dark Orange",
+  "ldraw": {
+   "part": "3004",
+   "color": 484
+  },
+  "bricklink": {
+   "item": "3004",
+   "color": 68
+  },
+  "rebrickable": {
+   "part": "3004",
+   "color": 484
+  },
+  "lego": {
+   "design": "93792",
+   "color": 38,
+   "element": "4579659"
+  },
+  "brickowl": "442413",
+  "sets": 126,
+  "lastYear": 2026
+ },
+ {
+  "qty": 35,
+  "part": "plate_1x1",
+  "name": "Plate 1 x 1",
+  "color": "dark_orange",
+  "colorName": "Dark Orange",
+  "ldraw": {
+   "part": "3024",
+   "color": 484
+  },
+  "bricklink": {
+   "item": "3024",
+   "color": 68
+  },
+  "rebrickable": {
+   "part": "3024",
+   "color": 484
+  },
+  "lego": {
+   "design": "3024",
+   "color": 38,
+   "element": "6186012"
+  },
+  "brickowl": "322944",
+  "sets": 129,
+  "lastYear": 2026
+ },
+ {
+  "qty": 33,
+  "part": "plate_1x1",
+  "name": "Plate 1 x 1",
+  "color": "reddish_brown",
+  "colorName": "Reddish Brown",
+  "ldraw": {
+   "part": "3024",
+   "color": 70
+  },
+  "bricklink": {
+   "item": "3024",
+   "color": 88
+  },
+  "rebrickable": {
+   "part": "3024",
+   "color": 70
+  },
+  "lego": {
+   "design": "3024",
+   "color": 192,
+   "element": "4221744"
+  },
+  "brickowl": "322944",
+  "sets": 572,
+  "lastYear": 2026
+ },
+ {
+  "qty": 32,
+  "part": "plate_1x2",
+  "name": "Plate 1 x 2",
+  "color": "dark_orange",
+  "colorName": "Dark Orange",
+  "ldraw": {
+   "part": "3023b",
+   "color": 484
+  },
+  "bricklink": {
+   "item": "3023",
+   "color": 68
+  },
+  "rebrickable": {
+   "part": "3023",
+   "color": 484
+  },
+  "lego": {
+   "design": "3023",
+   "color": 38,
+   "element": "4570877"
+  },
+  "brickowl": "44980",
+  "sets": 259,
+  "lastYear": 2026
+ },
+ {
+  "qty": 31,
+  "part": "brick_1x2",
+  "name": "Brick 1 x 2",
+  "color": "tan",
+  "colorName": "Tan",
+  "ldraw": {
+   "part": "3004",
+   "color": 19
+  },
+  "bricklink": {
+   "item": "3004",
+   "color": 2
+  },
+  "rebrickable": {
+   "part": "3004",
+   "color": 19
+  },
+  "lego": {
+   "design": "93792",
+   "color": 5,
+   "element": "4109995"
+  },
+  "brickowl": "442413",
+  "sets": 697,
+  "lastYear": 2026
+ },
+ {
+  "qty": 31,
+  "part": "plate_1x3",
+  "name": "Plate 1 x 3",
+  "color": "reddish_brown",
+  "colorName": "Reddish Brown",
+  "ldraw": {
+   "part": "3623",
+   "color": 70
+  },
+  "bricklink": {
+   "item": "3623",
+   "color": 88
+  },
+  "rebrickable": {
+   "part": "3623",
+   "color": 70
+  },
+  "lego": {
+   "design": "3623",
+   "color": 192,
+   "element": "4211152"
+  },
+  "brickowl": "212990",
+  "sets": 511,
+  "lastYear": 2026
+ },
+ {
+  "qty": 26,
+  "part": "plate_1x2",
+  "name": "Plate 1 x 2",
+  "color": "reddish_brown",
+  "colorName": "Reddish Brown",
+  "ldraw": {
+   "part": "3023b",
+   "color": 70
+  },
+  "bricklink": {
+   "item": "3023",
+   "color": 88
+  },
+  "rebrickable": {
+   "part": "3023",
+   "color": 70
+  },
+  "lego": {
+   "design": "3023",
+   "color": 192,
+   "element": "4211150"
+  },
+  "brickowl": "44980",
+  "sets": 1010,
+  "lastYear": 2026
+ },
+ {
+  "qty": 26,
+  "part": "plate_1x4",
+  "name": "Plate 1 x 4",
+  "color": "reddish_brown",
+  "colorName": "Reddish Brown",
+  "ldraw": {
+   "part": "3710",
+   "color": 70
+  },
+  "bricklink": {
+   "item": "3710",
+   "color": 88
+  },
+  "rebrickable": {
+   "part": "3710",
+   "color": 70
+  },
+  "lego": {
+   "design": "3710",
+   "color": 192,
+   "element": "4211190"
+  },
+  "brickowl": "515555",
+  "sets": 834,
+  "lastYear": 2026
+ },
+ {
+  "qty": 25,
+  "part": "brick_1x3",
+  "name": "Brick 1 x 3",
+  "color": "dark_orange",
+  "colorName": "Dark Orange",
+  "ldraw": {
+   "part": "3622",
+   "color": 484
+  },
+  "bricklink": {
+   "item": "3622",
+   "color": 68
+  },
+  "rebrickable": {
+   "part": "3622",
+   "color": 484
+  },
+  "lego": {
+   "design": "3622",
+   "color": 38,
+   "element": "6263221"
+  },
+  "brickowl": "367537",
+  "sets": 49,
+  "lastYear": 2026
+ },
+ {
+  "qty": 24,
+  "part": "plate_1x1",
+  "name": "Plate 1 x 1",
+  "color": "medium_nougat",
+  "colorName": "Medium Nougat",
+  "ldraw": {
+   "part": "3024",
+   "color": 84
+  },
+  "bricklink": {
+   "item": "3024",
+   "color": 150
+  },
+  "rebrickable": {
+   "part": "3024",
+   "color": 84
+  },
+  "lego": {
+   "design": "3024",
+   "color": 312,
+   "element": "6215606"
+  },
+  "brickowl": "322944",
+  "sets": 189,
+  "lastYear": 2026
+ },
+ {
+  "qty": 22,
+  "part": "brick_1x3",
+  "name": "Brick 1 x 3",
+  "color": "tan",
+  "colorName": "Tan",
+  "ldraw": {
+   "part": "3622",
+   "color": 19
+  },
+  "bricklink": {
+   "item": "3622",
+   "color": 2
+  },
+  "rebrickable": {
+   "part": "3622",
+   "color": 19
+  },
+  "lego": {
+   "design": "3622",
+   "color": 5,
+   "element": "4162465"
+  },
+  "brickowl": "367537",
+  "sets": 371,
+  "lastYear": 2026
+ },
+ {
+  "qty": 22,
+  "part": "brick_1x8",
+  "name": "Brick 1 x 8",
+  "color": "tan",
+  "colorName": "Tan",
+  "ldraw": {
+   "part": "3008",
+   "color": 19
+  },
+  "bricklink": {
+   "item": "3008",
+   "color": 2
+  },
+  "rebrickable": {
+   "part": "3008",
+   "color": 19
+  },
+  "lego": {
+   "design": "63322",
+   "color": 5,
+   "element": "4159774"
+  },
+  "brickowl": "273019",
+  "sets": 185,
+  "lastYear": 2026
+ },
+ {
+  "qty": 22,
+  "part": "slope_45_2x1",
+  "name": "Slope Brick 45 2 x 1",
+  "color": "medium_nougat",
+  "colorName": "Medium Nougat",
+  "ldraw": {
+   "part": "3040b",
+   "color": 84
+  },
+  "bricklink": {
+   "item": "3040",
+   "color": 150
+  },
+  "rebrickable": {
+   "part": "3040b",
+   "color": 84
+  },
+  "lego": {
+   "design": "3040",
+   "color": 312,
+   "element": "6058135"
+  },
+  "brickowl": "735007",
+  "sets": 55,
+  "lastYear": 2026
+ },
+ {
+  "qty": 20,
+  "part": "brick_2x8",
+  "name": "Brick 2 x 8",
+  "color": "tan",
+  "colorName": "Tan",
+  "ldraw": {
+   "part": "3007",
+   "color": 19
+  },
+  "bricklink": {
+   "item": "3007",
+   "color": 2
+  },
+  "rebrickable": {
+   "part": "3007",
+   "color": 19
+  },
+  "lego": {
+   "design": "3007",
+   "color": 5,
+   "element": "6037398"
+  },
+  "brickowl": "569005",
+  "sets": 104,
+  "lastYear": 2026
+ },
+ {
+  "qty": 19,
+  "part": "plate_1x3",
+  "name": "Plate 1 x 3",
+  "color": "dark_orange",
+  "colorName": "Dark Orange",
+  "ldraw": {
+   "part": "3623",
+   "color": 484
+  },
+  "bricklink": {
+   "item": "3623",
+   "color": 68
+  },
+  "rebrickable": {
+   "part": "3623",
+   "color": 484
+  },
+  "lego": {
+   "design": "3623",
+   "color": 38,
+   "element": "6186007"
+  },
+  "brickowl": "212990",
+  "sets": 87,
+  "lastYear": 2026
+ },
+ {
+  "qty": 15,
+  "part": "brick_1x4",
+  "name": "Brick 1 x 4",
+  "color": "tan",
+  "colorName": "Tan",
+  "ldraw": {
+   "part": "3010",
+   "color": 19
+  },
+  "bricklink": {
+   "item": "3010",
+   "color": 2
+  },
+  "rebrickable": {
+   "part": "3010",
+   "color": 19
+  },
+  "lego": {
+   "design": "3010",
+   "color": 5,
+   "element": "4113916"
+  },
+  "brickowl": "752369",
+  "sets": 492,
+  "lastYear": 2026
+ },
+ {
+  "qty": 15,
+  "part": "plate_1x2",
+  "name": "Plate 1 x 2",
+  "color": "medium_nougat",
+  "colorName": "Medium Nougat",
+  "ldraw": {
+   "part": "3023b",
+   "color": 84
+  },
+  "bricklink": {
+   "item": "3023",
+   "color": 150
+  },
+  "rebrickable": {
+   "part": "3023",
+   "color": 84
+  },
+  "lego": {
+   "design": "3023",
+   "color": 312,
+   "element": "6218360"
+  },
+  "brickowl": "44980",
+  "sets": 306,
+  "lastYear": 2026
+ },
+ {
+  "qty": 14,
+  "part": "slope_45_2x2",
+  "name": "Slope Brick 45 2 x 2",
+  "color": "dark_orange",
+  "colorName": "Dark Orange",
+  "ldraw": {
+   "part": "3039",
+   "color": 484
+  },
+  "bricklink": {
+   "item": "3039",
+   "color": 68
+  },
+  "rebrickable": {
+   "part": "3039",
+   "color": 484
+  },
+  "lego": {
+   "design": "3039",
+   "color": 38,
+   "element": "6248859"
+  },
+  "brickowl": "822931",
+  "sets": 37,
+  "lastYear": 2026
+ },
+ {
+  "qty": 13,
+  "part": "brick_1x1",
+  "name": "Brick 1 x 1",
+  "color": "dark_brown",
+  "colorName": "Dark Brown",
+  "ldraw": {
+   "part": "3005",
+   "color": 308
+  },
+  "bricklink": {
+   "item": "3005",
+   "color": 120
+  },
+  "rebrickable": {
+   "part": "3005",
+   "color": 308
+  },
+  "lego": {
+   "design": "3005",
+   "color": 308,
+   "element": "6226437"
+  },
+  "brickowl": "656416",
+  "sets": 53,
+  "lastYear": 2026
+ },
+ {
+  "qty": 13,
+  "part": "plate_1x1",
+  "name": "Plate 1 x 1",
+  "color": "tan",
+  "colorName": "Tan",
+  "ldraw": {
+   "part": "3024",
+   "color": 19
+  },
+  "bricklink": {
+   "item": "3024",
+   "color": 2
+  },
+  "rebrickable": {
+   "part": "3024",
+   "color": 19
+  },
+  "lego": {
+   "design": "3024",
+   "color": 5,
+   "element": "4159553"
+  },
+  "brickowl": "322944",
+  "sets": 613,
+  "lastYear": 2026
+ },
+ {
+  "qty": 12,
+  "part": "brick_1x6",
+  "name": "Brick 1 x 6",
+  "color": "tan",
+  "colorName": "Tan",
+  "ldraw": {
+   "part": "3009",
+   "color": 19
+  },
+  "bricklink": {
+   "item": "3009",
+   "color": 2
+  },
+  "rebrickable": {
+   "part": "3009",
+   "color": 19
+  },
+  "lego": {
+   "design": "3009",
+   "color": 5,
+   "element": "4112982"
+  },
+  "brickowl": "340943",
+  "sets": 329,
+  "lastYear": 2026
+ },
+ {
+  "qty": 11,
+  "part": "brick_2x6",
+  "name": "Brick 2 x 6",
+  "color": "tan",
+  "colorName": "Tan",
+  "ldraw": {
+   "part": "2456",
+   "color": 19
+  },
+  "bricklink": {
+   "item": "2456",
+   "color": 2
+  },
+  "rebrickable": {
+   "part": "2456",
+   "color": 19
+  },
+  "lego": {
+   "design": "2456",
+   "color": 5,
+   "element": "4181134"
+  },
+  "brickowl": "448968",
+  "sets": 218,
+  "lastYear": 2026
+ },
+ {
+  "qty": 10,
+  "part": "brick_2x4",
+  "name": "Brick 2 x 4",
+  "color": "tan",
+  "colorName": "Tan",
+  "ldraw": {
+   "part": "3001",
+   "color": 19
+  },
+  "bricklink": {
+   "item": "3001",
+   "color": 2
+  },
+  "rebrickable": {
+   "part": "3001",
+   "color": 19
+  },
+  "lego": {
+   "design": "72841",
+   "color": 5,
+   "element": "4114319"
+  },
+  "brickowl": "771344",
+  "sets": 375,
+  "lastYear": 2026
+ },
+ {
+  "qty": 10,
+  "part": "slope_45_2x1",
+  "name": "Slope Brick 45 2 x 1",
+  "color": "tan",
+  "colorName": "Tan",
+  "ldraw": {
+   "part": "3040b",
+   "color": 19
+  },
+  "bricklink": {
+   "item": "3040",
+   "color": 2
+  },
+  "rebrickable": {
+   "part": "3040b",
+   "color": 19
+  },
+  "lego": {
+   "design": "3040",
+   "color": 5,
+   "element": "4121972"
+  },
+  "brickowl": "735007",
+  "sets": 261,
+  "lastYear": 2026
+ },
+ {
+  "qty": 9,
+  "part": "brick_1x4",
+  "name": "Brick 1 x 4",
+  "color": "dark_orange",
+  "colorName": "Dark Orange",
+  "ldraw": {
+   "part": "3010",
+   "color": 484
+  },
+  "bricklink": {
+   "item": "3010",
+   "color": 68
+  },
+  "rebrickable": {
+   "part": "3010",
+   "color": 484
+  },
+  "lego": {
+   "design": "3010",
+   "color": 38,
+   "element": "6223040"
+  },
+  "brickowl": "752369",
+  "sets": 65,
+  "lastYear": 2026
+ },
+ {
+  "qty": 9,
+  "part": "brick_2x3",
+  "name": "Brick 2 x 3",
+  "color": "tan",
+  "colorName": "Tan",
+  "ldraw": {
+   "part": "3002",
+   "color": 19
+  },
+  "bricklink": {
+   "item": "3002",
+   "color": 2
+  },
+  "rebrickable": {
+   "part": "3002",
+   "color": 19
+  },
+  "lego": {
+   "design": "3002",
+   "color": 5,
+   "element": "4159739"
+  },
+  "brickowl": "462227",
+  "sets": 245,
+  "lastYear": 2026
+ },
+ {
+  "qty": 8,
+  "part": "brick_1x2",
+  "name": "Brick 1 x 2",
+  "color": "medium_nougat",
+  "colorName": "Medium Nougat",
+  "ldraw": {
+   "part": "3004",
+   "color": 84
+  },
+  "bricklink": {
+   "item": "3004",
+   "color": 150
+  },
+  "rebrickable": {
+   "part": "3004",
+   "color": 84
+  },
+  "lego": {
+   "design": "93792",
+   "color": 312,
+   "element": "4569382"
+  },
+  "brickowl": "442413",
+  "sets": 220,
+  "lastYear": 2026
+ },
+ {
+  "qty": 6,
+  "part": "slope_45_2x1",
+  "name": "Slope Brick 45 2 x 1",
+  "color": "dark_brown",
+  "colorName": "Dark Brown",
+  "ldraw": {
+   "part": "3040b",
+   "color": 308
+  },
+  "bricklink": {
+   "item": "3040",
+   "color": 120
+  },
+  "rebrickable": {
+   "part": "3040b",
+   "color": 308
+  },
+  "lego": {
+   "design": "3040",
+   "color": 308,
+   "element": "4518557"
+  },
+  "brickowl": "735007",
+  "sets": 80,
+  "lastYear": 2026
+ },
+ {
+  "qty": 6,
+  "part": "slope_45_2x2",
+  "name": "Slope Brick 45 2 x 2",
+  "color": "medium_nougat",
+  "colorName": "Medium Nougat",
+  "ldraw": {
+   "part": "3039",
+   "color": 84
+  },
+  "bricklink": {
+   "item": "3039",
+   "color": 150
+  },
+  "rebrickable": {
+   "part": "3039",
+   "color": 84
+  },
+  "lego": {
+   "design": "3039",
+   "color": 312,
+   "element": "6467272"
+  },
+  "brickowl": "822931",
+  "sets": 16,
+  "lastYear": 2026
+ },
+ {
+  "qty": 5,
+  "part": "brick_1x1",
+  "name": "Brick 1 x 1",
+  "color": "black",
+  "colorName": "Black",
+  "ldraw": {
+   "part": "3005",
+   "color": 0
+  },
+  "bricklink": {
+   "item": "3005",
+   "color": 11
+  },
+  "rebrickable": {
+   "part": "3005",
+   "color": 0
+  },
+  "lego": {
+   "design": "3005",
+   "color": 26,
+   "element": "300526"
+  },
+  "brickowl": "656416",
+  "sets": 1251,
+  "lastYear": 2026
+ },
+ {
+  "qty": 5,
+  "part": "brick_1x6",
+  "name": "Brick 1 x 6",
+  "color": "dark_orange",
+  "colorName": "Dark Orange",
+  "ldraw": {
+   "part": "3009",
+   "color": 484
+  },
+  "bricklink": {
+   "item": "3009",
+   "color": 68
+  },
+  "rebrickable": {
+   "part": "3009",
+   "color": 484
+  },
+  "lego": {
+   "design": "3009",
+   "color": 38,
+   "element": "6000743"
+  },
+  "brickowl": "340943",
+  "sets": 47,
+  "lastYear": 2026
+ },
+ {
+  "qty": 5,
+  "part": "plate_1x1",
+  "name": "Plate 1 x 1",
+  "color": "dark_brown",
+  "colorName": "Dark Brown",
+  "ldraw": {
+   "part": "3024",
+   "color": 308
+  },
+  "bricklink": {
+   "item": "3024",
+   "color": 120
+  },
+  "rebrickable": {
+   "part": "3024",
+   "color": 308
+  },
+  "lego": {
+   "design": "3024",
+   "color": 308,
+   "element": "6194729"
+  },
+  "brickowl": "322944",
+  "sets": 95,
+  "lastYear": 2026
+ },
+ {
+  "qty": 5,
+  "part": "slope_45_2x1",
+  "name": "Slope Brick 45 2 x 1",
+  "color": "black",
+  "colorName": "Black",
+  "ldraw": {
+   "part": "3040b",
+   "color": 0
+  },
+  "bricklink": {
+   "item": "3040",
+   "color": 11
+  },
+  "rebrickable": {
+   "part": "3040b",
+   "color": 0
+  },
+  "lego": {
+   "design": "3040",
+   "color": 26,
+   "element": "4121966"
+  },
+  "brickowl": "735007",
+  "sets": 733,
+  "lastYear": 2026
+ },
+ {
+  "qty": 4,
+  "part": "brick_1x2",
+  "name": "Brick 1 x 2",
+  "color": "dark_brown",
+  "colorName": "Dark Brown",
+  "ldraw": {
+   "part": "3004",
+   "color": 308
+  },
+  "bricklink": {
+   "item": "3004",
+   "color": 120
+  },
+  "rebrickable": {
+   "part": "3004",
+   "color": 308
+  },
+  "lego": {
+   "design": "93792",
+   "color": 308,
+   "element": "6058257"
+  },
+  "brickowl": "442413",
+  "sets": 54,
+  "lastYear": 2026
+ },
+ {
+  "qty": 4,
+  "part": "brick_1x3",
+  "name": "Brick 1 x 3",
+  "color": "medium_nougat",
+  "colorName": "Medium Nougat",
+  "ldraw": {
+   "part": "3622",
+   "color": 84
+  },
+  "bricklink": {
+   "item": "3622",
+   "color": 150
+  },
+  "rebrickable": {
+   "part": "3622",
+   "color": 84
+  },
+  "lego": {
+   "design": "3622",
+   "color": 312,
+   "element": "6192922"
+  },
+  "brickowl": "367537",
+  "sets": 78,
+  "lastYear": 2026
+ },
+ {
+  "qty": 4,
+  "part": "plate_1x3",
+  "name": "Plate 1 x 3",
+  "color": "medium_nougat",
+  "colorName": "Medium Nougat",
+  "ldraw": {
+   "part": "3623",
+   "color": 84
+  },
+  "bricklink": {
+   "item": "3623",
+   "color": 150
+  },
+  "rebrickable": {
+   "part": "3623",
+   "color": 84
+  },
+  "lego": {
+   "design": "3623",
+   "color": 312,
+   "element": "6590759"
+  },
+  "brickowl": "212990",
+  "sets": 15,
+  "lastYear": 2026
+ },
+ {
+  "qty": 4,
+  "part": "plate_2x2",
+  "name": "Plate 2 x 2",
+  "color": "dark_orange",
+  "colorName": "Dark Orange",
+  "ldraw": {
+   "part": "3022",
+   "color": 484
+  },
+  "bricklink": {
+   "item": "3022",
+   "color": 68
+  },
+  "rebrickable": {
+   "part": "3022",
+   "color": 484
+  },
+  "lego": {
+   "design": "94148",
+   "color": 38,
+   "element": "4615606"
+  },
+  "brickowl": "566026",
+  "sets": 169,
+  "lastYear": 2026
+ },
+ {
+  "qty": 3,
+  "part": "brick_2x2",
+  "name": "Brick 2 x 2",
+  "color": "tan",
+  "colorName": "Tan",
+  "ldraw": {
+   "part": "3003",
+   "color": 19
+  },
+  "bricklink": {
+   "item": "3003",
+   "color": 2
+  },
+  "rebrickable": {
+   "part": "3003",
+   "color": 19
+  },
+  "lego": {
+   "design": "3003",
+   "color": 5,
+   "element": "4114306"
+  },
+  "brickowl": "939628",
+  "sets": 481,
+  "lastYear": 2026
+ },
+ {
+  "qty": 3,
+  "part": "brick_2x3",
+  "name": "Brick 2 x 3",
+  "color": "dark_orange",
+  "colorName": "Dark Orange",
+  "ldraw": {
+   "part": "3002",
+   "color": 484
+  },
+  "bricklink": {
+   "item": "3002",
+   "color": 68
+  },
+  "rebrickable": {
+   "part": "3002",
+   "color": 484
+  },
+  "lego": {
+   "design": "3002",
+   "color": 38,
+   "element": "6536259"
+  },
+  "brickowl": "462227",
+  "sets": 13,
+  "lastYear": 2026
+ },
+ {
+  "qty": 3,
+  "part": "plate_1x3",
+  "name": "Plate 1 x 3",
+  "color": "tan",
+  "colorName": "Tan",
+  "ldraw": {
+   "part": "3623",
+   "color": 19
+  },
+  "bricklink": {
+   "item": "3623",
+   "color": 2
+  },
+  "rebrickable": {
+   "part": "3623",
+   "color": 19
+  },
+  "lego": {
+   "design": "3623",
+   "color": 5,
+   "element": "4121921"
+  },
+  "brickowl": "212990",
+  "sets": 565,
+  "lastYear": 2026
+ },
+ {
+  "qty": 3,
+  "part": "plate_1x4",
+  "name": "Plate 1 x 4",
+  "color": "dark_orange",
+  "colorName": "Dark Orange",
+  "ldraw": {
+   "part": "3710",
+   "color": 484
+  },
+  "bricklink": {
+   "item": "3710",
+   "color": 68
+  },
+  "rebrickable": {
+   "part": "3710",
+   "color": 484
+  },
+  "lego": {
+   "design": "3710",
+   "color": 38,
+   "element": "6074892"
+  },
+  "brickowl": "515555",
+  "sets": 163,
+  "lastYear": 2026
+ },
+ {
+  "qty": 3,
+  "part": "slope_45_2x2",
+  "name": "Slope Brick 45 2 x 2",
+  "color": "tan",
+  "colorName": "Tan",
+  "ldraw": {
+   "part": "3039",
+   "color": 19
+  },
+  "bricklink": {
+   "item": "3039",
+   "color": 2
+  },
+  "rebrickable": {
+   "part": "3039",
+   "color": 19
+  },
+  "lego": {
+   "design": "3039",
+   "color": 5,
+   "element": "4114322"
+  },
+  "brickowl": "822931",
+  "sets": 178,
+  "lastYear": 2026
+ },
+ {
+  "qty": 2,
+  "part": "brick_1x1",
+  "name": "Brick 1 x 1",
+  "color": "medium_lavender",
+  "colorName": "Medium Lavender",
+  "ldraw": {
+   "part": "3005",
+   "color": 30
+  },
+  "bricklink": {
+   "item": "3005",
+   "color": 157
+  },
+  "rebrickable": {
+   "part": "3005",
+   "color": 30
+  },
+  "lego": {
+   "design": "3005",
+   "color": 324,
+   "element": "6015104"
+  },
+  "brickowl": "656416",
+  "sets": 61,
+  "lastYear": 2026
+ },
+ {
+  "qty": 2,
+  "part": "brick_1x2",
+  "name": "Brick 1 x 2",
+  "color": "black",
+  "colorName": "Black",
+  "ldraw": {
+   "part": "3004",
+   "color": 0
+  },
+  "bricklink": {
+   "item": "3004",
+   "color": 11
+  },
+  "rebrickable": {
+   "part": "3004",
+   "color": 0
+  },
+  "lego": {
+   "design": "93792",
+   "color": 26,
+   "element": "300426"
+  },
+  "brickowl": "442413",
+  "sets": 1826,
+  "lastYear": 2026
+ },
+ {
+  "qty": 2,
+  "part": "brick_1x6",
+  "name": "Brick 1 x 6",
+  "color": "medium_nougat",
+  "colorName": "Medium Nougat",
+  "ldraw": {
+   "part": "3009",
+   "color": 84
+  },
+  "bricklink": {
+   "item": "3009",
+   "color": 150
+  },
+  "rebrickable": {
+   "part": "3009",
+   "color": 84
+  },
+  "lego": {
+   "design": "3009",
+   "color": 312,
+   "element": "6099341"
+  },
+  "brickowl": "340943",
+  "sets": 79,
+  "lastYear": 2026
+ },
+ {
+  "qty": 2,
+  "part": "brick_2x2",
+  "name": "Brick 2 x 2",
+  "color": "dark_orange",
+  "colorName": "Dark Orange",
+  "ldraw": {
+   "part": "3003",
+   "color": 484
+  },
+  "bricklink": {
+   "item": "3003",
+   "color": 68
+  },
+  "rebrickable": {
+   "part": "3003",
+   "color": 484
+  },
+  "lego": {
+   "design": "3003",
+   "color": 38,
+   "element": "6212081"
+  },
+  "brickowl": "939628",
+  "sets": 61,
+  "lastYear": 2026
+ },
+ {
+  "qty": 2,
+  "part": "plate_2x2",
+  "name": "Plate 2 x 2",
+  "color": "medium_nougat",
+  "colorName": "Medium Nougat",
+  "ldraw": {
+   "part": "3022",
+   "color": 84
+  },
+  "bricklink": {
+   "item": "3022",
+   "color": 150
+  },
+  "rebrickable": {
+   "part": "3022",
+   "color": 84
+  },
+  "lego": {
+   "design": "94148",
+   "color": 312,
+   "element": "6056383"
+  },
+  "brickowl": "566026",
+  "sets": 203,
+  "lastYear": 2026
+ },
+ {
+  "qty": 1,
+  "part": "brick_1x4",
+  "name": "Brick 1 x 4",
+  "color": "medium_nougat",
+  "colorName": "Medium Nougat",
+  "ldraw": {
+   "part": "3010",
+   "color": 84
+  },
+  "bricklink": {
+   "item": "3010",
+   "color": 150
+  },
+  "rebrickable": {
+   "part": "3010",
+   "color": 84
+  },
+  "lego": {
+   "design": "3010",
+   "color": 312,
+   "element": "6223183"
+  },
+  "brickowl": "752369",
+  "sets": 86,
+  "lastYear": 2026
+ },
+ {
+  "qty": 1,
+  "part": "brick_1x8",
+  "name": "Brick 1 x 8",
+  "color": "dark_orange",
+  "colorName": "Dark Orange",
+  "ldraw": {
+   "part": "3008",
+   "color": 484
+  },
+  "bricklink": {
+   "item": "3008",
+   "color": 68
+  },
+  "rebrickable": {
+   "part": "3008",
+   "color": 484
+  },
+  "lego": {
+   "design": "63322",
+   "color": 38,
+   "element": "6264069"
+  },
+  "brickowl": "273019",
+  "sets": 29,
+  "lastYear": 2026
+ },
+ {
+  "qty": 1,
+  "part": "brick_2x4",
+  "name": "Brick 2 x 4",
+  "color": "dark_orange",
+  "colorName": "Dark Orange",
+  "ldraw": {
+   "part": "3001",
+   "color": 484
+  },
+  "bricklink": {
+   "item": "3001",
+   "color": 68
+  },
+  "rebrickable": {
+   "part": "3001",
+   "color": 484
+  },
+  "lego": {
+   "design": "72841",
+   "color": 38,
+   "element": "6487946"
+  },
+  "brickowl": "771344",
+  "sets": 23,
+  "lastYear": 2026
+ },
+ {
+  "qty": 1,
+  "part": "brick_2x6",
+  "name": "Brick 2 x 6",
+  "color": "dark_orange",
+  "colorName": "Dark Orange",
+  "ldraw": {
+   "part": "2456",
+   "color": 484
+  },
+  "bricklink": {
+   "item": "2456",
+   "color": 68
+  },
+  "rebrickable": {
+   "part": "2456",
+   "color": 484
+  },
+  "lego": {
+   "design": "2456",
+   "color": 38,
+   "element": "6511224"
+  },
+  "brickowl": "448968",
+  "sets": 6,
+  "lastYear": 2026
+ },
+ {
+  "qty": 1,
+  "part": "plate_1x1",
+  "name": "Plate 1 x 1",
+  "color": "black",
+  "colorName": "Black",
+  "ldraw": {
+   "part": "3024",
+   "color": 0
+  },
+  "bricklink": {
+   "item": "3024",
+   "color": 11
+  },
+  "rebrickable": {
+   "part": "3024",
+   "color": 0
+  },
+  "lego": {
+   "design": "3024",
+   "color": 26,
+   "element": "302426"
+  },
+  "brickowl": "322944",
+  "sets": 1461,
+  "lastYear": 2026
+ },
+ {
+  "qty": 1,
+  "part": "plate_1x2",
+  "name": "Plate 1 x 2",
+  "color": "black",
+  "colorName": "Black",
+  "ldraw": {
+   "part": "3023b",
+   "color": 0
+  },
+  "bricklink": {
+   "item": "3023",
+   "color": 11
+  },
+  "rebrickable": {
+   "part": "3023",
+   "color": 0
+  },
+  "lego": {
+   "design": "3023",
+   "color": 26,
+   "element": "302326"
+  },
+  "brickowl": "44980",
+  "sets": 2949,
+  "lastYear": 2026
+ },
+ {
+  "qty": 1,
+  "part": "plate_1x2",
+  "name": "Plate 1 x 2",
+  "color": "tan",
+  "colorName": "Tan",
+  "ldraw": {
+   "part": "3023b",
+   "color": 19
+  },
+  "bricklink": {
+   "item": "3023",
+   "color": 2
+  },
+  "rebrickable": {
+   "part": "3023",
+   "color": 19
+  },
+  "lego": {
+   "design": "3023",
+   "color": 5,
+   "element": "4113917"
+  },
+  "brickowl": "44980",
+  "sets": 1208,
+  "lastYear": 2026
+ },
+ {
+  "qty": 1,
+  "part": "plate_1x4",
+  "name": "Plate 1 x 4",
+  "color": "medium_nougat",
+  "colorName": "Medium Nougat",
+  "ldraw": {
+   "part": "3710",
+   "color": 84
+  },
+  "bricklink": {
+   "item": "3710",
+   "color": 150
+  },
+  "rebrickable": {
+   "part": "3710",
+   "color": 84
+  },
+  "lego": {
+   "design": "3710",
+   "color": 312,
+   "element": "6167700"
+  },
+  "brickowl": "515555",
+  "sets": 201,
+  "lastYear": 2026
+ },
+ {
+  "qty": 1,
+  "part": "plate_1x6",
+  "name": "Plate 1 x 6",
+  "color": "dark_orange",
+  "colorName": "Dark Orange",
+  "ldraw": {
+   "part": "3666",
+   "color": 484
+  },
+  "bricklink": {
+   "item": "3666",
+   "color": 68
+  },
+  "rebrickable": {
+   "part": "3666",
+   "color": 484
+  },
+  "lego": {
+   "design": "3666",
+   "color": 38,
+   "element": "6253418"
+  },
+  "brickowl": "804561",
+  "sets": 88,
+  "lastYear": 2026
+ },
+ {
+  "qty": 1,
+  "part": "plate_2x3",
+  "name": "Plate 2 x 3",
+  "color": "dark_orange",
+  "colorName": "Dark Orange",
+  "ldraw": {
+   "part": "3021",
+   "color": 484
+  },
+  "bricklink": {
+   "item": "3021",
+   "color": 68
+  },
+  "rebrickable": {
+   "part": "3021",
+   "color": 484
+  },
+  "lego": {
+   "design": "3021",
+   "color": 38,
+   "element": "6359717"
+  },
+  "brickowl": "960521",
+  "sets": 58,
+  "lastYear": 2026
+ },
+ {
+  "qty": 1,
+  "part": "plate_2x4",
+  "name": "Plate 2 x 4",
+  "color": "dark_orange",
+  "colorName": "Dark Orange",
+  "ldraw": {
+   "part": "3020",
+   "color": 484
+  },
+  "bricklink": {
+   "item": "3020",
+   "color": 68
+  },
+  "rebrickable": {
+   "part": "3020",
+   "color": 484
+  },
+  "lego": {
+   "design": "3020",
+   "color": 38,
+   "element": "4535928"
+  },
+  "brickowl": "80025",
+  "sets": 178,
+  "lastYear": 2026
+ },
+ {
+  "qty": 1,
+  "part": "plate_2x6",
+  "name": "Plate 2 x 6",
+  "color": "dark_orange",
+  "colorName": "Dark Orange",
+  "ldraw": {
+   "part": "3795",
+   "color": 484
+  },
+  "bricklink": {
+   "item": "3795",
+   "color": 68
+  },
+  "rebrickable": {
+   "part": "3795",
+   "color": 484
+  },
+  "lego": {
+   "design": "3795",
+   "color": 38,
+   "element": "6219673"
+  },
+  "brickowl": "735504",
+  "sets": 73,
+  "lastYear": 2026
+ },
+ {
+  "qty": 1,
+  "part": "slope_45_2x1",
+  "name": "Slope Brick 45 2 x 1",
+  "color": "medium_lavender",
+  "colorName": "Medium Lavender",
+  "ldraw": {
+   "part": "3040b",
+   "color": 30
+  },
+  "bricklink": {
+   "item": "3040",
+   "color": 157
+  },
+  "rebrickable": {
+   "part": "3040b",
+   "color": 30
+  },
+  "lego": {
+   "design": "3040",
+   "color": 324,
+   "element": "6022005"
+  },
+  "brickowl": "735007",
+  "sets": 30,
+  "lastYear": 2026
+ },
+ {
+  "qty": 1,
+  "part": "slope_45_2x2",
+  "name": "Slope Brick 45 2 x 2",
+  "color": "black",
+  "colorName": "Black",
+  "ldraw": {
+   "part": "3039",
+   "color": 0
+  },
+  "bricklink": {
+   "item": "3039",
+   "color": 11
+  },
+  "rebrickable": {
+   "part": "3039",
+   "color": 0
+  },
+  "lego": {
+   "design": "3039",
+   "color": 26,
+   "element": "303926"
+  },
+  "brickowl": "822931",
+  "sets": 684,
+  "lastYear": 2026
+ },
+ {
+  "qty": 1,
+  "part": "technic_brick_1x2",
+  "name": "Technic Brick 1 x 2 with Hole",
+  "color": "black",
+  "colorName": "Black",
+  "ldraw": {
+   "part": "3700",
+   "color": 0
+  },
+  "bricklink": {
+   "item": "3700",
+   "color": 11
+  },
+  "rebrickable": {
+   "part": "3700",
+   "color": 0
+  },
+  "lego": {
+   "design": "3700",
+   "color": 26,
+   "element": "370026"
+  },
+  "brickowl": "64503",
+  "sets": 781,
+  "lastYear": 2026
+ },
+ {
+  "qty": 1,
+  "part": "technic_brick_1x2",
+  "name": "Technic Brick 1 x 2 with Hole",
+  "color": "medium_nougat",
+  "colorName": "Medium Nougat",
+  "ldraw": {
+   "part": "3700",
+   "color": 84
+  },
+  "bricklink": {
+   "item": "3700",
+   "color": 150
+  },
+  "rebrickable": {
+   "part": "3700",
+   "color": 84
+  },
+  "lego": {
+   "design": "3700",
+   "color": 312,
+   "element": "6192920"
+  },
+  "brickowl": "64503",
+  "sets": 61,
+  "lastYear": 2026
+ }
+]

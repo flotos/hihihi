@@ -156,7 +156,7 @@ test('sculpt : écarte les pièces rares dans la couleur', () => {
 })
 
 test('les modèles d\'exemple sont valides', async () => {
-  for (const file of ['models/petite-maison.model.ts', 'models/exemple-tour.json', 'models/eurasier.model.ts']) {
+  for (const file of ['models/petite-maison.model.ts', 'models/exemple-tour.json', 'models/eurasier.model.ts', 'models/eurasier-lune.model.ts']) {
     const r = validate(await loadModel(new URL(`../${file}`, import.meta.url).pathname))
     assert.equal(r.ok, true, `${file}: ${JSON.stringify(r.errors)}`)
   }

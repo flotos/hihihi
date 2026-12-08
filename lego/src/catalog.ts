@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { DATA_DIR } from './paths.ts'
 
-export type Family = 'brick' | 'plate' | 'tile' | 'slope' | 'round'
+export type Family = 'brick' | 'plate' | 'tile' | 'slope' | 'round' | 'technic'
 export type Rot = 0 | 90 | 180 | 270
 
 export interface Part {
