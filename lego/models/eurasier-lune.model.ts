@@ -163,7 +163,7 @@ const eyeCourse = courseAt(HEAD[2] + 0.3)
 const eyes = [HEAD[0] - 2, HEAD[0] + 2].map((x) => ({ x, y: front(x, eyeCourse) }))
 for (const e of eyes) if (e.y !== null) colors.set(`${e.x},${e.y},${eyeCourse}`, 'black')
 
-// Langue bleu-violacé : une plate accrochée sous le museau, qui dépasse d'un tenon.
+// Langue bleu-violacé : une plate posée sur la mâchoire du bas, sous celle du haut, qui dépasse d'un tenon.
 const plateColors = new Map<string, string>() // "x,y,z" -> couleur, prioritaire
 const muzzleFront = (c: number) => {
   for (let y = Y0; y <= YB; y++) if (get(HEAD[0], y, c) === 'muzzle') return y
@@ -173,7 +173,7 @@ const muzzleCourses = [...Array(COURSES).keys()].filter((c) => muzzleFront(c) !=
 const noseY = Math.min(...muzzleCourses.map((c) => muzzleFront(c)!))
 const jawCourse = Math.min(...muzzleCourses.filter((c) => muzzleFront(c)! <= noseY + 1))
 const jawY = muzzleFront(jawCourse)!
-for (const y of [jawY - 1, jawY, jawY + 1]) plateColors.set(`${HEAD[0]},${y},${jawCourse * 3 - 1}`, 'medium_lavender')
+for (const y of [jawY - 1, jawY, jawY + 1]) plateColors.set(`${HEAD[0]},${y},${(jawCourse + 1) * 3}`, 'medium_lavender')
 
 // Suspension : deux briques à trou noyées dans le dos de la sculpture, derrière
 // la tête et derrière la cuisse. Le trou est parallèle au mur ; une encoche d'un
@@ -211,12 +211,13 @@ const b = new Builder({
 })
 
 b.sculpt({
-  prune: true, // pas de brique pendue sous une autre : seule la langue s'accroche par-dessous
+  prune: true, // pas de brique pendue sous une autre
   from: [X0, Y0, 0],
   size: [W, D, COURSES * 3],
   voxel: (x, y, z) => plateColors.get(`${x},${y},${z}`) ?? colors.get(`${x},${y},${Math.floor(z / 3)}`) ?? null,
   // Pas de pente vers le mur (le dos reste plan), ni sous les oreilles, ni sur les pattes avant, ni autour des yeux.
-  smooth: (x, y, z, _dx, dy) => dy !== 1 && !underEar(x, y, z) && !['paw', 'pawFar', 'hind'].includes(get(x, y, Math.floor(z / 3)) ?? '') && !(Math.floor(z / 3) === eyeCourse && get(x, y, eyeCourse) === 'head' && y < HEAD[1] - 1.5),
+  // Pas de pente en travers sur le museau : elle ne tomberait que d'un côté et le rendrait dissymétrique.
+  smooth: (x, y, z, dx, dy) => dy !== 1 && !(dx !== 0 && get(x, y, Math.floor(z / 3)) === 'muzzle') && !underEar(x, y, z) && !['paw', 'pawFar', 'hind'].includes(get(x, y, Math.floor(z / 3)) ?? '') && !(Math.floor(z / 3) === eyeCourse && get(x, y, eyeCourse) === 'head' && y < HEAD[1] - 1.5),
 })
 
 for (const h of hooks) b.retype([h.x, YB, h.c * 3], 'technic_brick_1x2')

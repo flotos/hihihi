@@ -729,7 +729,7 @@
   "lastYear": 2026
  },
  {
-  "qty": 4,
+  "qty": 3,
   "part": "brick_1x1",
   "name": "Brick 1 x 1",
   "color": "black",
@@ -840,6 +840,33 @@
   "qty": 2,
   "part": "brick_1x6",
   "name": "Brick 1 x 6",
+  "color": "black",
+  "colorName": "Black",
+  "ldraw": {
+   "part": "3009",
+   "color": 0
+  },
+  "bricklink": {
+   "item": "3009",
+   "color": 11
+  },
+  "rebrickable": {
+   "part": "3009",
+   "color": 0
+  },
+  "lego": {
+   "design": "3009",
+   "color": 26,
+   "element": "300926"
+  },
+  "brickowl": "340943",
+  "sets": 760,
+  "lastYear": 2026
+ },
+ {
+  "qty": 2,
+  "part": "brick_1x6",
+  "name": "Brick 1 x 6",
   "color": "tan",
   "colorName": "Tan",
   "ldraw": {
@@ -861,6 +888,33 @@
   },
   "brickowl": "340943",
   "sets": 329,
+  "lastYear": 2026
+ },
+ {
+  "qty": 2,
+  "part": "brick_1x8",
+  "name": "Brick 1 x 8",
+  "color": "black",
+  "colorName": "Black",
+  "ldraw": {
+   "part": "3008",
+   "color": 0
+  },
+  "bricklink": {
+   "item": "3008",
+   "color": 11
+  },
+  "rebrickable": {
+   "part": "3008",
+   "color": 0
+  },
+  "lego": {
+   "design": "63322",
+   "color": 26,
+   "element": "300826"
+  },
+  "brickowl": "273019",
+  "sets": 463,
   "lastYear": 2026
  },
  {
@@ -1000,29 +1054,29 @@
  },
  {
   "qty": 2,
-  "part": "slope_45_2x1",
-  "name": "Slope Brick 45 2 x 1",
+  "part": "plate_1x2",
+  "name": "Plate 1 x 2",
   "color": "black",
   "colorName": "Black",
   "ldraw": {
-   "part": "3040b",
+   "part": "3023b",
    "color": 0
   },
   "bricklink": {
-   "item": "3040",
+   "item": "3023",
    "color": 11
   },
   "rebrickable": {
-   "part": "3040b",
+   "part": "3023",
    "color": 0
   },
   "lego": {
-   "design": "3040",
+   "design": "3023",
    "color": 26,
-   "element": "4121966"
+   "element": "302326"
   },
-  "brickowl": "735007",
-  "sets": 733,
+  "brickowl": "44980",
+  "sets": 2949,
   "lastYear": 2026
  },
  {
@@ -1081,29 +1135,29 @@
  },
  {
   "qty": 1,
-  "part": "brick_1x6",
-  "name": "Brick 1 x 6",
+  "part": "brick_1x3",
+  "name": "Brick 1 x 3",
   "color": "black",
   "colorName": "Black",
   "ldraw": {
-   "part": "3009",
+   "part": "3622",
    "color": 0
   },
   "bricklink": {
-   "item": "3009",
+   "item": "3622",
    "color": 11
   },
   "rebrickable": {
-   "part": "3009",
+   "part": "3622",
    "color": 0
   },
   "lego": {
-   "design": "3009",
+   "design": "3622",
    "color": 26,
-   "element": "300926"
+   "element": "362226"
   },
-  "brickowl": "340943",
-  "sets": 760,
+  "brickowl": "367537",
+  "sets": 710,
   "lastYear": 2026
  },
  {
@@ -1135,60 +1189,6 @@
  },
  {
   "qty": 1,
-  "part": "brick_1x8",
-  "name": "Brick 1 x 8",
-  "color": "black",
-  "colorName": "Black",
-  "ldraw": {
-   "part": "3008",
-   "color": 0
-  },
-  "bricklink": {
-   "item": "3008",
-   "color": 11
-  },
-  "rebrickable": {
-   "part": "3008",
-   "color": 0
-  },
-  "lego": {
-   "design": "63322",
-   "color": 26,
-   "element": "300826"
-  },
-  "brickowl": "273019",
-  "sets": 463,
-  "lastYear": 2026
- },
- {
-  "qty": 1,
-  "part": "brick_2x8",
-  "name": "Brick 2 x 8",
-  "color": "black",
-  "colorName": "Black",
-  "ldraw": {
-   "part": "3007",
-   "color": 0
-  },
-  "bricklink": {
-   "item": "3007",
-   "color": 11
-  },
-  "rebrickable": {
-   "part": "3007",
-   "color": 0
-  },
-  "lego": {
-   "design": "3007",
-   "color": 26,
-   "element": "6037390"
-  },
-  "brickowl": "569005",
-  "sets": 270,
-  "lastYear": 2026
- },
- {
-  "qty": 1,
   "part": "plate_1x3",
   "name": "Plate 1 x 3",
   "color": "medium_lavender",
@@ -1212,6 +1212,33 @@
   },
   "brickowl": "212990",
   "sets": 11,
+  "lastYear": 2026
+ },
+ {
+  "qty": 1,
+  "part": "slope_45_2x1",
+  "name": "Slope Brick 45 2 x 1",
+  "color": "black",
+  "colorName": "Black",
+  "ldraw": {
+   "part": "3040b",
+   "color": 0
+  },
+  "bricklink": {
+   "item": "3040",
+   "color": 11
+  },
+  "rebrickable": {
+   "part": "3040b",
+   "color": 0
+  },
+  "lego": {
+   "design": "3040",
+   "color": 26,
+   "element": "4121966"
+  },
+  "brickowl": "735007",
+  "sets": 733,
   "lastYear": 2026
  },
  {
