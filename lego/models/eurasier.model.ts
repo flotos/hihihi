@@ -193,6 +193,7 @@ strips(0, true, [...pairs(-8, -1), [0], ...pairs(1, 8)])
 strips(1, false, [[Y0 + 1], ...pairs(Y0 + 2, 0), [1], ...pairs(2, Y1 - 1), [Y1]])
 
 b.sculpt({
+  prune: true, // pas de brique pendue sous une autre : seule la langue s'accroche par-dessous
   from: [X0, Y0 - 1, BASE],
   size: [W, D + 1, COURSES * 3],
   voxel: (x, y, z) => plateColors.get(`${x},${y},${z - BASE}`) ?? colors.get(`${x},${y},${Math.floor((z - BASE) / 3)}`) ?? null,

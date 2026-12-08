@@ -17,6 +17,8 @@ export interface SculptOptions {
   voxel: (x: number, y: number, z: number) => string | null | undefined
   /** Pentes de lissage : oui (défaut), non, ou au cas par cas (cellule basse de la pente, sens de la descente dx, dy). */
   smooth?: boolean | ((x: number, y: number, z: number, dx: number, dy: number) => boolean)
+  /** Retire du volume les cellules en surplomb qu'aucune brique ne peut accrocher à un appui (listées dans `pruned`). */
+  prune?: boolean
   only?: string[]
   maxLength?: number
 }
@@ -77,6 +79,8 @@ export class Builder {
     return { part, color: color.id }
   }
 
+  /** Cellules [x, y, z] retirées par `sculpt({ prune: true })`. */
+  readonly pruned: Vec3[] = []
   private link: number[] = [0]
   private root(i: number): number {
     while (this.link[i] !== i) i = this.link[i] = this.link[this.link[i]]
@@ -208,9 +212,9 @@ export class Builder {
    * palette : les plus grandes possibles, à cheval sur les joints du dessous,
    * et ancrées sur un appui quand elles débordent dans le vide.
    */
-  private fillCells(mask: Set<string>, z: number, palette: Part[], colorId: string, anchor = false): void {
+  private fillCells(mask: Set<string>, z: number, palette: Part[], colorId: string, anchor: boolean | 'prune' = false): void {
     const below = (x: number, y: number) => this.studs.get(key(x, y, z))
-    if (anchor && z > 0) this.anchorOverhangs(mask, z, palette, colorId)
+    if (anchor && z > 0) this.anchorOverhangs(mask, z, palette, colorId, anchor === 'prune')
     const cells = [...mask].map((k) => k.split(',').map(Number) as [number, number]).sort((p, q) => p[1] - q[1] || p[0] - q[0])
     for (const [x, y] of cells) {
       if (!mask.has(`${x},${y}`)) continue
@@ -263,13 +267,32 @@ export class Builder {
    * posée sur une pièce elle-même encore en l'air) reçoit une pièce qui déborde
    * depuis un appui sûr, avant que le pavage glouton ne prenne ses voisines.
    */
-  private anchorOverhangs(mask: Set<string>, z: number, palette: Part[], colorId: string): void {
+  private anchorOverhangs(mask: Set<string>, z: number, palette: Part[], colorId: string, prune = false): void {
     const firm = (x: number, y: number) => {
       const u = this.studs.get(key(x, y, z))
       return u !== undefined && this.grounded(u)
     }
     const around = [[1, 0], [-1, 0], [0, 1], [0, -1]]
-    const needy = [...mask].map((k) => k.split(',').map(Number) as [number, number]).filter(([x, y]) => !firm(x, y))
+    // Distance de chaque cellule à l'appui le plus proche, à travers les cellules à remplir.
+    const dist = new Map<string, number>()
+    let frontier = [...mask].filter((k) => { const [x, y] = k.split(',').map(Number); return firm(x, y) })
+    for (const k of frontier) dist.set(k, 0)
+    for (let d = 1; frontier.length; d++) {
+      const next: string[] = []
+      for (const k of frontier) {
+        const [x, y] = k.split(',').map(Number)
+        for (const [ax, ay] of around) {
+          const nk = `${x + ax},${y + ay}`
+          if (mask.has(nk) && !dist.has(nk)) { dist.set(nk, d); next.push(nk) }
+        }
+      }
+      frontier = next
+    }
+    // Les cellules les plus éloignées d'abord : leur pièce, la plus longue, traverse les autres jusqu'à l'appui.
+    const needy = [...mask]
+      .filter((k) => dist.get(k) !== 0)
+      .sort((a, b) => (dist.get(b) ?? Infinity) - (dist.get(a) ?? Infinity))
+      .map((k) => k.split(',').map(Number) as [number, number])
     for (const [cx, cy] of needy) {
       if (!mask.has(`${cx},${cy}`)) continue
       let best: { part: Part; rot: Rot; x: number; y: number; fw: number; fd: number; score: number } | null = null
@@ -289,30 +312,44 @@ export class Builder {
                 }
               if (!fits || !supported) continue
               const covers = (x: number, y: number) => x >= ox && x < ox + fw && y >= oy && y < oy + fd
-              // Ne pas priver une voisine en l'air de son dernier appui possible.
+              // Ne pas isoler une voisine en l'air : elle doit garder, en ligne droite et hors de cette
+              // pièce, un chemin de cellules libres jusqu'à un appui (la portée d'une brique de 6).
+              const reaches = (x: number, y: number) =>
+                around.some(([bx, by]) => {
+                  for (let i = 1; i <= 5; i++) {
+                    const [mx, my] = [x + bx * i, y + by * i]
+                    if (covers(mx, my) || !mask.has(`${mx},${my}`)) return false
+                    if (firm(mx, my)) return true
+                  }
+                  return false
+                })
               let stranded = 0
+              const seen = new Set<string>()
               for (let dy = 0; dy < fd; dy++)
-                for (let dx = 0; dx < fw; dx++) {
-                  if (!firm(ox + dx, oy + dy)) continue
+                for (let dx = 0; dx < fw; dx++)
                   for (const [ax, ay] of around) {
                     const nx = ox + dx + ax
                     const ny = oy + dy + ay
-                    if (covers(nx, ny) || !mask.has(`${nx},${ny}`) || firm(nx, ny)) continue
-                    const other = around.some(([bx, by]) => {
-                      const mx = nx + bx
-                      const my = ny + by
-                      return !covers(mx, my) && mask.has(`${mx},${my}`) && firm(mx, my)
-                    })
-                    if (!other) stranded++
+                    const nk = `${nx},${ny}`
+                    if (covers(nx, ny) || seen.has(nk) || !mask.has(nk) || firm(nx, ny)) continue
+                    seen.add(nk)
+                    if (!reaches(nx, ny)) stranded++
                   }
-                }
               // Au moins autant d'appui que de vide, puis la pièce la plus grande.
               const hang = fw * fd - supported
               const score = Math.min(supported, hang) * 3 + 4 * (under.size - 1) + supported - Math.max(0, hang - supported) * 2 - 10 * stranded
               if (!best || score > best.score) best = { part, rot, x: ox, y: oy, fw, fd, score }
             }
         }
-      if (!best) continue // aucun appui à portée : le pavage glouton s'en charge, un rang supérieur ou la validation tranchera
+      if (!best) {
+        // Aucun appui à portée. Sans `prune`, le pavage glouton s'en charge et la pièce pendra sous
+        // celle du dessus (ou la validation tranchera) ; avec, la cellule est retirée du volume.
+        if (prune) {
+          mask.delete(`${cx},${cy}`)
+          this.pruned.push([cx, cy, z])
+        }
+        continue
+      }
       this.place(best.part.id, colorId, [best.x, best.y, z], best.rot)
       for (let dy = 0; dy < best.fd; dy++) for (let dx = 0; dx < best.fw; dx++) mask.delete(`${best.x + dx},${best.y + dy}`)
     }
@@ -362,6 +399,47 @@ export class Builder {
       const around = [[1, 0], [-1, 0], [0, 1], [0, -1]]
       /** Cellule pleine sans tenon dessous : elle devra s'accrocher à ses voisines. */
       const hangs = (x: number, y: number) => z > 0 && !!at(x, y, z) && this.studs.get(key(x, y, z)) === undefined
+      // Une brique en surplomb ne tient que si une même pièce, donc une même couleur, la relie à une
+      // cellule bien appuyée. Quand une limite de couleur l'en sépare, les cellules du chemin le plus
+      // court vers un appui prennent sa couleur : la limite recule d'un ou deux tenons.
+      if (z > 0) {
+        const colorAt = new Map<string, string>()
+        for (const [color, cells] of bricks) for (const k of cells) colorAt.set(k, color)
+        const firm = (x: number, y: number) => {
+          const u = this.studs.get(key(x, y, z))
+          return u !== undefined && this.grounded(u)
+        }
+        const REACH = 5 // avec la cellule en surplomb : une brique de 6 au plus
+        for (const k of [...colorAt.keys()]) {
+          const color = colorAt.get(k)! // couleur du moment : un passage précédent a pu la changer
+          const [x, y] = k.split(',').map(Number)
+          if (firm(x, y)) continue
+          let best: string[] | null = null
+          let reachable = false
+          for (const [dx, dy] of around) {
+            const path: string[] = []
+            for (let i = 1; i <= REACH; i++) {
+              const [nx, ny] = [x + dx * i, y + dy * i]
+              const nk = `${nx},${ny}`
+              if (!colorAt.has(nk)) break
+              path.push(nk)
+              if (!firm(nx, ny)) continue
+              // Deux tenons d'appui valent mieux qu'un : on prend la cellule suivante si elle est appuyée aussi.
+              const next = `${nx + dx},${ny + dy}`
+              if (i < REACH && colorAt.has(next) && firm(nx + dx, ny + dy)) path.push(next)
+              if (path.every((c) => colorAt.get(c) === color)) reachable = true
+              else if (!best || path.length < best.length) best = path
+              break
+            }
+          }
+          if (reachable || !best) continue
+          for (const nk of best) {
+            bricks.get(colorAt.get(nk)!)!.delete(nk)
+            bricks.get(color)!.add(nk)
+            colorAt.set(nk, color)
+          }
+        }
+      }
 
       // Pentes : cellule A exposée vers le haut et vers l'extérieur, B sa voisine intérieure.
       for (const [color, cells] of bricks) {
@@ -403,7 +481,7 @@ export class Builder {
           }
         }
       }
-      for (const [color, cells] of bricks) this.fillCells(cells, z, this.palette('brick', color, op), color, true)
+      for (const [color, cells] of bricks) this.fillCells(cells, z, this.palette('brick', color, op), color, op.prune ? 'prune' : true)
       plates.forEach((level, k) => {
         for (const [color, cells] of level) this.fillCells(cells, z + k, this.palette('plate', color, op), color, true)
       })

@@ -16,7 +16,7 @@ const PLATES_PER_UNIT = 2.5
 const S = 1 // échelle du dessin
 const YM = -1 // plan médian de la chienne ; le mur coupe un peu en arrière
 const YB = 1 // dernière rangée, contre le mur
-const DROP = 0.5 // le dessous du berceau est arasé d'un demi-tenon : une assise plane
+const DROP = 1.3 // le dessous du berceau est arasé d'un demi-tenon : une assise plane
 
 // ---------------------------------------------------------------- anatomie
 type Region =
@@ -211,6 +211,7 @@ const b = new Builder({
 })
 
 b.sculpt({
+  prune: true, // pas de brique pendue sous une autre : seule la langue s'accroche par-dessous
   from: [X0, Y0, 0],
   size: [W, D, COURSES * 3],
   voxel: (x, y, z) => plateColors.get(`${x},${y},${z}`) ?? colors.get(`${x},${y},${Math.floor(z / 3)}`) ?? null,

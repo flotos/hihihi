@@ -2,6 +2,7 @@
 // d'un seul tenant, liaisons fragiles, équilibre, disponibilité à l'achat.
 import { availability, findPart, footprint, studCells, AVAILABILITY_DATE, AVAILABILITY_YEAR, RARE_SETS } from './catalog.ts'
 import { findColor } from './colors.ts'
+import { buildSteps } from './ldraw/export.ts'
 import type { Model } from './model.ts'
 
 export interface Issue {
@@ -148,6 +149,29 @@ export function validate(model: Model, opts: { year?: number } = {}): Report {
     })
   }
 
+  // --- Pièces qui ne reposent sur rien : elles tiennent par le dessus, à clipser par-dessous.
+  if (groups.length === 1) {
+    const hanging: number[] = []
+    model.placements.forEach((p, i) => {
+      if (!valid[i] || p.z === min[2]) return
+      const fp = footprint(findPart(p.part)!, p.rot)
+      for (let dy = 0; dy < fp.d; dy++)
+        for (let dx = 0; dx < fp.w; dx++) {
+          const under = studs.get(key(p.x + dx, p.y + dy, p.z))
+          if (under !== undefined && under !== i) return
+        }
+      hanging.push(i)
+    })
+    if (hanging.length) {
+      const sample = hanging.slice(0, 3).map((i) => describe(model, i)).join(' ; ')
+      warnings.push({
+        code: 'hanging',
+        message: `${hanging.length} pièce(s) ne reposent sur aucun tenon et s'accrochent sous la pièce du dessus : ${sample}${hanging.length > 3 ? ` … (+${hanging.length - 3})` : ''}. Voulu pour un détail (une langue) ; sinon, décalez-les sur un appui.`,
+        parts: hanging,
+      })
+    }
+  }
+
   // --- Équilibre : centre de gravité au-dessus de la zone d'appui au sol.
   if (errors.length === 0 && n > 0) {
     let mass = 0, cx = 0, cy = 0
@@ -204,7 +228,7 @@ export function validate(model: Model, opts: { year?: number } = {}): Report {
       })
   }
 
-  const steps = new Set(model.placements.map((p) => p.step ?? p.z)).size
+  const steps = n ? buildSteps(model).length : 0
   const size = n && Number.isFinite(min[0]) ? [max[0] - min[0], max[1] - min[1], max[2] - min[2]] : [0, 0, 0]
   return {
     ok: errors.length === 0,

@@ -2,7 +2,7 @@
 // LeoCAD, LPub3D, Mecabricks, Rebrickable…
 // Repère : x modèle -> X LDraw, y modèle -> Z LDraw, z modèle -> -Y LDraw.
 // 1 tenon = 20 LDU, 1 plate = 8 LDU.
-import { findPart, footprint } from '../catalog.ts'
+import { findPart, footprint, studCells } from '../catalog.ts'
 import { findColor } from '../colors.ts'
 import type { Model, Placement } from '../model.ts'
 
@@ -23,17 +23,61 @@ export function placementLine(p: Placement): string {
   return `1 ${color.ldraw} ${fmt(X)} ${fmt(Y)} ${fmt(Z)} ${cos} 0 ${-sin} 0 1 0 ${sin} 0 ${cos} ${part.ldraw}.dat`
 }
 
-/** Regroupe les pièces en étapes de montage (du bas vers le haut par défaut). */
+/**
+ * Regroupe les pièces en étapes de montage, du bas vers le haut par défaut.
+ * Une pièce n'entre dans une étape que si quelque chose de déjà posé la tient
+ * (le sol, ou un tenon relié au sol) : celle qui s'accroche sous une pièce plus
+ * haute (une langue sous un museau) attend l'étape de cette pièce.
+ */
 export function buildSteps(model: Model): Placement[][] {
-  const groups = new Map<number, Placement[]>()
-  for (const p of model.placements) {
+  const groups = new Map<number, number[]>()
+  const P = model.placements
+  P.forEach((p, i) => {
     const k = p.step ?? p.z
     if (!groups.has(k)) groups.set(k, [])
-    groups.get(k)!.push(p)
+    groups.get(k)!.push(i)
+  })
+  // Liaisons par les tenons, dans les deux sens.
+  const key = (x: number, y: number, z: number) => `${x},${y},${z}`
+  const studs = new Map<string, number>()
+  P.forEach((p, i) => {
+    const part = findPart(p.part)
+    if (part) for (const [a, b] of studCells(part, p.rot)) studs.set(key(p.x + a, p.y + b, p.z + part.h), i)
+  })
+  const adj: number[][] = P.map(() => [])
+  P.forEach((p, i) => {
+    const part = findPart(p.part)
+    if (!part) return
+    const fp = footprint(part, p.rot)
+    for (let dy = 0; dy < fp.d; dy++)
+      for (let dx = 0; dx < fp.w; dx++) {
+        const u = studs.get(key(p.x + dx, p.y + dy, p.z))
+        if (u !== undefined && u !== i) { adj[u].push(i); adj[i].push(u) }
+      }
+  })
+  const ground = Math.min(...P.map((p) => p.z))
+  const held = new Set<number>()
+  const steps: number[][] = []
+  let waiting: number[] = []
+  for (const [, list] of [...groups.entries()].sort((a, b) => a[0] - b[0])) {
+    const pending = new Set([...waiting, ...list])
+    const step: number[] = []
+    for (let changed = true; changed; ) {
+      changed = false
+      for (const i of pending)
+        if (P[i].z === ground || adj[i].some((n) => held.has(n))) {
+          held.add(i)
+          pending.delete(i)
+          step.push(i)
+          changed = true
+        }
+    }
+    waiting = [...pending]
+    if (step.length) steps.push(step)
   }
-  return [...groups.entries()]
-    .sort((a, b) => a[0] - b[0])
-    .map(([, list]) => list.sort((a, b) => a.z - b.z || a.y - b.y || a.x - b.x))
+  // Ce qui n'est relié à rien (modèle invalide) part dans une dernière étape.
+  if (waiting.length) steps.push(waiting)
+  return steps.map((step) => step.map((i) => P[i]).sort((a, b) => a.z - b.z || a.y - b.y || a.x - b.x))
 }
 
 export function toLDraw(model: Model): string {

@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Builder, BuildError, validate, toLDraw, bom, toBrickLinkXml, toPickABrickCsv, toRebrickableCsv } from '../src/index.ts'
 import { loadModel } from '../src/load.ts'
-import { placementLine } from '../src/ldraw/export.ts'
+import { buildSteps, placementLine } from '../src/ldraw/export.ts'
+import { findPart, footprint, studCells } from '../src/catalog.ts'
 
 const codes = (issues: { code: string }[]) => issues.map((i) => i.code)
 
@@ -155,9 +156,71 @@ test('sculpt : écarte les pièces rares dans la couleur', () => {
   assert.deepEqual(codes(r.warnings).filter((c) => c === 'rare' || c === 'retired'), [])
 })
 
+test('sculpt prune : une cellule qu\'aucune brique ne peut accrocher est retirée', () => {
+  // Un fût de 2×2 ; au second rang, une cellule isolée à quatre tenons de là, au-dessus du vide.
+  const shape = (x: number, y: number, z: number) => ((x < 2 && y < 2) || (z >= 3 && x === 6 && y === 0) ? 'red' : null)
+  const loose = new Builder({ name: 't' }).sculpt({ from: [0, 0, 0], size: [8, 2, 6], smooth: false, voxel: shape })
+  assert.ok(codes(validate(loose.build()).errors).includes('floating'))
+  const b = new Builder({ name: 't' }).sculpt({ from: [0, 0, 0], size: [8, 2, 6], smooth: false, prune: true, voxel: shape })
+  assert.deepEqual(b.pruned, [[6, 0, 3]])
+  assert.equal(validate(b.build()).ok, true)
+})
+
+test('étapes : une pièce accrochée par-dessous attend la pièce qui la tient', () => {
+  // Une plate pendue sous le porte-à-faux d'une brique 1×4 : seule à son niveau, elle flotterait.
+  const m = new Builder({ name: 't' })
+    .place('brick_1x1', 'red', [0, 0, 0])
+    .place('plate_1x2', 'blue', [2, 0, 2])
+    .place('brick_1x4', 'red', [0, 0, 3])
+    .build()
+  const steps = buildSteps(m)
+  assert.deepEqual(steps.map((s) => s.map((p) => p.part)), [['brick_1x1'], ['plate_1x2', 'brick_1x4']])
+  const r = validate(m)
+  assert.equal(r.stats.steps, 2)
+  assert.deepEqual(codes(r.warnings).filter((c) => c === 'hanging'), ['hanging'])
+})
+
+/** Pièces qu'aucune pièce déjà posée ne tient par un tenon, étape par étape. */
+function unheld(m: ReturnType<Builder['build']>): number {
+  const P = m.placements
+  const key = (x: number, y: number, z: number) => `${x},${y},${z}`
+  const studs = new Map<string, number>()
+  P.forEach((p, i) => {
+    const part = findPart(p.part)!
+    for (const [a, b] of studCells(part, p.rot)) studs.set(key(p.x + a, p.y + b, p.z + part.h), i)
+  })
+  const adj: Set<number>[] = P.map(() => new Set())
+  P.forEach((p, i) => {
+    const fp = footprint(findPart(p.part)!, p.rot)
+    for (let dy = 0; dy < fp.d; dy++)
+      for (let dx = 0; dx < fp.w; dx++) {
+        const u = studs.get(key(p.x + dx, p.y + dy, p.z))
+        if (u !== undefined && u !== i) { adj[u].add(i); adj[i].add(u) }
+      }
+  })
+  const index = new Map(P.map((p, i) => [p, i]))
+  const ground = Math.min(...P.map((p) => p.z))
+  const held = new Set<number>()
+  let bad = 0
+  for (const step of buildSteps(m)) {
+    const pending = new Set(step.map((p) => index.get(p)!))
+    for (let changed = true; changed; ) {
+      changed = false
+      for (const i of pending) if (P[i].z === ground || [...adj[i]].some((n) => held.has(n))) { held.add(i); pending.delete(i); changed = true }
+    }
+    bad += pending.size
+    for (const i of pending) held.add(i)
+  }
+  return bad
+}
+
 test('les modèles d\'exemple sont valides', async () => {
   for (const file of ['models/petite-maison.model.ts', 'models/exemple-tour.json', 'models/eurasier.model.ts', 'models/eurasier-lune.model.ts']) {
     const r = validate(await loadModel(new URL(`../${file}`, import.meta.url).pathname))
     assert.equal(r.ok, true, `${file}: ${JSON.stringify(r.errors)}`)
+    const m = await loadModel(new URL(`../${file}`, import.meta.url).pathname)
+    assert.equal(unheld(m), 0, `${file} : une étape pose une pièce que rien ne tient`)
+    const hanging = r.warnings.find((w) => w.code === 'hanging')?.parts?.length ?? 0
+    assert.ok(hanging <= 1, `${file} : ${hanging} pièces accrochées par-dessous (une langue au plus)`)
   }
 })
