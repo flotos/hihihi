@@ -202,12 +202,16 @@ const ears = [-1, 1].map((side) => {
 })
 const underEar = (x: number, y: number, z: number) => ears.some((e) => y === e.y && (x === e.x || x === e.x + 1) && z === e.z - 3)
 
+/** Aileron dorsal « requin » amovible, suspendu sous le dos. Mettre à false pour le croissant seul. */
+const AILERON = true
+
 // -------------------------------------------------------------- construction
 const b = new Builder({
   name: 'Eurasier croissant de lune',
   description:
     'Sculpture murale : une Eurasier fauve sur le dos, arrondie en croissant de lune, la tête tournée vers vous, une patte arrière levée vers l\'avant. ' +
-    'Deux briques à trou cachées au dos (derrière la tête et la cuisse) reçoivent la cordelette : l\'enfiler au moment de poser ces briques.',
+    'Deux briques à trou cachées au dos (derrière la tête et la cuisse) reçoivent la cordelette : l\'enfiler au moment de poser ces briques. ' +
+    'Bonus : un aileron de requin gris, amovible, se clipse sous le dos.',
 })
 
 b.sculpt({
@@ -226,6 +230,19 @@ for (const h of hooks) b.retype([h.x, YB, h.c * 3], 'technic_brick_1x2')
 for (const e of ears) {
   b.place('brick_1x2', COAT, [e.x, e.y, e.z])
   b.place('slope_45_2x1', MASK, [e.x, e.y, e.z + 3], e.side === 1 ? 270 : 90)
+}
+
+// Bonus « requin » : un aileron dorsal gris sous le dos, pointe vers la queue. Il se clipse sous le
+// ventre du croissant une fois le reste monté (étape imposée) et s'enlève d'un geste.
+if (AILERON) {
+  const FIN = 'dark_gray'
+  const x0 = 14, y0 = YM - 1, STEP = 999
+  const rear = ['brick_2x4', 'brick_2x3', 'brick_2x2', 'brick_1x2', null] as const
+  rear.forEach((part, i) => {
+    const z = -3 * (i + 1)
+    b.place('slope_45_2x2_inv', FIN, [x0 + i, y0, z], 270, STEP) // bord d'attaque, côté tête
+    if (part) b.place(part, FIN, [x0 + i + 2, y0, z], part === 'brick_1x2' ? 90 : 0, STEP)
+  })
 }
 
 export default b

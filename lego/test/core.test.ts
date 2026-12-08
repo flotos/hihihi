@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Builder, BuildError, validate, toLDraw, bom, toBrickLinkXml, toPickABrickCsv, toRebrickableCsv } from '../src/index.ts'
 import { loadModel } from '../src/load.ts'
 import { buildSteps, placementLine } from '../src/ldraw/export.ts'
-import { findPart, footprint, studCells } from '../src/catalog.ts'
+import { findPart, studCells, underCells } from '../src/catalog.ts'
 
 const codes = (issues: { code: string }[]) => issues.map((i) => i.code)
 
@@ -191,15 +191,13 @@ function unheld(m: ReturnType<Builder['build']>): number {
   })
   const adj: Set<number>[] = P.map(() => new Set())
   P.forEach((p, i) => {
-    const fp = footprint(findPart(p.part)!, p.rot)
-    for (let dy = 0; dy < fp.d; dy++)
-      for (let dx = 0; dx < fp.w; dx++) {
-        const u = studs.get(key(p.x + dx, p.y + dy, p.z))
-        if (u !== undefined && u !== i) { adj[u].add(i); adj[i].add(u) }
-      }
+    for (const [dx, dy] of underCells(findPart(p.part)!, p.rot)) {
+      const u = studs.get(key(p.x + dx, p.y + dy, p.z))
+      if (u !== undefined && u !== i) { adj[u].add(i); adj[i].add(u) }
+    }
   })
   const index = new Map(P.map((p, i) => [p, i]))
-  const ground = Math.min(...P.map((p) => p.z))
+  const ground = Math.min(...P.filter((p) => p.z >= 0).map((p) => p.z)) // hors pièces suspendues (z < 0)
   const held = new Set<number>()
   let bad = 0
   for (const step of buildSteps(m)) {
@@ -213,6 +211,34 @@ function unheld(m: ReturnType<Builder['build']>): number {
   }
   return bad
 }
+
+test('pente inversée : seule la rangée pleine s\'accroche, un tenon sous le porte-à-faux est une collision', () => {
+  const ok = new Builder({ name: 't' })
+    .place('brick_2x2', 'red', [1, 0, 0])
+    .place('slope_45_2x2_inv', 'red', [0, 0, 3], 270) // porte-à-faux en x = 0, rangée pleine en x = 1
+    .place('brick_2x4', 'red', [0, 0, 6])
+  const r = validate(ok.build())
+  assert.equal(r.ok, true, JSON.stringify(r.errors))
+  const ko = new Builder({ name: 't' })
+    .place('brick_2x4', 'red', [0, 0, 0])
+    .place('slope_45_2x2_inv', 'red', [0, 0, 3], 270)
+  assert.deepEqual(codes(validate(ko.build()).errors), ['collision', 'collision'])
+})
+
+test('pièces suspendues sous le sol : étape imposée, posées en dernier, signalées', () => {
+  assert.throws(() => new Builder({ name: 't' }).place('brick_2x2', 'red', [0, 0, -3]), /sous le sol/)
+  const m = new Builder({ name: 't' })
+    .place('brick_2x4', 'red', [0, 0, 0])
+    .place('brick_2x4', 'red', [0, 0, 3])
+    .place('brick_2x2', 'dark_gray', [1, 0, -3], 0, 99)
+    .build()
+  const r = validate(m)
+  assert.equal(r.ok, true, JSON.stringify(r.errors))
+  assert.deepEqual(codes(r.warnings), ['suspended'])
+  assert.deepEqual(buildSteps(m).map((s) => s.map((p) => p.z)), [[0], [3], [-3]])
+  const noStep = { ...m, placements: m.placements.map(({ step: _s, ...p }) => p) }
+  assert.deepEqual(codes(validate(noStep).errors), ['below-ground'])
+})
 
 test('les modèles d\'exemple sont valides', async () => {
   for (const file of ['models/petite-maison.model.ts', 'models/exemple-tour.json', 'models/eurasier.model.ts', 'models/eurasier-lune.model.ts']) {

@@ -88,7 +88,7 @@ Le rapport de recherche est dans [`reports/Création sets LEGO par agent IA.md`]
 
 - **Aucune commande réelle n'a été passée.** Les formats d'import suivent la documentation relevée dans le rapport ; l'import effectif sur BrickLink, BrickOwl et lego.com reste à essayer avec un compte.
 - **Pas de prix.** Aucune source de prix n'est branchée (l'API BrickLink est réservée aux vendeurs ; celle de BrickOwl demande une clé).
-- **Périmètre de pièces** : 56 pièces sur la grille (briques, plates, tuiles, pentes, rondes 1×1, une brique à trou 1×2 pour suspendre), 35 couleurs. Pas de portes, fenêtres, minifigs, mécanismes Technic ni construction latérale.
+- **Périmètre de pièces** : 58 pièces sur la grille (briques, plates, tuiles, pentes droites et inversées, rondes 1×1, une brique à trou 1×2 pour suspendre), 35 couleurs. Pas de portes, fenêtres, minifigs, mécanismes Technic ni construction latérale.
 - **Stabilité** : vérifiée par le graphe de connexions et le centre de gravité, pas par un calcul de forces. Une pente compte comme un bloc plein pour les collisions.
 - **Notice** : étapes dans `viewer.html` et images `--steps` ; pas encore de PDF.
 - **Données** : `data/availability.json` est extrait des exports publics de Rebrickable (daté dans le fichier). Leurs conditions d'utilisation n'ont pas pu être relues pendant la recherche : à vérifier avant toute redistribution publique. La bibliothèque LDraw (CC BY 4.0) n'est pas versionnée, elle est téléchargée par `setup`.

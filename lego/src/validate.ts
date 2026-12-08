@@ -1,6 +1,6 @@
 // Validation d'un modèle : pièces et couleurs réelles, collisions, assemblage
 // d'un seul tenant, liaisons fragiles, équilibre, disponibilité à l'achat.
-import { availability, findPart, footprint, studCells, AVAILABILITY_DATE, AVAILABILITY_YEAR, RARE_SETS } from './catalog.ts'
+import { availability, findPart, footprint, overhangCells, studCells, underCells, AVAILABILITY_DATE, AVAILABILITY_YEAR, RARE_SETS } from './catalog.ts'
 import { findColor } from './colors.ts'
 import { buildSteps } from './ldraw/export.ts'
 import type { Model } from './model.ts'
@@ -53,7 +53,13 @@ export function validate(model: Model, opts: { year?: number } = {}): Report {
     if (!color) return void errors.push({ code: 'unknown-color', message: `Couleur inconnue « ${p.color} » (index ${i}).`, parts: [i] })
     if (![p.x, p.y, p.z].every(Number.isInteger) || ![0, 90, 180, 270].includes(p.rot))
       return void errors.push({ code: 'off-grid', message: `Position ou rotation hors grille pour ${describe(model, i)}.`, parts: [i] })
-    if (p.z < 0) return void errors.push({ code: 'below-ground', message: `${describe(model, i)} est sous le sol (z < 0).`, parts: [i] })
+    // Sous le sol : réservé aux accessoires suspendus, clipsés après coup (étape imposée).
+    if (p.z < 0 && p.step === undefined)
+      return void errors.push({
+        code: 'below-ground',
+        message: `${describe(model, i)} est sous le sol (z < 0). Seule une pièce suspendue sous le modèle, avec une étape imposée (step), peut y descendre.`,
+        parts: [i],
+      })
     valid[i] = true
     const fp = footprint(part, p.rot)
     for (let dz = 0; dz < part.h; dz++)
@@ -85,17 +91,28 @@ export function validate(model: Model, opts: { year?: number } = {}): Report {
   model.placements.forEach((p, i) => {
     if (!valid[i]) return
     const part = findPart(p.part)!
-    const fp = footprint(part, p.rot)
-    for (let dy = 0; dy < fp.d; dy++)
-      for (let dx = 0; dx < fp.w; dx++) {
-        const under = studs.get(key(p.x + dx, p.y + dy, p.z))
-        if (under === undefined || under === i) continue
-        const k = `${under}|${i}`
-        links.set(k, (links.get(k) ?? 0) + 1)
-        adj[under].add(i)
-        adj[i].add(under)
-      }
+    for (const [dx, dy] of underCells(part, p.rot)) {
+      const under = studs.get(key(p.x + dx, p.y + dy, p.z))
+      if (under === undefined || under === i) continue
+      const k = `${under}|${i}`
+      links.set(k, (links.get(k) ?? 0) + 1)
+      adj[under].add(i)
+      adj[i].add(under)
+    }
+    // Sous un porte-à-faux (pente inversée), un tenon buterait dans la pente.
+    for (const [dx, dy] of overhangCells(part, p.rot)) {
+      const under = studs.get(key(p.x + dx, p.y + dy, p.z))
+      if (under !== undefined && under !== i)
+        errors.push({
+          code: 'collision',
+          message: `Collision : un tenon de ${describe(model, under)} bute sous le porte-à-faux de ${describe(model, i)} (cellule [${key(p.x + dx, p.y + dy, p.z)}]).`,
+          parts: [under, i],
+        })
+    }
   })
+  // Niveau du sol : le plus bas, hors pièces suspendues sous le modèle (z < 0).
+  const aboveGround = model.placements.filter((p, i) => valid[i] && p.z >= 0).map((p) => p.z)
+  const ground = aboveGround.length ? Math.min(...aboveGround) : min[2]
 
   // --- Composantes connexes : un set doit tenir d'un seul bloc.
   const comp = new Array<number>(n).fill(-1)
@@ -153,15 +170,20 @@ export function validate(model: Model, opts: { year?: number } = {}): Report {
   if (groups.length === 1) {
     const hanging: number[] = []
     model.placements.forEach((p, i) => {
-      if (!valid[i] || p.z === min[2]) return
-      const fp = footprint(findPart(p.part)!, p.rot)
-      for (let dy = 0; dy < fp.d; dy++)
-        for (let dx = 0; dx < fp.w; dx++) {
-          const under = studs.get(key(p.x + dx, p.y + dy, p.z))
-          if (under !== undefined && under !== i) return
-        }
+      if (!valid[i] || p.z <= ground) return
+      for (const [dx, dy] of underCells(findPart(p.part)!, p.rot)) {
+        const under = studs.get(key(p.x + dx, p.y + dy, p.z))
+        if (under !== undefined && under !== i) return
+      }
       hanging.push(i)
     })
+    const suspended = model.placements.flatMap((p, i) => (valid[i] && p.z < 0 ? [i] : []))
+    if (suspended.length)
+      warnings.push({
+        code: 'suspended',
+        message: `${suspended.length} pièce(s) suspendue(s) sous le modèle (z < 0) : elles ne tiennent que par le serrage des tenons. Voulu pour un accessoire amovible léger.`,
+        parts: suspended,
+      })
     if (hanging.length) {
       const sample = hanging.slice(0, 3).map((i) => describe(model, i)).join(' ; ')
       warnings.push({
@@ -183,7 +205,7 @@ export function validate(model: Model, opts: { year?: number } = {}): Report {
       mass += m
       cx += m * (p.x + fp.w / 2)
       cy += m * (p.y + fp.d / 2)
-      if (p.z === min[2]) {
+      if (p.z === ground) {
         sx0 = Math.min(sx0, p.x); sx1 = Math.max(sx1, p.x + fp.w)
         sy0 = Math.min(sy0, p.y); sy1 = Math.max(sy1, p.y + fp.d)
       }

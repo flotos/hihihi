@@ -1,6 +1,6 @@
 {
  "name": "Eurasier croissant de lune",
- "description": "Sculpture murale : une Eurasier fauve sur le dos, arrondie en croissant de lune, la tête tournée vers vous, une patte arrière levée vers l'avant. Deux briques à trou cachées au dos (derrière la tête et la cuisse) reçoivent la cordelette : l'enfiler au moment de poser ces briques.",
+ "description": "Sculpture murale : une Eurasier fauve sur le dos, arrondie en croissant de lune, la tête tournée vers vous, une patte arrière levée vers l'avant. Deux briques à trou cachées au dos (derrière la tête et la cuisse) reçoivent la cordelette : l'enfiler au moment de poser ces briques. Bonus : un aileron de requin gris, amovible, se clipse sous le dos.",
  "placements": [
   {
    "part": "brick_2x6",
@@ -4905,6 +4905,87 @@
    "y": -2,
    "z": 60,
    "rot": 270
+  },
+  {
+   "part": "slope_45_2x2_inv",
+   "color": "dark_gray",
+   "x": 14,
+   "y": -2,
+   "z": -3,
+   "rot": 270,
+   "step": 999
+  },
+  {
+   "part": "brick_2x4",
+   "color": "dark_gray",
+   "x": 16,
+   "y": -2,
+   "z": -3,
+   "rot": 0,
+   "step": 999
+  },
+  {
+   "part": "slope_45_2x2_inv",
+   "color": "dark_gray",
+   "x": 15,
+   "y": -2,
+   "z": -6,
+   "rot": 270,
+   "step": 999
+  },
+  {
+   "part": "brick_2x3",
+   "color": "dark_gray",
+   "x": 17,
+   "y": -2,
+   "z": -6,
+   "rot": 0,
+   "step": 999
+  },
+  {
+   "part": "slope_45_2x2_inv",
+   "color": "dark_gray",
+   "x": 16,
+   "y": -2,
+   "z": -9,
+   "rot": 270,
+   "step": 999
+  },
+  {
+   "part": "brick_2x2",
+   "color": "dark_gray",
+   "x": 18,
+   "y": -2,
+   "z": -9,
+   "rot": 0,
+   "step": 999
+  },
+  {
+   "part": "slope_45_2x2_inv",
+   "color": "dark_gray",
+   "x": 17,
+   "y": -2,
+   "z": -12,
+   "rot": 270,
+   "step": 999
+  },
+  {
+   "part": "brick_1x2",
+   "color": "dark_gray",
+   "x": 19,
+   "y": -2,
+   "z": -12,
+   "rot": 90,
+   "step": 999
+  },
+  {
+   "part": "slope_45_2x2_inv",
+   "color": "dark_gray",
+   "x": 18,
+   "y": -2,
+   "z": -15,
+   "rot": 270,
+   "step": 999
   }
  ]
 }

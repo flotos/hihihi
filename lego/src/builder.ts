@@ -101,7 +101,8 @@ export class Builder {
     if (!Array.isArray(at) || at.length !== 3 || at.some((v) => !Number.isInteger(v)))
       throw new BuildError(`at doit être [x, y, z] entiers (reçu ${JSON.stringify(at)})`)
     const [x, y, z] = at
-    if (z < 0) throw new BuildError(`${part.id} en ${JSON.stringify(at)} : z < 0 (sous le sol)`)
+    if (z < 0 && step === undefined)
+      throw new BuildError(`${part.id} en ${JSON.stringify(at)} : z < 0 (sous le sol) n'est permis qu'avec une étape imposée, pour une pièce suspendue`)
     const fp = footprint(part, rot)
     const index = this.placements.length
     const cells: string[] = []

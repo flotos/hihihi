@@ -1,7 +1,7 @@
 0 Eurasier croissant de lune
 0 Name: eurasier-croissant-de-lune.ldr
 0 Author: brickforge
-0 // Sculpture murale : une Eurasier fauve sur le dos, arrondie en croissant de lune, la tête tournée vers vous, une patte arrière levée vers l'avant. Deux briques à trou cachées au dos (derrière la tête et la cuisse) reçoivent la cordelette : l'enfiler au moment de poser ces briques.
+0 // Sculpture murale : une Eurasier fauve sur le dos, arrondie en croissant de lune, la tête tournée vers vous, une patte arrière levée vers l'avant. Deux briques à trou cachées au dos (derrière la tête et la cuisse) reçoivent la cordelette : l'enfiler au moment de poser ces briques. Bonus : un aileron de requin gris, amovible, se clipse sous le dos.
 1 484 340 -24 -20 0 0 -1 0 1 0 1 0 0 2456.dat
 1 484 380 -24 -20 0 0 -1 0 1 0 1 0 0 2456.dat
 1 484 280 -24 -20 0 0 -1 0 1 0 1 0 0 3001.dat
@@ -637,3 +637,13 @@
 1 308 90 -504 -30 0 0 -1 0 1 0 1 0 0 3040b.dat
 1 308 210 -504 -30 0 0 1 0 1 0 -1 0 0 3040b.dat
 1 84 520 -504 10 1 0 0 0 1 0 0 0 1 3039.dat
+0 STEP
+1 72 390 96 -20 0 0 1 0 1 0 -1 0 0 3660b.dat
+1 72 370 72 -20 0 0 1 0 1 0 -1 0 0 3660b.dat
+1 72 390 72 -20 0 0 -1 0 1 0 1 0 0 3004.dat
+1 72 350 48 -20 0 0 1 0 1 0 -1 0 0 3660b.dat
+1 72 380 48 -20 1 0 0 0 1 0 0 0 1 3003.dat
+1 72 330 24 -20 0 0 1 0 1 0 -1 0 0 3660b.dat
+1 72 370 24 -20 1 0 0 0 1 0 0 0 1 3002.dat
+1 72 310 0 -20 0 0 1 0 1 0 -1 0 0 3660b.dat
+1 72 360 0 -20 1 0 0 0 1 0 0 0 1 3001.dat

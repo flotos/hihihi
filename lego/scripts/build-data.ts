@@ -80,7 +80,7 @@ const catalog = PART_SPECS.map((spec) => {
     .filter((s) => Math.abs(s[1] - top) < 0.5)
     .map((s) => [Math.floor((s[0] - g.min[0]) / 20), Math.floor((s[2] - g.min[2]) / 20)] as [number, number])
     .sort((a, b) => a[1] - b[1] || a[0] - b[0])
-  if (g.otherStudPrims.some((n) => !/^stud(3|4|8|12|16)/.test(n)))
+  if (g.otherStudPrims.some((n) => !/^stud(2s|3|4|8|12|16)/.test(n)))
     problems.push(`${spec.id} : primitives de tenon non reconnues ${g.otherStudPrims.join(', ')}`)
   const full = studs.length === w * d
   return {
@@ -99,6 +99,8 @@ const catalog = PART_SPECS.map((spec) => {
     studs: full ? 'all' : studs,
     /** Origine LDraw par rapport au centre de l'empreinte (LDU) et Y du dessous. */
     origin: [(g.min[0] + g.max[0]) / 2, g.max[1], (g.min[2] + g.max[2]) / 2],
+    /** Cellules en porte-à-faux (sans accroche dessous). */
+    ...(spec.overhang ? { overhang: spec.overhang } : {}),
   }
 })
 

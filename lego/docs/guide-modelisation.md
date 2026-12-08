@@ -80,6 +80,7 @@ b.retype([x, y, z], 'technic_brick_1x2') // après coup : échange une pièce co
 - Ce qui reste hors de portée pendrait sous la pièce du dessus. `prune: true` retire ces cellules du volume (`b.pruned` les liste) ; sans lui, la validation signale `hanging`. Une pièce voulue ainsi (une langue en plate sous un museau) n'est pas touchée : `prune` ne concerne que les briques.
 - Les pièces rares dans la couleur demandée sont écartées quand les courantes suffisent.
 - Pour suspendre une sculpture, noyer une brique à trou dans la masse plutôt qu'au sommet : donner aux deux cellules une couleur à part (elles deviennent une brique 1×2 isolée), laisser vide une cellule de chaque côté du trou, puis `retype`. Les briques posées dessus travaillent en compression. Voir `models/eurasier-lune.model.ts`.
+- Accessoire amovible sous un modèle accroché (un aileron sous un ventre) : le poser en `z < 0` avec une étape imposée, `b.place(part, color, [x, y, -3], rot, 999)`. Sans étape, `z < 0` reste une erreur (`below-ground`). Ces pièces sortent en dernier dans les étapes de montage, et le sol reste `z = 0` pour l'équilibre.
 - Un porte-à-faux d'un seul rang, ou des régions de couleurs différentes posées côte à côte sans rien dessus, restent à relier à la main (un socle, ou une pièce `place` à cheval). La validation le dit.
 
 Exemple complet : `models/eurasier.model.ts` (formes simples échantillonnées rang par rang, socle en plates croisées).
@@ -87,6 +88,8 @@ Exemple complet : `models/eurasier.model.ts` (formes simples échantillonnées r
 ## Pentes : orientation
 
 À `rot 0`, le côté **haut** (celui qui porte les tenons) est vers **+y** et la pente descend vers −y. `rot 90` : haut vers −x ; `rot 180` : haut vers −y ; `rot 270` : haut vers +x. Les pentes doubles (`*_double`) ont leur faîte le long de x à `rot 0`.
+
+Pentes inversées (`slope_45_2x1_inv`, `slope_45_2x2_inv`) : tenons sur tout le dessus, mais le dessous ne s'accroche que sur la rangée pleine ; l'autre est en porte-à-faux. À `rot 0` le porte-à-faux est vers **−y** ; `rot 90` : vers +x ; `rot 180` : vers +y ; `rot 270` : vers −x. Un tenon placé sous le porte-à-faux est une `collision`.
 
 ## Ce que vérifie la validation
 
@@ -98,6 +101,7 @@ Exemple complet : `models/eurasier.model.ts` (formes simples échantillonnées r
 | `no-such-element` | erreur | la pièce n'a jamais existé dans cette couleur : inachetable |
 | `weak-link` | attention | pièce tenue par un seul tenon (elle pivote) |
 | `hanging` | attention | pièce qui ne repose sur aucun tenon : elle s'accroche sous la pièce du dessus, et n'apparaît dans les étapes qu'avec elle |
+| `suspended` | attention | pièces sous le sol (`z < 0`) : accessoire suspendu sous le modèle, tenu par le seul serrage des tenons |
 | `unbalanced` | attention | centre de gravité hors de la base |
 | `retired` / `rare` | attention | couleur plus produite ou très rare : chère, absente de Pick a Brick |
 

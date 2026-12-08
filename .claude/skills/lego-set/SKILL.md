@@ -29,5 +29,5 @@ node bin/brick.mjs setup     # bibliothèque LDraw (~140 Mo) : nécessaire pour 
 - L'export est bloqué tant que la validation échoue : ne pas contourner avec `--force` pour une livraison.
 - Ne pas annoncer de prix : l'outil n'a pas de données de prix. Renvoyer aux paniers BrickLink / Pick a Brick.
 - La commande reste manuelle (import du fichier puis paiement par l'utilisateur) : le dire clairement.
-- Périmètre actuel : briques, plates, tuiles, pentes, rondes 1×1, sur la grille. Si la demande exige autre chose (portes, fenêtres, minifigs, Technic, construction latérale), le signaler et proposer soit une approximation, soit d'ajouter la pièce dans `lego/scripts/catalog-spec.ts` puis `npm run build:data`.
+- Périmètre actuel : briques, plates, tuiles, pentes (droites et inversées), rondes 1×1, sur la grille. Si la demande exige autre chose (portes, fenêtres, minifigs, Technic, construction latérale), le signaler et proposer soit une approximation, soit d'ajouter la pièce dans `lego/scripts/catalog-spec.ts` puis `npm run build:data`.
 - Pour garder un modèle dans le dépôt, exporter avec `-o examples/<nom>` (le dossier `out/` est ignoré par git).

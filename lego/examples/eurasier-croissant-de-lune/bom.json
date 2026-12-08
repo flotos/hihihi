@@ -729,6 +729,33 @@
   "lastYear": 2026
  },
  {
+  "qty": 5,
+  "part": "slope_45_2x2_inv",
+  "name": "Slope Brick 45 2 x 2 Inverted with Flat Bottom Pin with Inner Stopper Ring",
+  "color": "dark_gray",
+  "colorName": "Dark Bluish Gray",
+  "ldraw": {
+   "part": "3660b",
+   "color": 72
+  },
+  "bricklink": {
+   "item": "3660",
+   "color": 85
+  },
+  "rebrickable": {
+   "part": "3660",
+   "color": 72
+  },
+  "lego": {
+   "design": "3660",
+   "color": 199,
+   "element": "6622623"
+  },
+  "brickowl": "384426",
+  "sets": 465,
+  "lastYear": 2026
+ },
+ {
   "qty": 3,
   "part": "brick_1x1",
   "name": "Brick 1 x 1",
@@ -1135,6 +1162,33 @@
  },
  {
   "qty": 1,
+  "part": "brick_1x2",
+  "name": "Brick 1 x 2",
+  "color": "dark_gray",
+  "colorName": "Dark Bluish Gray",
+  "ldraw": {
+   "part": "3004",
+   "color": 72
+  },
+  "bricklink": {
+   "item": "3004",
+   "color": 85
+  },
+  "rebrickable": {
+   "part": "3004",
+   "color": 72
+  },
+  "lego": {
+   "design": "93792",
+   "color": 199,
+   "element": "4211088"
+  },
+  "brickowl": "442413",
+  "sets": 696,
+  "lastYear": 2026
+ },
+ {
+  "qty": 1,
   "part": "brick_1x3",
   "name": "Brick 1 x 3",
   "color": "black",
@@ -1185,6 +1239,87 @@
   },
   "brickowl": "340943",
   "sets": 79,
+  "lastYear": 2026
+ },
+ {
+  "qty": 1,
+  "part": "brick_2x2",
+  "name": "Brick 2 x 2",
+  "color": "dark_gray",
+  "colorName": "Dark Bluish Gray",
+  "ldraw": {
+   "part": "3003",
+   "color": 72
+  },
+  "bricklink": {
+   "item": "3003",
+   "color": 85
+  },
+  "rebrickable": {
+   "part": "3003",
+   "color": 72
+  },
+  "lego": {
+   "design": "3003",
+   "color": 199,
+   "element": "4211060"
+  },
+  "brickowl": "939628",
+  "sets": 490,
+  "lastYear": 2026
+ },
+ {
+  "qty": 1,
+  "part": "brick_2x3",
+  "name": "Brick 2 x 3",
+  "color": "dark_gray",
+  "colorName": "Dark Bluish Gray",
+  "ldraw": {
+   "part": "3002",
+   "color": 72
+  },
+  "bricklink": {
+   "item": "3002",
+   "color": 85
+  },
+  "rebrickable": {
+   "part": "3002",
+   "color": 72
+  },
+  "lego": {
+   "design": "3002",
+   "color": 199,
+   "element": "4211105"
+  },
+  "brickowl": "462227",
+  "sets": 347,
+  "lastYear": 2026
+ },
+ {
+  "qty": 1,
+  "part": "brick_2x4",
+  "name": "Brick 2 x 4",
+  "color": "dark_gray",
+  "colorName": "Dark Bluish Gray",
+  "ldraw": {
+   "part": "3001",
+   "color": 72
+  },
+  "bricklink": {
+   "item": "3001",
+   "color": 85
+  },
+  "rebrickable": {
+   "part": "3001",
+   "color": 72
+  },
+  "lego": {
+   "design": "72841",
+   "color": 199,
+   "element": "4211085"
+  },
+  "brickowl": "771344",
+  "sets": 508,
   "lastYear": 2026
  },
  {

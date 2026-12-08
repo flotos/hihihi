@@ -21,6 +21,8 @@ export interface Part {
   d: number
   h: number
   studs: 'all' | [number, number][]
+  /** Cellules de l'empreinte en porte-à-faux : rien ne s'y accroche par-dessous (pentes inversées). */
+  overhang?: [number, number][]
   /** Position de l'origine LDraw par rapport au centre de l'empreinte [x, y du dessous, z] (LDU). */
   origin: [number, number, number]
 }
@@ -100,4 +102,18 @@ export function studCells(part: Part, rot: Rot): [number, number][] {
     for (const [i, j] of part.studs) cells.push(rotateCell(part, rot, i, j))
   }
   return cells
+}
+
+/** Cellules de l'empreinte (après rotation) dont le dessous s'emboîte sur un tenon. */
+export function underCells(part: Part, rot: Rot): [number, number][] {
+  const open = new Set((part.overhang ?? []).map(([i, j]) => `${i},${j}`))
+  const cells: [number, number][] = []
+  for (let j = 0; j < part.d; j++)
+    for (let i = 0; i < part.w; i++) if (!open.has(`${i},${j}`)) cells.push(rotateCell(part, rot, i, j))
+  return cells
+}
+
+/** Cellules de l'empreinte (après rotation) en porte-à-faux : un tenon dessous buterait dans la pente. */
+export function overhangCells(part: Part, rot: Rot): [number, number][] {
+  return (part.overhang ?? []).map(([i, j]) => rotateCell(part, rot, i, j))
 }

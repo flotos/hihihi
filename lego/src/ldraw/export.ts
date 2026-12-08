@@ -2,7 +2,7 @@
 // LeoCAD, LPub3D, Mecabricks, Rebrickable…
 // Repère : x modèle -> X LDraw, y modèle -> Z LDraw, z modèle -> -Y LDraw.
 // 1 tenon = 20 LDU, 1 plate = 8 LDU.
-import { findPart, footprint, studCells } from '../catalog.ts'
+import { findPart, footprint, studCells, underCells } from '../catalog.ts'
 import { findColor } from '../colors.ts'
 import type { Model, Placement } from '../model.ts'
 
@@ -48,14 +48,14 @@ export function buildSteps(model: Model): Placement[][] {
   P.forEach((p, i) => {
     const part = findPart(p.part)
     if (!part) return
-    const fp = footprint(part, p.rot)
-    for (let dy = 0; dy < fp.d; dy++)
-      for (let dx = 0; dx < fp.w; dx++) {
-        const u = studs.get(key(p.x + dx, p.y + dy, p.z))
-        if (u !== undefined && u !== i) { adj[u].push(i); adj[i].push(u) }
-      }
+    for (const [dx, dy] of underCells(part, p.rot)) {
+      const u = studs.get(key(p.x + dx, p.y + dy, p.z))
+      if (u !== undefined && u !== i) { adj[u].push(i); adj[i].push(u) }
+    }
   })
-  const ground = Math.min(...P.map((p) => p.z))
+  // Le sol est le niveau le plus bas, hors pièces suspendues sous le modèle (z < 0).
+  const above = P.filter((p) => p.z >= 0)
+  const ground = Math.min(...(above.length ? above : P).map((p) => p.z))
   const held = new Set<number>()
   const steps: number[][] = []
   let waiting: number[] = []
