@@ -163,7 +163,7 @@ const HOCK: [number, number, number, Region][] = [
   [cut, 25, 28, 'hindFar'],
   [cut + 1, 26, 29, 'hindFar'], [cut + 2, 26, 29, 'hindFar'], // le jarret : le talon pointe vers l'extérieur, le canon repart d'un tenon en retrait
   // Le canon puis le pied : le bord intérieur reste d'aplomb, l'extérieur rentre en pente jusqu'à la pointe.
-  [cut + 3, 26, 28, 'hindFar'], [cut + 4, 26, 28, 'hindFar'], [cut + 5, 26, 27, 'hindFar'], [cut + 6, 26, 27, 'hindFar'], [cut + 7, 26, 27, 'pawHindFar'], [cut + 8, 26, 27, 'pawHindFar'],
+  [cut + 3, 26, 28, 'hindFar'], [cut + 4, 26, 28, 'hindFar'], [cut + 5, 26, 27, 'hindFar'], [cut + 6, 26, 27, 'pawHindFar'], [cut + 7, 26, 27, 'pawHindFar'],
 ]
 // Le talon (x = 29) n'a que deux tenons de profondeur : une pente inversée 2×2 le porte sans laisser d'encoche.
 for (const [c, xa, xb, r] of HOCK) for (let x = xa; x <= xb; x++) for (const y of [-2, -1, 0]) if (x < 29 || y < 0) put(r, x, y, c)
@@ -232,7 +232,7 @@ const bellyDepth = (x: number, u: number) => {
  * Trait plus clair du flanc (la marque « de harnais » des spitz), en arrière des pattes avant : large
  * de trois tenons sous le ventre, il s'effile en biais vers le dos et s'arrête avant la quille.
  */
-const STRIPE: Record<number, number[]> = { 8: [13, 14, 15], 7: [13, 14, 15], 6: [12, 13, 14], 5: [12, 13, 14], 4: [12, 13], 3: [12] }
+const STRIPE: Record<number, number[]> = { 8: [13, 14, 15], 7: [13, 14, 15], 6: [12, 13, 14], 5: [12, 13, 14], 4: [12, 13, 14], 3: [12, 13] }
 const stripe = (x: number, u: number) => STRIPE[courseAt(u)]?.includes(Math.round(x)) ?? false
 
 function coat(r: Region, [x, y, u]: P): string {
@@ -288,7 +288,7 @@ for (const x of [HEAD[0] - 1, HEAD[0], HEAD[0] + 1]) for (let y = NOSE_Y + 1; y 
 // Le museau lui-même est brun ; seuls restent noirs la truffe, au milieu du bout, et le cœur du
 // museau, pris dans la tête par de longues briques.
 for (const x of [HEAD[0] - 1, HEAD[0] + 1]) for (const y of [NOSE_Y, NOSE_Y + 1]) colors.set(`${x},${y},${NOSE_C}`, MASK)
-for (const x of [HEAD[0] - 1, HEAD[0] + 1]) for (const y of [NOSE_Y + 1, NOSE_Y + 2]) colors.set(`${x},${y},${NOSE_C + 1}`, MASK)
+for (const x of [HEAD[0] - 1, HEAD[0], HEAD[0] + 1]) for (const y of [NOSE_Y + 1, NOSE_Y + 2]) colors.set(`${x},${y},${NOSE_C + 1}`, MASK)
 for (const [x, c] of maskCells) {
   const y = front(x, c)
   if (y !== null) for (const yy of [y, y + 1]) if (get(x, yy, c) === 'head' || get(x, yy, c) === 'ruff') colors.set(`${x},${yy},${c}`, MASK)
@@ -386,8 +386,8 @@ for (const e of ears)
     b.place('slope_45_2x1', MASK, [e.x, y, e.z + 3], e.side === 1 ? 270 : 90)
   }
 
-// Truffe lisse : une tuile noire au milieu du bout du museau (les tenons bruns voisins reçoivent les leurs plus bas).
-b.place('tile_1x1', 'black', [HEAD[0], NOSE_Y, (NOSE_C + 1) * 3])
+// Truffe lisse : une tuile noire en travers du bout du museau.
+b.place('tile_1x3', 'black', [HEAD[0] - 1, NOSE_Y, (NOSE_C + 1) * 3])
 
 // Les griffes s'accrochent sous le bout de la patte, par leurs deux tenons.
 for (const k of claws) b.place('plate_1x2_teeth', CLAW, k.at, k.rot)
