@@ -170,6 +170,18 @@ test('sculpt smoothUnder : une pente inversée sous un surplomb d\'un tenon', ()
   assert.ok(!r.warnings.some((i) => i.code === 'hanging'))
 })
 
+test('tileStuds : des tuiles sur les tenons restés libres, dans la couleur de la pièce qui les porte', () => {
+  // Une 2×4 rouge, une 1×2 bleue posée dessus : six tenons rouges restent libres, deux bleus.
+  const b = new Builder({ name: 't' }).place('brick_2x4', 'red', [0, 0, 0]).place('brick_1x2', 'blue', [0, 0, 3])
+  const m = b.tileStuds((x) => x < 3).build() // la dernière colonne garde ses tenons
+  const tiles = m.placements.filter((p) => p.part.startsWith('tile_'))
+  const cells = (color: string, z: number) => tiles.filter((p) => p.color === color && p.z === z).reduce((n, p) => n + Number(p.part.match(/(\d)x(\d)/)![1]) * Number(p.part.match(/(\d)x(\d)/)![2]), 0)
+  assert.equal(cells('red', 3), 4)
+  assert.equal(cells('blue', 6), 2)
+  assert.equal(tiles.length, m.placements.length - 2)
+  assert.deepEqual(validate(m).errors, [])
+})
+
 test('sculpt prune : une cellule qu\'aucune brique ne peut accrocher est retirée', () => {
   // Un fût de 2×2 ; au second rang, une cellule isolée à quatre tenons de là, au-dessus du vide.
   const shape = (x: number, y: number, z: number) => ((x < 2 && y < 2) || (z >= 3 && x === 6 && y === 0) ? 'red' : null)
