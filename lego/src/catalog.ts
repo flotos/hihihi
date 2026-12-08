@@ -64,6 +64,14 @@ export function isCurrent(partId: string, rebrickableColor: number): boolean {
   return !!a && a.sets > 0 && a.to >= AVAILABILITY_YEAR - 3
 }
 
+/** Seuil sous lequel une pièce est signalée « rare » dans une couleur (nombre de sets). */
+export const RARE_SETS = 5
+
+/** Vrai si la pièce est actuelle et assez répandue dans cette couleur pour ne pas être chère. */
+export function isCommon(partId: string, rebrickableColor: number): boolean {
+  return isCurrent(partId, rebrickableColor) && availability(partId, rebrickableColor)!.sets >= RARE_SETS
+}
+
 export function availableColors(partId: string): Record<string, Availability> {
   return availabilityFile.parts[partId] ?? {}
 }

@@ -2,11 +2,24 @@
 // Toute pose invalide (pièce/couleur inconnue, collision, hors grille) lève une
 // erreur immédiate avec les coordonnées en cause : c'est le garde-fou principal
 // quand un agent écrit le modèle.
-import { PARTS, findPart, footprint, isCurrent, studCells, type Part, type Rot } from './catalog.ts'
+import { PARTS, findPart, footprint, isCommon, isCurrent, studCells, type Part, type Rot } from './catalog.ts'
 import { findColor } from './colors.ts'
 import type { Box, FillOp, Model, ModelSpec, Op, Placement, RoofOp, Vec3 } from './model.ts'
 
 export class BuildError extends Error {}
+
+export interface SculptOptions {
+  /** Coin (x min, y min, z bas) de la boîte explorée. */
+  from: Vec3
+  /** [largeur x, profondeur y, hauteur en plates]. */
+  size: Vec3
+  /** Couleur de la cellule (x, y en tenons ; z en plates), ou null si vide. */
+  voxel: (x: number, y: number, z: number) => string | null | undefined
+  /** Pentes de lissage : oui (défaut), non, ou au cas par cas. */
+  smooth?: boolean | ((x: number, y: number, z: number) => boolean)
+  only?: string[]
+  maxLength?: number
+}
 
 const key = (x: number, y: number, z: number) => `${x},${y},${z}`
 
@@ -64,6 +77,19 @@ export class Builder {
     return { part, color: color.id }
   }
 
+  private link: number[] = [0]
+  private root(i: number): number {
+    while (this.link[i] !== i) i = this.link[i] = this.link[this.link[i]]
+    return i
+  }
+  private union(a: number, b: number): void {
+    this.link[this.root(a)] = this.root(b)
+  }
+  /** Vrai si la pièce est reliée au sol par une chaîne de tenons (pièces posées jusqu'ici). */
+  private grounded(index: number): boolean {
+    return this.root(index + 1) === this.root(0)
+  }
+
   /** Pose une pièce ; `at` = coin (x min, y min, z bas) après rotation. */
   place(partRef: string, colorRef: string, at: Vec3, rot: Rot = 0, step?: number): this {
     const { part, color } = this.resolve(partRef, colorRef)
@@ -90,6 +116,14 @@ export class Builder {
           cells.push(k)
         }
     for (const k of cells) this.occ.set(k, index)
+    // Liaisons par les tenons du dessous (nœud 0 = le sol).
+    this.link.push(index + 1)
+    if (z === 0) this.union(index + 1, 0)
+    for (let dy = 0; dy < fp.d; dy++)
+      for (let dx = 0; dx < fp.w; dx++) {
+        const u = this.studs.get(key(x + dx, y + dy, z))
+        if (u !== undefined) this.union(index + 1, u + 1)
+      }
     for (const [i, j] of studCells(part, rot)) this.studs.set(key(x + i, y + j, z + part.h), index)
     this.placements.push({ part: part.id, color, x, y, z, rot, ...(step !== undefined ? { step } : {}) })
     return this
@@ -110,24 +144,8 @@ export class Builder {
     const [w, d, courses] = op.size
     if ([x0, y0, z0, w, d, courses].some((v) => !Number.isInteger(v)) || w < 1 || d < 1 || courses < 1)
       throw new BuildError(`fill : from/size doivent être des entiers positifs (from ${JSON.stringify(op.from)}, size ${JSON.stringify(op.size)})`)
-    const maxLength = op.maxLength ?? 8
-    const rbColor = findColor(colorId)!.rebrickable
-    let palette = (op.only?.map((id) => {
-      const p = findPart(id)
-      if (!p) throw new BuildError(`fill.only : pièce inconnue « ${id} »`)
-      return p
-    }) ?? [...allParts(family)])
-      .filter((p) => Math.max(p.w, p.d) <= maxLength)
-      .sort((a, b) => b.w * b.d - a.w * a.d)
-    if (!op.only) {
-      // Ne garde que les pièces encore produites dans cette couleur, si cela suffit à tout remplir.
-      const current = palette.filter((p) => isCurrent(p.id, rbColor))
-      if (current.some((p) => p.w === 1 && p.d === 1)) palette = current
-    }
-    if (!palette.some((p) => p.w === 1 && p.d === 1))
-      throw new BuildError('fill : la palette doit contenir une pièce 1×1 pour pouvoir tout remplir')
+    const palette = this.palette(family, colorId, op)
     const h = palette[0].h
-
     for (let c = 0; c < courses; c++) {
       const z = z0 + c * h
       // Masque du rang : cellules à remplir.
@@ -138,48 +156,234 @@ export class Builder {
           if (op.cut?.some((b) => inBox(b, x, y, z, h))) continue
           mask.add(`${x},${y}`)
         }
-      const below = (x: number, y: number) => this.studs.get(key(x, y, z))
-      for (let y = y0; y < y0 + d; y++)
-        for (let x = x0; x < x0 + w; x++) {
-          if (!mask.has(`${x},${y}`)) continue
-          let best: { part: Part; rot: Rot; fw: number; fd: number; score: number } | null = null
-          for (const part of palette)
-            for (const rot of (part.w === part.d ? [0] : [0, 90]) as Rot[]) {
-              const fw = rot ? part.d : part.w
-              const fd = rot ? part.w : part.d
+      this.fillCells(mask, z, palette, colorId)
+    }
+    return this
+  }
+
+  /** Pièces utilisables pour remplir dans une couleur : de préférence celles encore produites. */
+  private palette(family: string, colorId: string, op: { only?: string[]; maxLength?: number }): Part[] {
+    const maxLength = op.maxLength ?? 8
+    const rbColor = findColor(colorId)!.rebrickable
+    let palette = (op.only?.map((id) => {
+      const p = findPart(id)
+      if (!p) throw new BuildError(`only : pièce inconnue « ${id} »`)
+      return p
+    }) ?? [...allParts(family)])
+      .filter((p) => Math.max(p.w, p.d) <= maxLength)
+      .sort((a, b) => b.w * b.d - a.w * a.d)
+    if (!op.only) {
+      // Ne garde que les pièces encore produites dans cette couleur, si cela suffit à tout remplir.
+      // Parmi elles, écarte les pièces rares (donc chères) quand les courantes suffisent.
+      const current = palette.filter((p) => isCurrent(p.id, rbColor))
+      if (current.some((p) => p.w === 1 && p.d === 1)) palette = current
+      const common = palette.filter((p) => isCommon(p.id, rbColor))
+      if (common.some((p) => p.w === 1 && p.d === 1)) palette = common
+    }
+    if (!palette.some((p) => p.w === 1 && p.d === 1))
+      throw new BuildError('la palette doit contenir une pièce 1×1 pour pouvoir tout remplir')
+    return palette
+  }
+
+  /**
+   * Couvre un ensemble de cellules `x,y` d'un même niveau avec les pièces de la
+   * palette : les plus grandes possibles, à cheval sur les joints du dessous,
+   * et ancrées sur un appui quand elles débordent dans le vide.
+   */
+  private fillCells(mask: Set<string>, z: number, palette: Part[], colorId: string, anchor = false): void {
+    const below = (x: number, y: number) => this.studs.get(key(x, y, z))
+    if (anchor && z > 0) this.anchorOverhangs(mask, z, palette, colorId)
+    const cells = [...mask].map((k) => k.split(',').map(Number) as [number, number]).sort((p, q) => p[1] - q[1] || p[0] - q[0])
+    for (const [x, y] of cells) {
+      if (!mask.has(`${x},${y}`)) continue
+      let best: { part: Part; rot: Rot; fw: number; fd: number; score: number } | null = null
+      for (const part of palette)
+        for (const rot of (part.w === part.d ? [0] : [0, 90]) as Rot[]) {
+          const fw = rot ? part.d : part.w
+          const fd = rot ? part.w : part.d
+          let fits = true
+          let unsupported = 0
+          const under = new Set<number>()
+          for (let dy = 0; dy < fd && fits; dy++)
+            for (let dx = 0; dx < fw; dx++) {
+              if (!mask.has(`${x + dx},${y + dy}`)) { fits = false; break }
+              const u = below(x + dx, y + dy)
+              if (u !== undefined) under.add(u)
+              else unsupported++
+            }
+          if (!fits) continue
+          // Pénalise les bords alignés sur un joint du rang inférieur.
+          const seam = (edge: [number, number, number, number][]) => {
+            let total = 0
+            let aligned = 0
+            for (const [ix, iy, ox, oy] of edge) {
+              if (!mask.has(`${ox},${oy}`)) continue
+              total++
+              const a = below(ix, iy)
+              const b = below(ox, oy)
+              if (a !== undefined && b !== undefined && a !== b) aligned++
+            }
+            return total ? aligned / total : 0
+          }
+          const right: [number, number, number, number][] = []
+          for (let dy = 0; dy < fd; dy++) right.push([x + fw - 1, y + dy, x + fw, y + dy])
+          const bottom: [number, number, number, number][] = []
+          for (let dx = 0; dx < fw; dx++) bottom.push([x + dx, y + fd - 1, x + dx, y + fd])
+          // Porte-à-faux : une pièce appuyée qui déborde dans le vide vaut mieux qu'une pièce sans appui.
+          const overhang = z > 0 ? (under.size ? 1.5 * unsupported : -5) : 0
+          const score = fw * fd + 4 * Math.max(0, under.size - 1) - 6 * (seam(right) + seam(bottom)) + overhang
+          if (!best || score > best.score) best = { part, rot, fw, fd, score }
+        }
+      if (!best) throw new BuildError(`impossible de couvrir la cellule [${x},${y},${z}]`)
+      this.place(best.part.id, colorId, [x, y, z], best.rot)
+      for (let dy = 0; dy < best.fd; dy++) for (let dx = 0; dx < best.fw; dx++) mask.delete(`${x + dx},${y + dy}`)
+    }
+  }
+
+  /**
+   * Accroches d'abord : chaque cellule sans appui relié au sol (surplomb, ou
+   * posée sur une pièce elle-même encore en l'air) reçoit une pièce qui déborde
+   * depuis un appui sûr, avant que le pavage glouton ne prenne ses voisines.
+   */
+  private anchorOverhangs(mask: Set<string>, z: number, palette: Part[], colorId: string): void {
+    const firm = (x: number, y: number) => {
+      const u = this.studs.get(key(x, y, z))
+      return u !== undefined && this.grounded(u)
+    }
+    const around = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+    const needy = [...mask].map((k) => k.split(',').map(Number) as [number, number]).filter(([x, y]) => !firm(x, y))
+    for (const [cx, cy] of needy) {
+      if (!mask.has(`${cx},${cy}`)) continue
+      let best: { part: Part; rot: Rot; x: number; y: number; fw: number; fd: number; score: number } | null = null
+      for (const part of palette)
+        for (const rot of (part.w === part.d ? [0] : [0, 90]) as Rot[]) {
+          const fw = rot ? part.d : part.w
+          const fd = rot ? part.w : part.d
+          for (let oy = cy - fd + 1; oy <= cy; oy++)
+            for (let ox = cx - fw + 1; ox <= cx; ox++) {
               let fits = true
+              let supported = 0
               const under = new Set<number>()
               for (let dy = 0; dy < fd && fits; dy++)
                 for (let dx = 0; dx < fw; dx++) {
-                  if (!mask.has(`${x + dx},${y + dy}`)) { fits = false; break }
-                  const u = below(x + dx, y + dy)
-                  if (u !== undefined) under.add(u)
+                  if (!mask.has(`${ox + dx},${oy + dy}`)) { fits = false; break }
+                  if (firm(ox + dx, oy + dy)) { under.add(this.studs.get(key(ox + dx, oy + dy, z))!); supported++ }
                 }
-              if (!fits) continue
-              // Pénalise les bords alignés sur un joint du rang inférieur.
-              const seam = (cells: [number, number, number, number][]) => {
-                let total = 0
-                let aligned = 0
-                for (const [ix, iy, ox, oy] of cells) {
-                  if (!mask.has(`${ox},${oy}`)) continue
-                  total++
-                  const a = below(ix, iy)
-                  const b = below(ox, oy)
-                  if (a !== undefined && b !== undefined && a !== b) aligned++
+              if (!fits || !supported) continue
+              const covers = (x: number, y: number) => x >= ox && x < ox + fw && y >= oy && y < oy + fd
+              // Ne pas priver une voisine en l'air de son dernier appui possible.
+              let stranded = 0
+              for (let dy = 0; dy < fd; dy++)
+                for (let dx = 0; dx < fw; dx++) {
+                  if (!firm(ox + dx, oy + dy)) continue
+                  for (const [ax, ay] of around) {
+                    const nx = ox + dx + ax
+                    const ny = oy + dy + ay
+                    if (covers(nx, ny) || !mask.has(`${nx},${ny}`) || firm(nx, ny)) continue
+                    const other = around.some(([bx, by]) => {
+                      const mx = nx + bx
+                      const my = ny + by
+                      return !covers(mx, my) && mask.has(`${mx},${my}`) && firm(mx, my)
+                    })
+                    if (!other) stranded++
+                  }
                 }
-                return total ? aligned / total : 0
-              }
-              const right: [number, number, number, number][] = []
-              for (let dy = 0; dy < fd; dy++) right.push([x + fw - 1, y + dy, x + fw, y + dy])
-              const bottom: [number, number, number, number][] = []
-              for (let dx = 0; dx < fw; dx++) bottom.push([x + dx, y + fd - 1, x + dx, y + fd])
-              const score = fw * fd + 4 * Math.max(0, under.size - 1) - 6 * (seam(right) + seam(bottom))
-              if (!best || score > best.score) best = { part, rot, fw, fd, score }
+              // Au moins autant d'appui que de vide, puis la pièce la plus grande.
+              const hang = fw * fd - supported
+              const score = Math.min(supported, hang) * 3 + 4 * (under.size - 1) + supported - Math.max(0, hang - supported) * 2 - 10 * stranded
+              if (!best || score > best.score) best = { part, rot, x: ox, y: oy, fw, fd, score }
             }
-          if (!best) throw new BuildError(`fill : impossible de couvrir la cellule [${x},${y},${z}]`)
-          this.place(best.part.id, colorId, [x, y, z], best.rot)
-          for (let dy = 0; dy < best.fd; dy++) for (let dx = 0; dx < best.fw; dx++) mask.delete(`${x + dx},${y + dy}`)
         }
+      if (!best) continue // aucun appui à portée : le pavage glouton s'en charge, un rang supérieur ou la validation tranchera
+      this.place(best.part.id, colorId, [best.x, best.y, z], best.rot)
+      for (let dy = 0; dy < best.fd; dy++) for (let dx = 0; dx < best.fw; dx++) mask.delete(`${best.x + dx},${best.y + dy}`)
+    }
+  }
+
+  // ----------------------------------------------------------------- sculpt
+
+  /**
+   * Sculpte un volume libre décrit par une fonction `voxel(x, y, z)` qui rend
+   * une couleur ou `null` (z en plates). Les cellules uniformes sur un rang de
+   * 3 plates deviennent des briques, les autres des plates. Avec `smooth`, les
+   * marches exposées vers le haut sont remplacées par des pentes 45°.
+   */
+  sculpt(op: SculptOptions): this {
+    const [x0, y0, z0] = op.from
+    const [w, d, hPlates] = op.size
+    if ([x0, y0, z0, w, d, hPlates].some((v) => !Number.isInteger(v)) || w < 1 || d < 1 || hPlates < 1)
+      throw new BuildError('sculpt : from/size doivent être des entiers positifs')
+    const colorOf = new Map<string, string>()
+    const at = (x: number, y: number, z: number): string | null => {
+      if (x < x0 || x >= x0 + w || y < y0 || y >= y0 + d || z < z0 || z >= z0 + hPlates) return null
+      const raw = op.voxel(x, y, z)
+      if (!raw) return null
+      let id = colorOf.get(raw)
+      if (!id) colorOf.set(raw, (id = this.resolve('brick_1x1', raw).color))
+      return id
+    }
+    const smooth = op.smooth === undefined || op.smooth === true ? () => true : op.smooth === false ? () => false : op.smooth
+    const slopeIds: Record<number, string> = { 4: 'slope_45_2x4', 3: 'slope_45_2x3', 2: 'slope_45_2x2', 1: 'slope_45_2x1' }
+    // Direction vers l'extérieur de la marche : [dx, dy, rotation de la pente, axe du bord]
+    const dirs: [number, number, Rot][] = [[0, -1, 0], [0, 1, 180], [-1, 0, 270], [1, 0, 90]]
+
+    for (let z = z0; z < z0 + hPlates; z += 3) {
+      const bricks = new Map<string, Set<string>>() // couleur -> cellules en briques
+      const plates: Map<string, Set<string>>[] = [new Map(), new Map(), new Map()]
+      const add = (m: Map<string, Set<string>>, color: string, x: number, y: number) => {
+        if (!m.has(color)) m.set(color, new Set())
+        m.get(color)!.add(`${x},${y}`)
+      }
+      for (let y = y0; y < y0 + d; y++)
+        for (let x = x0; x < x0 + w; x++) {
+          const v = [at(x, y, z), at(x, y, z + 1), at(x, y, z + 2)]
+          if (v[0] && v[0] === v[1] && v[1] === v[2]) add(bricks, v[0], x, y)
+          else v.forEach((c, k) => c && add(plates[k], c, x, y))
+        }
+      const emptyCourse = (x: number, y: number) => !at(x, y, z) && !at(x, y, z + 1) && !at(x, y, z + 2)
+
+      // Pentes : cellule A exposée vers le haut et vers l'extérieur, B sa voisine intérieure.
+      for (const [color, cells] of bricks) {
+        const rb = findColor(color)!.rebrickable
+        const lengths = [4, 3, 2, 1].filter((l) => isCommon(slopeIds[l], rb))
+        if (!lengths.includes(1)) continue
+        for (const [dx, dy, rot] of dirs) {
+          const picked: [number, number][] = []
+          for (const k of [...cells]) {
+            const [ax, ay] = k.split(',').map(Number)
+            const bx = ax - dx
+            const by = ay - dy
+            if (!cells.has(k) || !cells.has(`${bx},${by}`)) continue
+            if (at(ax, ay, z + 3) || !emptyCourse(ax + dx, ay + dy) || !smooth(ax, ay, z)) continue
+            // Une pente doit reposer sur quelque chose : le sol, ou un tenon sous l'une de ses deux cellules.
+            if (z > 0 && this.studs.get(key(ax, ay, z)) === undefined && this.studs.get(key(bx, by, z)) === undefined) continue
+            cells.delete(k)
+            cells.delete(`${bx},${by}`)
+            picked.push([ax, ay])
+          }
+          // Regroupe les pentes voisines le long du bord en pièces plus longues.
+          const along = dx === 0 ? 0 : 1 // indice de la coordonnée qui court le long du bord
+          picked.sort((p, q) => p[1 - along] - q[1 - along] || p[along] - q[along])
+          for (let i = 0; i < picked.length; ) {
+            let run = 1
+            while (i + run < picked.length && picked[i + run][1 - along] === picked[i][1 - along] && picked[i + run][along] === picked[i][along] + run) run++
+            let done = 0
+            while (done < run) {
+              const len = lengths.find((l) => l <= run - done)!
+              const [ax, ay] = picked[i + done]
+              // Coin (x min, y min) de l'empreinte : A est du côté bas, B du côté haut.
+              const origin: Vec3 = [dx === 1 ? ax - 1 : ax, dy === 1 ? ay - 1 : ay, z]
+              this.place(slopeIds[len], color, origin, rot)
+              done += len
+            }
+            i += run
+          }
+        }
+      }
+      for (const [color, cells] of bricks) this.fillCells(cells, z, this.palette('brick', color, op), color, true)
+      plates.forEach((level, k) => {
+        for (const [color, cells] of level) this.fillCells(cells, z + k, this.palette('plate', color, op), color, true)
+      })
     }
     return this
   }

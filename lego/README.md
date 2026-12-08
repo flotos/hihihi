@@ -60,7 +60,7 @@ Les rendus PNG demandent Playwright et Chromium (`npm i -D playwright && npx pla
 |---|---|
 | `scripts/catalog-spec.ts` | Liste des pièces supportées (une ligne par pièce) |
 | `scripts/build-data.ts` | Dérive `data/catalog.json` de la bibliothèque LDraw (dimensions, tenons, origine) et `data/availability.json` des exports CSV de Rebrickable (identifiants BrickLink / LEGO / BrickOwl, éléments, années) ; échoue au moindre écart |
-| `src/builder.ts` | `place`, `fill` (remplissage à joints croisés), `roof` ; refuse les poses invalides |
+| `src/builder.ts` | `place`, `fill` (remplissage à joints croisés), `roof`, `sculpt` (volume libre → briques, plates et pentes) ; refuse les poses invalides |
 | `src/validate.ts` | Collisions, pièces flottantes, assemblage d'un seul tenant, liaisons fragiles, équilibre, couleurs inexistantes ou retirées |
 | `src/ldraw/` | Conversion grille → LDraw, lecture de la bibliothèque, empaquetage pour le rendu |
 | `src/bom.ts` | Nomenclature et exports d'achat |
@@ -71,7 +71,7 @@ Trois choix structurent l'outil :
 
 1. **Grille entière, pièces réelles.** `x`, `y` en tenons, `z` en plates, rotations par quarts de tour. L'agent ne manipule ni matrices ni unités LDraw ; c'est la conversion qui s'en charge, et elle est testée.
 2. **La validité vient de l'outil.** Une pose en collision est refusée sur-le-champ avec ses coordonnées ; l'export est bloqué tant qu'une pièce flotte ou n'existe pas dans la couleur demandée.
-3. **Achetable dès la conception.** `fill` et `roof` ne piochent que des pièces encore produites dans la couleur voulue ; la validation signale les couleurs retirées ou rares avant qu'elles n'arrivent dans le panier.
+3. **Achetable dès la conception.** `fill`, `roof` et `sculpt` ne piochent que des pièces encore produites dans la couleur voulue, et écartent les pièces rares quand les courantes suffisent ; la validation signale les couleurs retirées ou rares avant qu'elles n'arrivent dans le panier.
 
 ## Ajouter une pièce
 

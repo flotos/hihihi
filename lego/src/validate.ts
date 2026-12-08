@@ -1,6 +1,6 @@
 // Validation d'un modèle : pièces et couleurs réelles, collisions, assemblage
 // d'un seul tenant, liaisons fragiles, équilibre, disponibilité à l'achat.
-import { availability, findPart, footprint, studCells, AVAILABILITY_DATE, AVAILABILITY_YEAR } from './catalog.ts'
+import { availability, findPart, footprint, studCells, AVAILABILITY_DATE, AVAILABILITY_YEAR, RARE_SETS } from './catalog.ts'
 import { findColor } from './colors.ts'
 import type { Model } from './model.ts'
 
@@ -196,7 +196,7 @@ export function validate(model: Model, opts: { year?: number } = {}): Report {
         message: `${partId} en ${color.name} n'apparaît plus dans un set depuis ${a.to} (×${indexes.length}) : absente de Pick a Brick, plus chère en occasion.`,
         parts: indexes,
       })
-    else if (a.sets > 0 && a.sets < 5)
+    else if (a.sets > 0 && a.sets < RARE_SETS)
       warnings.push({
         code: 'rare',
         message: `${partId} en ${color.name} n'existe que dans ${a.sets} set(s) (×${indexes.length}) : rare, donc chère.`,

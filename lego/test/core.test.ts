@@ -124,8 +124,39 @@ test('exports d\'achat : identifiants de chaque système', () => {
   assert.match(toLDraw(m), /\n0 STEP\n/)
 })
 
+test('sculpt : briques, plates pour les détails, pentes sur les marches', () => {
+  // Sur une plaque : deux rangs, 4×4 puis 2×4 en retrait, avec une plate d'une autre couleur au sommet.
+  const b = new Builder({ name: 't' }).place('plate_4x4', 'red', [0, 0, 0])
+  b.sculpt({
+    from: [0, 0, 1], size: [4, 4, 7],
+    voxel: (x, _y, z) => (z < 4 ? 'red' : z < 7 ? (x < 2 ? 'red' : null) : x < 2 ? 'white' : null),
+  })
+  const m = b.build()
+  const r = validate(m)
+  assert.equal(r.ok, true, JSON.stringify(r.errors))
+  assert.ok(m.placements.some((p) => p.part.startsWith('slope_45') && p.z === 1), 'la marche du premier rang reçoit des pentes')
+  assert.ok(m.placements.filter((p) => p.z === 7).every((p) => p.part.startsWith('plate_') && p.color === 'white'))
+  assert.ok(m.placements.filter((p) => p.z === 4).every((p) => p.part.startsWith('brick_')))
+})
+
+test('sculpt : un surplomb en escalier est accroché à l\'appui, pas posé en colonne libre', () => {
+  // Un fût de 4×6 coiffé d'un rang qui déborde d'un tenon de chaque côté.
+  const b = new Builder({ name: 't' }).sculpt({
+    from: [0, 0, 0], size: [6, 6, 6], smooth: false, only: ['brick_1x1', 'brick_1x2', 'brick_1x4', 'brick_2x4'],
+    voxel: (x, y, z) => ((x >= 1 && x <= 4) || (z >= 3 && y >= 1 && y <= 4) ? 'dark_orange' : null),
+  })
+  const r = validate(b.build())
+  assert.equal(r.ok, true, JSON.stringify(r.errors))
+})
+
+test('sculpt : écarte les pièces rares dans la couleur', () => {
+  const m = new Builder({ name: 't' }).sculpt({ from: [0, 0, 0], size: [8, 4, 3], voxel: () => 'dark_brown', smooth: false }).build()
+  const r = validate(m)
+  assert.deepEqual(codes(r.warnings).filter((c) => c === 'rare' || c === 'retired'), [])
+})
+
 test('les modèles d\'exemple sont valides', async () => {
-  for (const file of ['models/petite-maison.model.ts', 'models/exemple-tour.json']) {
+  for (const file of ['models/petite-maison.model.ts', 'models/exemple-tour.json', 'models/eurasier.model.ts']) {
     const r = validate(await loadModel(new URL(`../${file}`, import.meta.url).pathname))
     assert.equal(r.ok, true, `${file}: ${JSON.stringify(r.errors)}`)
   }

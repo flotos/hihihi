@@ -59,6 +59,26 @@ L'outil choisit les pièces les plus grandes possibles, **croise les joints** d'
 - `ridgeColor` : couleur de la faîtière quand les pentes doubles n'existent pas dans la couleur du toit (la validation le signale).
 - Pour un débord d'un tenon, partir d'un tenon avant les murs et mettre `gable.inset: 1`.
 
+### `sculpt` — volume libre (script uniquement)
+
+Pour une forme organique (animal, personnage, rocher), décrire le volume par une fonction plutôt que pièce à pièce :
+
+```ts
+b.sculpt({
+  from: [x0, y0, z0], size: [w, d, hauteurEnPlates],
+  voxel: (x, y, z) => couleur | null,   // z en plates, coordonnées absolues
+  smooth: true,                          // ou (x, y, z) => boolean
+})
+```
+
+- Une cellule de même couleur sur les 3 plates d'un rang devient une brique ; sinon des plates (détails fins : langue, liseré).
+- `smooth` remplace les marches exposées vers le haut par des pentes 45° ; passer une fonction pour garder des arêtes nettes par endroits (pattes, yeux).
+- Les surplombs sont accrochés en premier, par une pièce qui déborde depuis un appui relié au sol. Cela suppose que la cellule voisine vers l'intérieur soit de la **même couleur** : garder une peau d'au moins deux tenons dans la couleur visible, et ne passer à une couleur de remplissage bon marché qu'en dessous.
+- Les pièces rares dans la couleur demandée sont écartées quand les courantes suffisent.
+- Un porte-à-faux d'un seul rang, ou des régions de couleurs différentes posées côte à côte sans rien dessus, restent à relier à la main (un socle, ou une pièce `place` à cheval). La validation le dit.
+
+Exemple complet : `models/eurasier.model.ts` (formes simples échantillonnées rang par rang, socle en plates croisées).
+
 ## Pentes : orientation
 
 À `rot 0`, le côté **haut** (celui qui porte les tenons) est vers **+y** et la pente descend vers −y. `rot 90` : haut vers −x ; `rot 180` : haut vers −y ; `rot 270` : haut vers +x. Les pentes doubles (`*_double`) ont leur faîte le long de x à `rot 0`.
@@ -80,7 +100,7 @@ L'outil choisit les pièces les plus grandes possibles, **croise les joints** d'
 ## Méthode de travail
 
 1. `brick parts` et `brick parts <id>` pour choisir des pièces et des couleurs **qui existent**.
-2. Écrire le modèle par volumes (`fill`, `roof`) puis les détails (`place`).
+2. Écrire le modèle par volumes (`fill`, `roof`, ou `sculpt` pour une forme organique) puis les détails (`place`).
 3. `brick check <modèle> --layers` : lire le rapport et la vue niveau par niveau ; corriger.
 4. `brick build <modèle>` puis **regarder** `render.png`, `render-back.png`, `render-top.png` ; corriger ce qui ne ressemble pas à l'intention.
 5. Livrer le dossier `out/<nom>/` : `ACHETER.md` explique comment commander.
