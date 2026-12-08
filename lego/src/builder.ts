@@ -15,8 +15,8 @@ export interface SculptOptions {
   size: Vec3
   /** Couleur de la cellule (x, y en tenons ; z en plates), ou null si vide. */
   voxel: (x: number, y: number, z: number) => string | null | undefined
-  /** Pentes de lissage : oui (défaut), non, ou au cas par cas. */
-  smooth?: boolean | ((x: number, y: number, z: number) => boolean)
+  /** Pentes de lissage : oui (défaut), non, ou au cas par cas (cellule basse de la pente, sens de la descente dx, dy). */
+  smooth?: boolean | ((x: number, y: number, z: number, dx: number, dy: number) => boolean)
   only?: string[]
   maxLength?: number
 }
@@ -126,6 +126,24 @@ export class Builder {
       }
     for (const [i, j] of studCells(part, rot)) this.studs.set(key(x + i, y + j, z + part.h), index)
     this.placements.push({ part: part.id, color, x, y, z, rot, ...(step !== undefined ? { step } : {}) })
+    return this
+  }
+
+  /**
+   * Remplace la pièce qui occupe une cellule par une autre de même encombrement
+   * (par exemple une brique 1×2 par une brique à trou 1×2), sans la déplacer.
+   */
+  retype(cell: Vec3, partRef: string, colorRef?: string): this {
+    const index = this.occ.get(key(cell[0], cell[1], cell[2]))
+    if (index === undefined) throw new BuildError(`retype : aucune pièce en [${cell}]`)
+    const p = this.placements[index]
+    const { part, color } = this.resolve(partRef, colorRef ?? p.color)
+    const old = findPart(p.part)!
+    const same = (a: number[][], b: number[][]) => a.length === b.length && a.every((c, i) => c[0] === b[i][0] && c[1] === b[i][1])
+    if (old.w !== part.w || old.d !== part.d || old.h !== part.h || !same(studCells(old, p.rot as Rot), studCells(part, p.rot as Rot)))
+      throw new BuildError(`retype : ${part.id} n'a pas l'encombrement de ${old.id} en [${cell}]`)
+    p.part = part.id
+    p.color = color
     return this
   }
 
@@ -341,6 +359,9 @@ export class Builder {
           else v.forEach((c, k) => c && add(plates[k], c, x, y))
         }
       const emptyCourse = (x: number, y: number) => !at(x, y, z) && !at(x, y, z + 1) && !at(x, y, z + 2)
+      const around = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+      /** Cellule pleine sans tenon dessous : elle devra s'accrocher à ses voisines. */
+      const hangs = (x: number, y: number) => z > 0 && !!at(x, y, z) && this.studs.get(key(x, y, z)) === undefined
 
       // Pentes : cellule A exposée vers le haut et vers l'extérieur, B sa voisine intérieure.
       for (const [color, cells] of bricks) {
@@ -354,7 +375,9 @@ export class Builder {
             const bx = ax - dx
             const by = ay - dy
             if (!cells.has(k) || !cells.has(`${bx},${by}`)) continue
-            if (at(ax, ay, z + 3) || !emptyCourse(ax + dx, ay + dy) || !smooth(ax, ay, z)) continue
+            if (at(ax, ay, z + 3) || !emptyCourse(ax + dx, ay + dy) || !smooth(ax, ay, z, dx, dy)) continue
+            // Une voisine en surplomb aura besoin de ces cellules pour s'accrocher : on y garde des briques.
+            if ([[ax, ay], [bx, by]].some(([px, py]) => around.some(([ex, ey]) => hangs(px + ex, py + ey) && !(px + ex === ax && py + ey === ay)))) continue
             // Une pente doit reposer sur quelque chose : le sol, ou un tenon sous l'une de ses deux cellules.
             if (z > 0 && this.studs.get(key(ax, ay, z)) === undefined && this.studs.get(key(bx, by, z)) === undefined) continue
             cells.delete(k)

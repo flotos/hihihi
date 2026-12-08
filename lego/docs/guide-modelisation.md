@@ -67,14 +67,16 @@ Pour une forme organique (animal, personnage, rocher), décrire le volume par un
 b.sculpt({
   from: [x0, y0, z0], size: [w, d, hauteurEnPlates],
   voxel: (x, y, z) => couleur | null,   // z en plates, coordonnées absolues
-  smooth: true,                          // ou (x, y, z) => boolean
+  smooth: true,                          // ou (x, y, z, dx, dy) => boolean
 })
+b.retype([x, y, z], 'technic_brick_1x2') // après coup : échange une pièce contre une autre de même encombrement
 ```
 
 - Une cellule de même couleur sur les 3 plates d'un rang devient une brique ; sinon des plates (détails fins : langue, liseré).
-- `smooth` remplace les marches exposées vers le haut par des pentes 45° ; passer une fonction pour garder des arêtes nettes par endroits (pattes, yeux).
+- `smooth` remplace les marches exposées vers le haut par des pentes 45° ; passer une fonction pour garder des arêtes nettes par endroits (pattes, yeux). Elle reçoit la cellule basse de la pente et le sens de la descente (`dx`, `dy`) : `dy !== 1` garde par exemple un dos plan pour une sculpture murale. Une pente n'est jamais posée contre une cellule en surplomb, qui a besoin d'une brique pleine pour s'accrocher.
 - Les surplombs sont accrochés en premier, par une pièce qui déborde depuis un appui relié au sol. Cela suppose que la cellule voisine vers l'intérieur soit de la **même couleur** : garder une peau d'au moins deux tenons dans la couleur visible, et ne passer à une couleur de remplissage bon marché qu'en dessous.
 - Les pièces rares dans la couleur demandée sont écartées quand les courantes suffisent.
+- Pour suspendre une sculpture, noyer une brique à trou dans la masse plutôt qu'au sommet : donner aux deux cellules une couleur à part (elles deviennent une brique 1×2 isolée), laisser vide une cellule de chaque côté du trou, puis `retype`. Les briques posées dessus travaillent en compression. Voir `models/eurasier-lune.model.ts`.
 - Un porte-à-faux d'un seul rang, ou des régions de couleurs différentes posées côte à côte sans rien dessus, restent à relier à la main (un socle, ou une pièce `place` à cheval). La validation le dit.
 
 Exemple complet : `models/eurasier.model.ts` (formes simples échantillonnées rang par rang, socle en plates croisées).
