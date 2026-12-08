@@ -79,7 +79,7 @@ const polar = (x: number, u: number) => ({
 const HEAD: P = [7, -1.8, 22.6]
 shapes.push({ region: 'head', inside: ([x, y, u]) => ((x - HEAD[0]) / 4.4) ** 2 + ((y - HEAD[1]) / 4.0) ** 2 + ((u - HEAD[2]) / 3.7) ** 2 <= 1 })
 // Joues : le poil des bajoues élargit le bas de la face et la fond dans la collerette.
-shapes.push({ region: 'head', inside: ([x, y, u]) => ((x - HEAD[0]) / 5.4) ** 2 + ((y + 1.6) / 3.4) ** 2 + ((u - 19.6) / 2.6) ** 2 <= 1 })
+shapes.push({ region: 'head', inside: ([x, y, u]) => ((x - HEAD[0]) / 5.4) ** 2 + ((y + 1.6) / 3.4) ** 2 + ((u - 19.2) / 3.0) ** 2 <= 1 })
 // Les pattes avant et la patte arrière du premier plan sont posées à la main plus bas.
 // L'autre patte arrière, dressée : c'est la corne droite du croissant. La cuisse ici ; le jarret et
 // le pied sont posés à la main plus bas.
@@ -92,7 +92,7 @@ limb('plume', [[29.8, 6.8, 2.9], [27.2, 3.9, 2.3], [23.6, 2.4, 1.1]], YM, 0.95)
 /** L'échine : la ligne médiane du tronc, de l'épaule à la croupe, [x, u, rayon]. Le milieu est le plus épais. */
 // [angle, épaisseur vers le creux, épaisseur vers le dehors, rayon en profondeur] : la poitrine est
 // profonde et avance vers le spectateur, la taille se creuse vers l'aine.
-const SPINE_T = [[192, 3.2, 3.0, 3.4], [210, 4.4, 4.0, 4.4], [230, 5.4, 4.7, 5.2], [250, 5.3, 5.0, 5.2], [270, 4.7, 5.2, 4.7], [290, 4.3, 5.1, 4.3], [310, 4.3, 4.8, 4.3], [328, 4.3, 4.3, 4.0]]
+const SPINE_T = [[192, 3.2, 3.0, 3.4], [210, 4.4, 4.0, 4.4], [230, 5.4, 4.4, 5.2], [250, 5.3, 4.5, 5.2], [270, 4.7, 4.5, 4.7], [290, 4.3, 4.5, 4.3], [310, 4.3, 4.4, 4.3], [328, 4.3, 4.3, 4.0]]
 /** Section du tronc à l'angle `deg` : [épaisseur vers le creux, vers le dehors, en profondeur], interpolées. */
 const section = (deg: number) => {
   const i = Math.max(1, SPINE_T.findIndex((s) => s[0] >= deg) === -1 ? SPINE_T.length - 1 : SPINE_T.findIndex((s) => s[0] >= deg))
@@ -129,8 +129,8 @@ const flat = new Set<string>() // cellules "x,y,c" qui portent une pièce posée
 const claws: { at: [number, number, number]; rot: 0 | 90 | 180 | 270 }[] = []
 const PAWS = [
   // cw : rang du bout de patte ; cols : [rang du bas, x] des tronçons de l'avant-bras, de haut en bas
-  { leg: 'front', paw: 'paw', cw: 12, y0: -5, cols: [[0, 13]] },
-  { leg: 'frontFar', paw: 'pawFar', cw: 14, y0: 0, cols: [[11, 16], [0, 15]] },
+  { leg: 'front', paw: 'paw', cw: 12, y0: -5, cols: [[10, 13], [0, 12]] },
+  { leg: 'frontFar', paw: 'pawFar', cw: 14, y0: 0, cols: [[12, 17], [10, 16], [0, 15]] },
 ] as const
 for (const { leg, paw, cw, y0, cols } of PAWS) {
   const xf = cols[0][1]
@@ -141,7 +141,7 @@ for (const { leg, paw, cw, y0, cols } of PAWS) {
       for (const x of [x0, x0 + 1]) if (!get(x, y, c)) put(leg, x, y, c)
     }
     for (const x of [xf, xf + 1, xf + 2]) put(paw, x, y, cw)
-    for (const x of [xf + 1, xf + 2]) flat.add(`${x},${y},${cw}`)
+    for (const x of [xf, xf + 1, xf + 2]) flat.add(`${x},${y},${cw}`)
   }
   claws.push({ at: [xf + 2, y0, cw * 3 - 1], rot: 90 }) // sous le bout de la patte, qui retombe
 }
@@ -161,11 +161,12 @@ for (let c = cut; c < COURSES; c++)
   for (let y = Y0; y <= YB; y++) for (let x = 20; x <= X1; x++) if (get(x, y, c) === 'hindFar') put(null, x, y, c)
 const HOCK: [number, number, number, Region][] = [
   [cut, 25, 28, 'hindFar'],
-  [cut + 1, 26, 29, 'hindFar'], [cut + 2, 26, 28, 'hindFar'], // le jarret : le talon pointe vers l'extérieur, le canon repart d'un tenon en retrait
+  [cut + 1, 26, 29, 'hindFar'], [cut + 2, 26, 29, 'hindFar'], // le jarret : le talon pointe vers l'extérieur, le canon repart d'un tenon en retrait
   // Le canon puis le pied : le bord intérieur reste d'aplomb, l'extérieur rentre en pente jusqu'à la pointe.
-  [cut + 3, 26, 27, 'hindFar'], [cut + 4, 26, 27, 'hindFar'], [cut + 5, 26, 27, 'pawHindFar'], [cut + 6, 26, 27, 'pawHindFar'],
+  [cut + 3, 26, 28, 'hindFar'], [cut + 4, 26, 28, 'hindFar'], [cut + 5, 26, 27, 'hindFar'], [cut + 6, 26, 27, 'hindFar'], [cut + 7, 26, 27, 'pawHindFar'], [cut + 8, 26, 27, 'pawHindFar'],
 ]
-for (const [c, xa, xb, r] of HOCK) for (let x = xa; x <= xb; x++) for (const y of [-2, -1, 0]) put(r, x, y, c)
+// Le talon (x = 29) n'a que deux tenons de profondeur : une pente inversée 2×2 le porte sans laisser d'encoche.
+for (const [c, xa, xb, r] of HOCK) for (let x = xa; x <= xb; x++) for (const y of [-2, -1, 0]) if (x < 29 || y < 0) put(r, x, y, c)
 
 // Pas de créneaux sur le corps : une cellule seule sur son rang (ni voisine à gauche ni à droite) et
 // sans rien dessus ferait une dent d'un tenon sur la ligne du ventre ou du dos.
@@ -231,7 +232,7 @@ const bellyDepth = (x: number, u: number) => {
  * Trait plus clair du flanc (la marque « de harnais » des spitz), en arrière des pattes avant : large
  * de trois tenons sous le ventre, il s'effile en biais vers le dos et s'arrête avant la quille.
  */
-const STRIPE: Record<number, number[]> = { 8: [13, 14, 15], 7: [13, 14, 15], 6: [12, 13, 14], 5: [12, 13, 14], 4: [12, 13], 3: [11, 12], 2: [11] }
+const STRIPE: Record<number, number[]> = { 8: [13, 14, 15], 7: [13, 14, 15], 6: [12, 13, 14], 5: [12, 13, 14], 4: [12, 13], 3: [12] }
 const stripe = (x: number, u: number) => STRIPE[courseAt(u)]?.includes(Math.round(x)) ?? false
 
 function coat(r: Region, [x, y, u]: P): string {
@@ -240,7 +241,7 @@ function coat(r: Region, [x, y, u]: P): string {
     case 'head': return COAT
     case 'ruff': return COAT
     case 'trunk':
-      if (bellyDepth(x, u) > 0.3) {
+      if (bellyDepth(x, u) > 0.15) {
         // Le bidou crème, au milieu du ventre, toujours bordé de clair.
         const { deg } = polar(x, u)
         return deg > 262 && deg < 312 && bellyDepth(x, u) > 0.6 ? CREAM : LIGHT
@@ -287,7 +288,7 @@ for (const x of [HEAD[0] - 1, HEAD[0], HEAD[0] + 1]) for (let y = NOSE_Y + 1; y 
 // Le museau lui-même est brun ; seuls restent noirs la truffe, au milieu du bout, et le cœur du
 // museau, pris dans la tête par de longues briques.
 for (const x of [HEAD[0] - 1, HEAD[0] + 1]) for (const y of [NOSE_Y, NOSE_Y + 1]) colors.set(`${x},${y},${NOSE_C}`, MASK)
-for (const x of [HEAD[0] - 1, HEAD[0], HEAD[0] + 1]) for (const y of [NOSE_Y + 1, NOSE_Y + 2]) colors.set(`${x},${y},${NOSE_C + 1}`, MASK)
+for (const x of [HEAD[0] - 1, HEAD[0] + 1]) for (const y of [NOSE_Y + 1, NOSE_Y + 2]) colors.set(`${x},${y},${NOSE_C + 1}`, MASK)
 for (const [x, c] of maskCells) {
   const y = front(x, c)
   if (y !== null) for (const yy of [y, y + 1]) if (get(x, yy, c) === 'head' || get(x, yy, c) === 'ruff') colors.set(`${x},${yy},${c}`, MASK)
@@ -299,7 +300,9 @@ const eyeCourse = EYE_C
 const eyes = [HEAD[0] - 2, HEAD[0] + 2].map((x) => ({ x, y: front(x, eyeCourse) }))
 for (const e of eyes) if (e.y !== null) for (const k of [0, 1]) plateColors.set(`${e.x},${e.y},${eyeCourse * 3 + k}`, 'black')
 
-// Langue bleu-violacé : une plate posée sur la mâchoire du bas, sous celle du haut, qui dépasse d'un tenon.
+// Langue bleu-violacé : une plate posée sur la mâchoire du bas, sous celle du haut, qui dépasse d'un tenon ;
+// elle pend par-dessus la lèvre du bas (une brique au milieu du menton).
+colors.set(`${HEAD[0]},${NOSE_Y + 1},${NOSE_C - 1}`, 'medium_lavender')
 for (const y of [NOSE_Y - 1, NOSE_Y, NOSE_Y + 1, NOSE_Y + 2]) plateColors.set(`${HEAD[0]},${y},${NOSE_C * 3}`, 'medium_lavender')
 
 // Suspension : deux briques à trou noyées dans le dos de la sculpture, derrière
@@ -359,6 +362,9 @@ const b = new Builder({
     'Bonus : un aileron de requin gris, amovible, se clipse sous le dos.',
 })
 
+// Les joues dépassent d'un tenon de chaque côté de la tête : leurs pentes tombent sur le côté, jamais vers le spectateur.
+const cheek = (x: number, y: number, z: number, dy: number) => dy !== 0 && Math.abs(x - HEAD[0]) >= 5 && get(x, y, Math.floor(z / 3)) === 'head'
+
 b.sculpt({
   prune: true, // pas de brique pendue sous une autre
   from: [X0, Y0, 0],
@@ -366,9 +372,9 @@ b.sculpt({
   voxel: (x, y, z) => plateColors.get(`${x},${y},${z}`) ?? colors.get(`${x},${y},${Math.floor(z / 3)}`) ?? null,
   // Pas de pente vers le mur (le dos reste plan), ni sous les oreilles, ni sur les bouts de pattes, ni autour des yeux.
   // Pas de pente en travers sur le museau : elle ne tomberait que d'un côté et le rendrait dissymétrique.
-  smooth: (x, y, z, dx, dy) => (dy !== 1 || ['hind', 'pawHind'].includes(get(x, y, Math.floor(z / 3)) ?? '')) && (z === 0 || !!get(x, y, Math.floor(z / 3) - 1)) && !(['pawHindFar', 'hindFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && Math.floor(z / 3) >= cut + 3 && dx !== 1) && !(dx !== 0 && get(x, y, Math.floor(z / 3)) === 'muzzle') && !underEar(x, y, z) && !flat.has(`${x},${y},${Math.floor(z / 3)}`) && !(dy === -1 && Math.floor(z / 3) <= EYE_C + 1 && Math.floor(z / 3) >= NOSE_C - 1 && Math.abs(x - HEAD[0]) <= 2 && get(x, y, Math.floor(z / 3)) === 'head' && y < -5) && !(Math.floor(z / 3) === EYE_C + 1 && get(x, y, EYE_C + 1) === 'head' && dy === -1),
+  smooth: (x, y, z, dx, dy) => !cheek(x, y, z, dy) && (dy !== 1 || ['hind', 'pawHind'].includes(get(x, y, Math.floor(z / 3)) ?? '')) && (z === 0 || !!get(x, y, Math.floor(z / 3) - 1)) && !(['pawHindFar', 'hindFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && Math.floor(z / 3) >= cut + 5 && dx !== 1) && !(dx !== 0 && get(x, y, Math.floor(z / 3)) === 'muzzle') && !underEar(x, y, z) && !flat.has(`${x},${y},${Math.floor(z / 3)}`) && !(dy === -1 && Math.floor(z / 3) <= EYE_C + 1 && Math.floor(z / 3) >= NOSE_C - 1 && Math.abs(x - HEAD[0]) <= 2 && get(x, y, Math.floor(z / 3)) === 'head' && y < -5) && !(Math.floor(z / 3) === EYE_C + 1 && get(x, y, EYE_C + 1) === 'head' && dy === -1),
   // Dessous du croissant : des pentes inversées à la place des marches, sauf contre le mur et sur le museau et les bouts de pattes.
-  smoothUnder: (x, y, z, dx, dy) => dy !== 1 && !['muzzle', 'paw', 'pawFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && !flat.has(`${x},${y},${Math.floor(z / 3)}`),
+  smoothUnder: (x, y, z, dx, dy) => dy !== 1 && !cheek(x, y, z, dy) && !['muzzle', 'paw', 'pawFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && !flat.has(`${x},${y},${Math.floor(z / 3)}`),
 })
 
 for (const h of hooks) b.retype([h.x, YB, h.c * 3], 'technic_brick_1x2')
@@ -380,8 +386,8 @@ for (const e of ears)
     b.place('slope_45_2x1', MASK, [e.x, y, e.z + 3], e.side === 1 ? 270 : 90)
   }
 
-// Truffe lisse : une tuile noire sur le bout du museau.
-b.place('tile_1x3', 'black', [HEAD[0] - 1, NOSE_Y, (NOSE_C + 1) * 3])
+// Truffe lisse : une tuile noire au milieu du bout du museau (les tenons bruns voisins reçoivent les leurs plus bas).
+b.place('tile_1x1', 'black', [HEAD[0], NOSE_Y, (NOSE_C + 1) * 3])
 
 // Les griffes s'accrochent sous le bout de la patte, par leurs deux tenons.
 for (const k of claws) b.place('plate_1x2_teeth', CLAW, k.at, k.rot)
