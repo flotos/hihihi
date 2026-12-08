@@ -1702,33 +1702,6 @@
  },
  {
   "qty": 1,
-  "part": "tile_1x1",
-  "name": "Tile 1 x 1 with Groove",
-  "color": "medium_lavender",
-  "colorName": "Medium Lavender",
-  "ldraw": {
-   "part": "3070b",
-   "color": 30
-  },
-  "bricklink": {
-   "item": "3070",
-   "color": 157
-  },
-  "rebrickable": {
-   "part": "3070b",
-   "color": 30
-  },
-  "lego": {
-   "design": "3070",
-   "color": 324,
-   "element": "6097301"
-  },
-  "brickowl": "55275",
-  "sets": 35,
-  "lastYear": 2026
- },
- {
-  "qty": 1,
   "part": "tile_1x4",
   "name": "Tile 1 x 4 with Groove",
   "color": "dark_orange",

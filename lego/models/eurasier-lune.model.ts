@@ -336,7 +336,7 @@ b.place('tile_1x3', 'black', [HEAD[0] - 1, NOSE_Y + 2, (NOSE_C + 2) * 3])
 for (const k of claws) b.place('plate_1x2_teeth', CLAW, k.at, k.rot)
 
 // Finition : des tuiles lisses sur les tenons restés nus (le ventre, le crâne, les bouts de pattes).
-b.tileStuds()
+b.tileStuds((x, y, z) => !(x === HEAD[0] && y === NOSE_Y - 1 && z === NOSE_C * 3 + 1)) // pas sur le bout de la langue, qui reste fine
 
 // Bonus « requin » : un aileron dorsal gris sous le dos, pointe vers la queue. Il se clipse sous le
 // ventre du croissant une fois le reste monté (étape imposée) et s'enlève d'un geste.

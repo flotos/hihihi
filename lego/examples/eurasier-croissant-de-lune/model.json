@@ -5451,14 +5451,6 @@
    "rot": 0
   },
   {
-   "part": "tile_1x1",
-   "color": "medium_lavender",
-   "x": 7,
-   "y": -9,
-   "z": 43,
-   "rot": 0
-  },
-  {
    "part": "tile_1x2",
    "color": "dark_orange",
    "x": 12,

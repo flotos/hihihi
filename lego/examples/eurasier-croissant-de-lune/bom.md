@@ -1,6 +1,6 @@
 # Pièces — Eurasier croissant de lune
 
-**700 pièces, 67 références**
+**699 pièces, 66 références**
 
 | Qté | Pièce | Couleur | BrickLink | Élément LEGO | Sets | Dernière année |
 |---:|---|---|---|---|---:|---:|
@@ -67,7 +67,6 @@
 | 1 | Plate 1 x 4 (`plate_1x4`) | Medium Lavender | 3710 / 157 | 6015108 | 114 | 2026 |
 | 1 | Slope Brick 45 2 x 3 (`slope_45_2x3`) | Black | 3038 / 11 | 303826 | 130 | 2024 |
 | 1 | Slope Brick 45 2 x 4 (`slope_45_2x4`) | Tan | 3037 / 2 | 6186258 | 24 | 2026 |
-| 1 | Tile 1 x 1 with Groove (`tile_1x1`) | Medium Lavender | 3070 / 157 | 6097301 | 35 | 2026 |
 | 1 | Tile 1 x 4 with Groove (`tile_1x4`) | Dark Orange | 2431 / 68 | 6074893 | 90 | 2026 |
 | 1 | Tile 1 x 4 with Groove (`tile_1x4`) | Tan | 2431 / 2 | 4550324 | 416 | 2026 |
 | 1 | Tile 2 x 4 (`tile_2x4`) | Medium Nougat | 87079 / 150 | 6218359 | 92 | 2026 |
