@@ -55,33 +55,45 @@ const reach = (region: Region, pts: [number, number, number, number][]) => {
   }
 }
 
+// Le croissant : l'échine suit un arc de cercle, de l'épaule (à gauche) à la croupe (à droite).
+const ARC_C: [number, number] = [16.2, 16.6]
+const ARC_R = 11.3
+/** Point de l'arc à l'angle `deg` (0° à droite, 270° en bas), au rayon r. */
+const arc = (deg: number, r = ARC_R): [number, number] => [
+  ARC_C[0] + r * Math.cos((deg * Math.PI) / 180),
+  ARC_C[1] + r * Math.sin((deg * Math.PI) / 180),
+]
+const polar = (x: number, u: number) => ({
+  r: Math.hypot(x - ARC_C[0], u - ARC_C[1]),
+  deg: ((Math.atan2(u - ARC_C[1], x - ARC_C[0]) * 180) / Math.PI + 360) % 360,
+})
+
 // L'ordre compte : la première forme qui contient un point lui donne sa région.
 // Tête, corne gauche : sur le dos, elle tourne la tête vers le spectateur. On
 // la voit donc de face, droite, le museau en avant du mur.
-const HEAD: P = [7, -1.8, 21.4]
-shapes.push({ region: 'muzzle', inside: ([x, y, u]) => {
-  // Cône arrondi qui s'enfonce dans la tête, pour que ses briques y soient prises.
-  const t = Math.max(0, Math.min(1, (HEAD[1] - 0.4 - y) / 5.4))
-  return Math.hypot(x - HEAD[0], y - (HEAD[1] - 0.4 - t * 5.4), u - (HEAD[2] - 1.2 - t * 0.3)) <= 1.9 - t * 0.55
-} })
+const HEAD: P = [7, -1.8, 22.6]
 shapes.push({ region: 'head', inside: ([x, y, u]) => ((x - HEAD[0]) / 4.4) ** 2 + ((y - HEAD[1]) / 4.0) ** 2 + ((u - HEAD[2]) / 3.7) ** 2 <= 1 })
-// Membres du premier plan (côté spectateur) : poignet cassé, la patte retombe.
-limb('front', [[10.6, 13.8, 2.0], [12.6, 17.4, 1.55], [13.2, 19.8, 1.35]], -4)
-limb('paw', [[13.4, 20.4, 1.6], [14.8, 20.4, 1.5]], -4)
+// Pattes avant, levées en biais vers le creux du croissant, le bout de patte à l'horizontale.
+// Celle du premier plan (côté spectateur) est plus basse, celle du fond dépasse derrière elle.
+limb('front', [[9.6, 12.6, 2.0], [12.2, 15.2, 1.6], [13.2, 16.4, 1.4]], -4)
+limb('paw', [[13.6, 16.9, 1.5], [15.4, 16.9, 1.4]], -4)
 // Patte arrière du premier plan : levée vers le spectateur, dans le sens du
 // museau. Elle sort du mur en montant un peu et découvre le ventre.
 reach('hind', [[25.4, -2.4, 11.6, 2.4], [26.0, -5.6, 14.0, 1.75], [26.3, -7.9, 16.4, 1.5]])
 // Membres du second plan (côté mur).
-limb('frontFar', [[11.8, 12.4, 1.9], [14.6, 15.6, 1.5], [15.8, 18.0, 1.3]], 0.2)
-limb('pawFar', [[15.8, 18.2, 1.3], [16.8, 19.6, 1.15]], 0.2)
-// L'autre patte arrière, dressée : c'est la corne droite du croissant.
-limb('hindFar', [[23.4, 13.4, 2.3], [25.8, 17.4, 1.7], [24.4, 21.2, 1.35]], -0.6)
-limb('pawHindFar', [[24.4, 21.4, 1.35], [25.4, 25.4, 1.25]], -0.6)
-// Corps : collerette fournie, tronc en berceau, queue repliée et panache.
-ball('ruff', [7.0, 16.0], 5.1, YM, 5.0)
-limb('tail', [[28.2, 10.4, 2.0], [29.2, 7.4, 2.5]], YM, 0.9)
-limb('plume', [[28.8, 5.6, 3.0], [24.8, 2.6, 2.5]], YM, 0.95)
-limb('trunk', [[7.5, 14.6, 4.3], [9.6, 9.4, 4.5], [13.4, 5.8, 4.5], [17.6, 4.8, 4.4], [21.6, 6.4, 4.3], [24.8, 10.6, 4.1]], YM, 1.05)
+limb('frontFar', [[11.0, 11.8, 1.9], [14.6, 15.6, 1.5], [16.2, 18.4, 1.3]], 0.2)
+limb('pawFar', [[16.4, 19.3, 1.4], [18.0, 19.3, 1.35]], 0)
+// L'autre patte arrière, dressée : c'est la corne droite du croissant. Elle suit l'arc et s'effile.
+limb('hindFar', [[25.2, 12.2, 2.5], [26.8, 16.0, 1.9], [26.7, 19.2, 1.45]], -0.6)
+limb('pawHindFar', [[26.6, 19.6, 1.4], [25.4, 22.6, 1.15]], -0.6)
+// Corps : collerette fournie, tronc en berceau, queue repliée et panache couché le long du dos.
+ball('ruff', [6.6, 17.2], 5.0, YM, 4.6)
+limb('tail', [[28.6, 11.2, 2.0], [29.3, 8.6, 2.5]], YM, 0.9)
+limb('plume', [[29.0, 7.0, 2.9], [26.0, 4.1, 2.4], [22.9, 2.9, 1.5]], YM, 0.95)
+/** L'échine : la ligne médiane du tronc, de l'épaule à la croupe, [x, u, rayon]. */
+const SPINE: [number, number, number][] = [[192, 4.2], [210, 4.5], [230, 4.5], [250, 4.4], [270, 4.3], [290, 4.3], [310, 4.3], [328, 4.1]]
+  .map(([deg, r]) => [...arc(deg), r] as [number, number, number])
+limb('trunk', SPINE, YM, 1.05)
 
 const region = (p: P): Region | null => (p[1] > YB + 0.5 ? null : shapes.find((s) => s.inside(p))?.region ?? null)
 
@@ -97,6 +109,26 @@ const grid: (Region | null)[] = new Array(W * D * COURSES).fill(null)
 for (let c = 0; c < COURSES; c++)
   for (let y = Y0; y <= YB; y++) for (let x = X0; x <= X1; x++) grid[idx(x, y, c)] = region(center(x, y, c))
 const get = (x: number, y: number, c: number) => (inBox(x, y, c) ? grid[idx(x, y, c)] : null)
+
+const courseAt = (u: number) => Math.floor(((u - DROP) * S * PLATES_PER_UNIT) / 3)
+
+// Museau, posé à la main : mâchoire du haut sur deux rangs (le chanfrein descend en pente vers la
+// truffe), mâchoire du bas un rang dessous, plus courte de deux tenons. Trois tenons de large, pris
+// dans la tête jusqu'au plan médian.
+const HEAD_C = courseAt(HEAD[2]) // rang du centre de la tête
+const EYE_C = HEAD_C
+const NOSE_C = HEAD_C - 3 // rang de la truffe, le bas de la mâchoire du haut
+const NOSE_Y = -8 // bout de la truffe
+for (const x of [HEAD[0] - 1, HEAD[0], HEAD[0] + 1]) {
+  for (let y = NOSE_Y; y <= -3; y++) grid[idx(x, y, NOSE_C)] = 'muzzle'
+  for (let y = NOSE_Y + 1; y <= -3; y++) grid[idx(x, y, NOSE_C + 1)] = 'muzzle'
+  for (let y = NOSE_Y + 2; y <= -3; y++) grid[idx(x, y, NOSE_C - 1)] = 'muzzle'
+}
+// La face est plane autour du museau et des yeux : rien n'y est en porte-à-faux.
+const FACE_Y = -5
+for (let c = NOSE_C - 1; c <= EYE_C + 1; c++)
+  for (let x = HEAD[0] - 2; x <= HEAD[0] + 2; x++)
+    for (let y = FACE_Y; y <= -3; y++) grid[idx(x, y, c)] ??= 'head'
 
 /** Visible : un des 26 voisins est vide. Le mur (y > YB) compte comme plein. */
 const isSurface = (x: number, y: number, c: number) => {
@@ -119,25 +151,28 @@ const CREAM = 'tan' // panache
 const MASK = 'dark_brown' // masque autour du museau, pointe des oreilles
 const HIDDEN = 'tan' // briques intérieures : couleur courante
 
-/** Distance au centre du croissant : le ventre est du côté intérieur. */
-const inner = (x: number, u: number) => Math.hypot(x - 16.4, u - 18.0)
-/** Trait plus clair du flanc, en arrière de l'épaule, en travers du tronc. */
-const stripe = (x: number, u: number) => Math.abs(((x - 12.6) * 4.6 + (u - 7.4) * -3.6) / 5.84) <= 0.62
+/** Ventre : le tiers du corps tourné vers le creux du croissant, des pattes avant à l'aine. */
+const belly = (x: number, y: number, u: number) => {
+  const { r, deg } = polar(x, u)
+  const off = ARC_R - r
+  return deg >= 222 && off > 0.3 * Math.hypot(off, y - YM)
+}
+/** Trait plus clair du flanc, en arrière des pattes avant : une bande verticale en travers du tronc. */
+const stripe = (x: number) => x >= 11.5 && x <= 13.5
 
 function coat(r: Region, [x, y, u]: P): string {
   switch (r) {
     case 'muzzle': return 'black'
-    // Le masque déborde du museau sur les joues, sous les yeux.
-    case 'head': return Math.abs(x - HEAD[0]) <= 2 && y < HEAD[1] - 1.7 && u > HEAD[2] - 2.3 && u < HEAD[2] + 0.1 ? MASK : COAT
-    case 'ruff': return x > 8.4 && u > 14.5 ? LIGHT : COAT
+    case 'head': return COAT
+    case 'ruff': return COAT
     case 'trunk':
-      if (x > 18.6 && x < 24 && u > 9.4) return CREAM // le bidou, découvert par la patte ouverte
-      return inner(x, u) < (x > 15 ? 12.4 : 11.0) || stripe(x, u) ? LIGHT : COAT
+      if (belly(x, y, u)) return x > 18.6 && x < 24 ? CREAM : LIGHT // le bidou, découvert par la patte ouverte
+      return stripe(x) ? LIGHT : COAT
     case 'tail': return LIGHT
     case 'plume': return CREAM
     case 'front': case 'frontFar': return COAT
     case 'hind': return u > 15.6 ? LIGHT : COAT // le bout de la patte, plus clair
-    case 'hindFar': return x < 23.4 && u < 18 ? LIGHT : COAT // intérieur de la cuisse
+    case 'hindFar': return COAT
     case 'paw': case 'pawFar': case 'pawHindFar': return LIGHT
   }
 }
@@ -151,29 +186,31 @@ for (let c = 0; c < COURSES; c++)
       if (r) colors.set(`${x},${y},${c}`, r !== 'muzzle' && r !== 'hind' && isHidden(x, y, c) ? HIDDEN : coat(r, center(x, y, c)))
     }
 
-const courseAt = (u: number) => Math.floor(((u - DROP) * S * PLATES_PER_UNIT) / 3)
 /** Cellule la plus proche du spectateur dans une colonne, à un rang donné. */
 const front = (x: number, c: number) => {
   for (let y = Y0; y <= YB; y++) if (get(x, y, c)) return y
   return null
 }
 
-// Yeux : deux briques noires à fleur de la tête, de part et d'autre du masque.
-const eyeCourse = courseAt(HEAD[2] + 0.3)
+// Masque : il entoure le museau (babines de chaque côté, chanfrein entre les yeux) sans toucher les yeux.
+const maskCells: [number, number][] = [
+  [HEAD[0] - 2, NOSE_C], [HEAD[0] + 2, NOSE_C], [HEAD[0] - 2, NOSE_C + 1], [HEAD[0] + 2, NOSE_C + 1],
+]
+// La mâchoire du bas, brune : la gueule ouverte se lit entre la truffe noire et elle.
+for (const x of [HEAD[0] - 1, HEAD[0], HEAD[0] + 1]) for (let y = NOSE_Y + 2; y <= -3; y++) colors.set(`${x},${y},${NOSE_C - 1}`, MASK)
+for (const [x, c] of maskCells) {
+  const y = front(x, c)
+  if (y !== null) for (const yy of [y, y + 1]) if (get(x, yy, c) === 'head' || get(x, yy, c) === 'ruff') colors.set(`${x},${yy},${c}`, MASK)
+}
+
+// Yeux : deux briques noires à fleur de la tête, de part et d'autre du chanfrein.
+const eyeCourse = EYE_C
 const eyes = [HEAD[0] - 2, HEAD[0] + 2].map((x) => ({ x, y: front(x, eyeCourse) }))
 for (const e of eyes) if (e.y !== null) colors.set(`${e.x},${e.y},${eyeCourse}`, 'black')
 
 // Langue bleu-violacé : une plate posée sur la mâchoire du bas, sous celle du haut, qui dépasse d'un tenon.
 const plateColors = new Map<string, string>() // "x,y,z" -> couleur, prioritaire
-const muzzleFront = (c: number) => {
-  for (let y = Y0; y <= YB; y++) if (get(HEAD[0], y, c) === 'muzzle') return y
-  return null
-}
-const muzzleCourses = [...Array(COURSES).keys()].filter((c) => muzzleFront(c) !== null)
-const noseY = Math.min(...muzzleCourses.map((c) => muzzleFront(c)!))
-const jawCourse = Math.min(...muzzleCourses.filter((c) => muzzleFront(c)! <= noseY + 1))
-const jawY = muzzleFront(jawCourse)!
-for (const y of [jawY - 1, jawY, jawY + 1]) plateColors.set(`${HEAD[0]},${y},${(jawCourse + 1) * 3}`, 'medium_lavender')
+for (const y of [NOSE_Y - 1, NOSE_Y, NOSE_Y + 1, NOSE_Y + 2]) plateColors.set(`${HEAD[0]},${y},${NOSE_C * 3}`, 'medium_lavender')
 
 // Suspension : deux briques à trou noyées dans le dos de la sculpture, derrière
 // la tête et derrière la cuisse. Le trou est parallèle au mur ; une encoche d'un
@@ -205,25 +242,26 @@ const underEar = (x: number, y: number, z: number) => ears.some((e) => y === e.y
 // Griffes : une plate 1×2 à trois dents posée au bout des deux pattes avant, les dents dans l'axe de
 // la patte (vers la droite). Les pattes arrière restent nues.
 const CLAW = 'tan'
-const flat = new Set<string>() // cellules "x,y,c" ajoutées à la main : briques pleines, pas de pente
-const extend = (cells: [number, number, number][]) => {
-  for (const [x, y, c] of cells) { colors.set(`${x},${y},${c}`, LIGHT); flat.add(`${x},${y},${c}`) }
-}
-extend([[16, -5, 16]]) // bout de la patte avant, deux tenons de profondeur
-const claws: { at: [number, number, number]; rot: 0 | 90 | 180 | 270 }[] = [
-  { at: [16, -5, 51], rot: 90 },  // patte avant proche : dents vers +x
-  { at: [17, 0, 48], rot: 90 },   // patte avant du fond : dents vers +x
-]
-for (const k of claws) {
-  // La plate repose sur deux tenons ; rien sous les dents ni à leur place.
-  const [dx, dy] = k.rot === 0 ? [0, -1] : k.rot === 90 ? [1, 0] : k.rot === 270 ? [-1, 0] : [0, 1]
-  const c = k.at[2] / 3 - 1
-  const plate = [0, 1].map((i) => (dx ? [k.at[0] + (dx < 0 ? 1 : 0), k.at[1] + i] : [k.at[0] + i, k.at[1] + 1]))
-  for (const [x, y] of plate) {
-    if (!colors.has(`${x},${y},${c}`) || colors.has(`${x},${y},${c + 1}`)) throw new Error(`griffe mal posée en ${x},${y},${k.at[2]}`)
-    if (colors.has(`${x + dx},${y + dy},${c}`) || colors.has(`${x + dx},${y + dy},${c + 1}`)) throw new Error(`griffe gênée en ${x + dx},${y + dy},${k.at[2]}`)
-    flat.add(`${x},${y},${c}`)
+const flat = new Set<string>() // cellules "x,y,c" qui portent une pièce posée à la main : briques pleines, pas de pente
+const claws: { at: [number, number, number]; rot: 0 | 90 | 180 | 270 }[] = []
+for (const paw of ['paw', 'pawFar'] as const) {
+  // Au bout de la patte (le plus à droite), sur son rang le plus haut : la plate repose sur deux
+  // tenons, rien au-dessus d'elle. Ce qui dépasse encore du bout de patte devant les dents est rogné.
+  const free = (x: number, y: number, c: number) => !colors.has(`${x},${y},${c}`)
+  const trimmable = (x: number, y: number, c: number) => free(x, y, c) || (get(x, y, c) === paw && free(x + 1, y, c))
+  let found: [number, number, number] | null = null
+  for (let x = X1; x >= X0 && !found; x--)
+    for (let c = COURSES - 1; c >= 0 && !found; c--)
+      for (let y = Y0; y < YB && !found; y++)
+        if ([y, y + 1].every((yy) => get(x, yy, c) === paw && free(x, yy, c + 1) && trimmable(x + 1, yy, c) && free(x + 1, yy, c + 1))) found = [x, y, c]
+  if (!found) throw new Error(`pas de place pour la griffe de ${paw}`)
+  const [x, y, c] = found
+  for (const yy of [y, y + 1]) {
+    colors.delete(`${x + 1},${yy},${c}`)
+    grid[idx(x + 1, yy, c)] = null
+    flat.add(`${x},${yy},${c}`)
   }
+  claws.push({ at: [x, y, (c + 1) * 3], rot: 90 })
 }
 
 /** Aileron dorsal « requin » amovible, suspendu sous le dos. Mettre à false pour le croissant seul. */
@@ -245,7 +283,9 @@ b.sculpt({
   voxel: (x, y, z) => plateColors.get(`${x},${y},${z}`) ?? colors.get(`${x},${y},${Math.floor(z / 3)}`) ?? null,
   // Pas de pente vers le mur (le dos reste plan), ni sous les oreilles, ni sur les bouts de pattes, ni autour des yeux.
   // Pas de pente en travers sur le museau : elle ne tomberait que d'un côté et le rendrait dissymétrique.
-  smooth: (x, y, z, dx, dy) => dy !== 1 && !(dx !== 0 && get(x, y, Math.floor(z / 3)) === 'muzzle') && !underEar(x, y, z) && !['paw', 'pawFar', 'hind'].includes(get(x, y, Math.floor(z / 3)) ?? '') && !flat.has(`${x},${y},${Math.floor(z / 3)}`) && !(Math.floor(z / 3) === eyeCourse && get(x, y, eyeCourse) === 'head' && y < HEAD[1] - 1.5),
+  smooth: (x, y, z, dx, dy) => dy !== 1 && !(dx !== 0 && get(x, y, Math.floor(z / 3)) === 'muzzle') && !underEar(x, y, z) && !flat.has(`${x},${y},${Math.floor(z / 3)}`) && !(Math.floor(z / 3) === eyeCourse && get(x, y, eyeCourse) === 'head' && y < HEAD[1] - 1.5),
+  // Dessous du croissant : des pentes inversées à la place des marches, sauf contre le mur et sur le museau et les bouts de pattes.
+  smoothUnder: (x, y, z, dx, dy) => dy !== 1 && !['muzzle', 'paw', 'pawFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && !flat.has(`${x},${y},${Math.floor(z / 3)}`),
 })
 
 for (const h of hooks) b.retype([h.x, YB, h.c * 3], 'technic_brick_1x2')

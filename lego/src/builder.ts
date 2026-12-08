@@ -17,6 +17,11 @@ export interface SculptOptions {
   voxel: (x: number, y: number, z: number) => string | null | undefined
   /** Pentes de lissage : oui (défaut), non, ou au cas par cas (cellule basse de la pente, sens de la descente dx, dy). */
   smooth?: boolean | ((x: number, y: number, z: number, dx: number, dy: number) => boolean)
+  /**
+   * Pentes inversées sous les surplombs d'un tenon : non (défaut), oui, ou au cas par cas (cellule en
+   * surplomb, sens du porte-à-faux dx, dy). Le dessous d'un volume arrondi devient lisse au lieu de faire des marches.
+   */
+  smoothUnder?: boolean | ((x: number, y: number, z: number, dx: number, dy: number) => boolean)
   /** Retire du volume les cellules en surplomb qu'aucune brique ne peut accrocher à un appui (listées dans `pruned`). */
   prune?: boolean
   only?: string[]
@@ -479,6 +484,49 @@ export class Builder {
               done += len
             }
             i += run
+          }
+        }
+      }
+      // Pentes inversées : cellule A en surplomb, sans rien dessous ni vers l'extérieur ; B, sa voisine
+      // intérieure, repose sur un tenon. La pièce tient par B et porte normalement le rang du dessus.
+      if (z > 0 && op.smoothUnder) {
+        const under = op.smoothUnder === true ? () => true : op.smoothUnder
+        const firm = (x: number, y: number) => {
+          const u = this.studs.get(key(x, y, z))
+          return u !== undefined && this.grounded(u)
+        }
+        const taken = new Set<string>() // cellules déjà prises par une pente inversée
+        const bare = (x: number, y: number) => this.studs.get(key(x, y, z)) === undefined && !at(x, y, z - 1) && !this.occ.has(key(x, y, z - 1))
+        for (const [color, cells] of bricks) {
+          const rb = findColor(color)!.rebrickable
+          // Selon la couleur, la 2×1 ou la 2×2 inversée peut manquer : on pose ce qui existe.
+          const single = isCommon('slope_45_2x1_inv', rb)
+          const wide = isCommon('slope_45_2x2_inv', rb)
+          if (!single && !wide) continue
+          for (const [dx, dy, rot] of dirs) {
+            const fits = (ax: number, ay: number) => {
+              const [bx, by] = [ax - dx, ay - dy]
+              if (!cells.has(`${ax},${ay}`) || !cells.has(`${bx},${by}`)) return false
+              if (!bare(ax, ay) || !firm(bx, by) || !emptyCourse(ax + dx, ay + dy) || !under(ax, ay, z, dx, dy)) return false
+              // Les voisines en surplomb doivent pouvoir se passer de ces deux cellules pour s'accrocher.
+              const lateral = [[ax + dy, ay + dx], [ax - dy, ay - dx]]
+              if (lateral.some(([px, py]) => hangs(px, py) && !taken.has(`${px},${py}`) && !(cells.has(`${px - dx},${py - dy}`) && firm(px - dx, py - dy)))) return false
+              return !around.some(([ex, ey]) => hangs(bx + ex, by + ey) && !taken.has(`${bx + ex},${by + ey}`) && !(bx + ex === ax && by + ey === ay))
+            }
+            const along = dx === 0 ? 0 : 1 // indice de la coordonnée qui court le long du bord
+            const picked = [...cells].map((k) => k.split(',').map(Number) as [number, number]).filter(([ax, ay]) => fits(ax, ay))
+            picked.sort((p, q) => p[1 - along] - q[1 - along] || p[along] - q[along])
+            for (let i = 0; i < picked.length; ) {
+              const [ax, ay] = picked[i]
+              const next = picked[i + 1]
+              const pair = wide && next !== undefined && next[1 - along] === picked[i][1 - along] && next[along] === picked[i][along] + 1
+              if (!fits(ax, ay) || (pair ? !fits(next[0], next[1]) : !single)) { i++; continue }
+              for (const [px, py] of pair ? [picked[i], next] : [picked[i]]) {
+                for (const k of [`${px},${py}`, `${px - dx},${py - dy}`]) { cells.delete(k); taken.add(k) }
+              }
+              this.place(pair ? 'slope_45_2x2_inv' : 'slope_45_2x1_inv', color, [dx === 1 ? ax - 1 : ax, dy === 1 ? ay - 1 : ay, z], rot)
+              i += pair ? 2 : 1
+            }
           }
         }
       }

@@ -156,6 +156,20 @@ test('sculpt : écarte les pièces rares dans la couleur', () => {
   assert.deepEqual(codes(r.warnings).filter((c) => c === 'rare' || c === 'retired'), [])
 })
 
+test('sculpt smoothUnder : une pente inversée sous un surplomb d\'un tenon', () => {
+  // Deux rangs : le second déborde d'un tenon vers -y sur toute la largeur.
+  const shape = (x: number, y: number, z: number) => (z < 3 ? (y >= 1 ? 'tan' : null) : 'tan')
+  const plain = new Builder({ name: 't' }).sculpt({ from: [0, 0, 0], size: [4, 3, 6], smooth: false, voxel: shape }).build()
+  assert.ok(!plain.placements.some((p) => p.part.endsWith('_inv')))
+  const m = new Builder({ name: 't' }).sculpt({ from: [0, 0, 0], size: [4, 3, 6], smooth: false, smoothUnder: true, voxel: shape }).build()
+  const inv = m.placements.filter((p) => p.part.endsWith('_inv'))
+  assert.equal(inv.length, 2)
+  assert.ok(inv.every((p) => p.part === 'slope_45_2x2_inv' && p.rot === 0 && p.y === 0 && p.z === 3))
+  const r = validate(m)
+  assert.deepEqual(r.errors, [])
+  assert.ok(!r.warnings.some((i) => i.code === 'hanging'))
+})
+
 test('sculpt prune : une cellule qu\'aucune brique ne peut accrocher est retirée', () => {
   // Un fût de 2×2 ; au second rang, une cellule isolée à quatre tenons de là, au-dessus du vide.
   const shape = (x: number, y: number, z: number) => ((x < 2 && y < 2) || (z >= 3 && x === 6 && y === 0) ? 'red' : null)
