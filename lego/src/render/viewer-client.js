@@ -32,7 +32,7 @@ let model = null
 let radius = 100
 const center = new THREE.Vector3()
 
-const VIEWS = { iso: [35, 28], back: [215, 28], left: [-55, 28], top: [0.01, 89.9], front: [0, 8] }
+const VIEWS = { iso: [35, 28], back: [215, 28], left: [-55, 28], top: [0.01, 89.9], front: [0, 8], side: [90, 8] }
 function setView(name) {
   const [az, el] = VIEWS[name] ?? VIEWS.iso
   const a = THREE.MathUtils.degToRad(az)
