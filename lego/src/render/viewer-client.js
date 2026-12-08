@@ -24,7 +24,8 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
 const sun = new THREE.DirectionalLight(0xffffff, 1.6)
 scene.add(sun)
 // Lumière d'appoint venue du sol : sans elle, le dessous des surplombs et des pentes inversées est presque noir.
-scene.add(new THREE.HemisphereLight(0xffffff, 0xe6e6e6, 1.1))
+const ambient = new THREE.HemisphereLight(0xffffff, 0xf0f0f0, 1.1)
+scene.add(ambient)
 
 const camera = new THREE.PerspectiveCamera(28, 1, 1, 100000)
 const controls = new OrbitControls(camera, canvas)
@@ -56,12 +57,16 @@ function setView(name) {
     sun.position.set(center.x - dist * 0.55, center.y + dist * 0.6, center.z - dist * 0.6)
     scene.environmentIntensity = 0.38
     sun.intensity = 1.6
+    ambient.intensity = 1.1
   } else {
     // Reflets du décor atténués ici aussi : une pente à 45° vue de face renvoie le plafond lumineux
     // vers l'objectif et paraît presque blanche, ce qui fausse la lecture des couleurs.
     sun.position.copy(camera.position).add(new THREE.Vector3(radius, radius * 2, 0))
+    // Beaucoup de lumière diffuse, peu de soleil : une pente inversée reste de la couleur des briques
+    // voisines au lieu de virer au brun, ce qui se lisait à tort comme des taches.
     scene.environmentIntensity = 0.5
-    sun.intensity = 1.4
+    sun.intensity = 0.8
+    ambient.intensity = 1.6
   }
 }
 

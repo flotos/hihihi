@@ -272,7 +272,8 @@ test('les modèles d\'exemple sont valides', async () => {
     assert.equal(r.ok, true, `${file}: ${JSON.stringify(r.errors)}`)
     const m = await loadModel(new URL(`../${file}`, import.meta.url).pathname)
     assert.equal(unheld(m), 0, `${file} : une étape pose une pièce que rien ne tient`)
-    const hanging = r.warnings.find((w) => w.code === 'hanging')?.parts?.length ?? 0
-    assert.ok(hanging <= 1, `${file} : ${hanging} pièces accrochées par-dessous (une langue au plus)`)
+    // Seuls de petits détails s'accrochent par-dessous (une langue, des griffes) : des plates, trois au plus.
+    const hanging = (r.warnings.find((w) => w.code === 'hanging')?.parts ?? []).map((i) => m.placements[i].part)
+    assert.ok(hanging.length <= 3 && hanging.every((part) => part.startsWith('plate_')), `${file} : pièces accrochées par-dessous : ${hanging.join(', ')}`)
   }
 })

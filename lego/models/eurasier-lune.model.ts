@@ -83,18 +83,16 @@ shapes.push({ region: 'head', inside: ([x, y, u]) => ((x - HEAD[0]) / 5.4) ** 2 
 // Les pattes avant et la patte arrière du premier plan sont posées à la main plus bas.
 // L'autre patte arrière, dressée : c'est la corne droite du croissant. La cuisse ici ; le jarret et
 // le pied sont posés à la main plus bas.
-limb('hindFar', [[25.6, 13.0, 3.0], [27.2, 16.0, 2.3]], -0.6)
+limb('hindFar', [[25.8, 13.0, 2.9], [26.8, 15.4, 2.1]], -0.6)
 // Corps : collerette fournie, tronc en berceau, queue repliée et panache couché le long du dos.
-ball('ruff', [6.6, 17.2], 5.0, YM, 4.6)
-// Le jabot : le poitrail bombé avance sous le menton, en avant du plan de la face.
-ball('ruff', [7.6, 15.2], 3.4, -3.5, 3.6)
+ball('ruff', [7.4, 17.0], 4.3, YM, 4.2)
 // Panache en goutte : racine étroite sur la croupe, ventre large, pointe effilée vers l'avant.
 limb('tail', [[30.0, 10.6, 1.7], [30.2, 8.6, 2.2]], YM, 0.9)
 limb('plume', [[29.8, 6.8, 2.9], [27.2, 3.9, 2.3], [23.6, 2.4, 1.1]], YM, 0.95)
 /** L'échine : la ligne médiane du tronc, de l'épaule à la croupe, [x, u, rayon]. Le milieu est le plus épais. */
 // [angle, épaisseur vers le creux, épaisseur vers le dehors, rayon en profondeur] : la poitrine est
 // profonde et avance vers le spectateur, la taille se creuse vers l'aine.
-const SPINE_T = [[192, 3.4, 3.7, 3.6], [210, 4.8, 4.6, 4.6], [230, 6.0, 4.9, 5.4], [250, 5.9, 5.1, 5.3], [270, 5.2, 5.2, 4.7], [290, 4.6, 5.1, 4.3], [310, 4.4, 4.8, 4.3], [328, 4.3, 4.3, 4.0]]
+const SPINE_T = [[192, 3.2, 3.0, 3.4], [210, 4.4, 4.0, 4.4], [230, 5.4, 4.7, 5.2], [250, 5.3, 5.0, 5.2], [270, 4.7, 5.2, 4.7], [290, 4.3, 5.1, 4.3], [310, 4.3, 4.8, 4.3], [328, 4.3, 4.3, 4.0]]
 /** Section du tronc à l'angle `deg` : [épaisseur vers le creux, vers le dehors, en profondeur], interpolées. */
 const section = (deg: number) => {
   const i = Math.max(1, SPINE_T.findIndex((s) => s[0] >= deg) === -1 ? SPINE_T.length - 1 : SPINE_T.findIndex((s) => s[0] >= deg))
@@ -131,8 +129,8 @@ const flat = new Set<string>() // cellules "x,y,c" qui portent une pièce posée
 const claws: { at: [number, number, number]; rot: 0 | 90 | 180 | 270 }[] = []
 const PAWS = [
   // cw : rang du bout de patte ; cols : [rang du bas, x] des tronçons de l'avant-bras, de haut en bas
-  { leg: 'front', paw: 'paw', cw: 12, y0: -5, cols: [[0, 12]] },
-  { leg: 'frontFar', paw: 'pawFar', cw: 14, y0: 0, cols: [[11, 15], [0, 14]] },
+  { leg: 'front', paw: 'paw', cw: 12, y0: -5, cols: [[0, 13]] },
+  { leg: 'frontFar', paw: 'pawFar', cw: 14, y0: 0, cols: [[11, 16], [0, 15]] },
 ] as const
 for (const { leg, paw, cw, y0, cols } of PAWS) {
   const xf = cols[0][1]
@@ -145,29 +143,39 @@ for (const { leg, paw, cw, y0, cols } of PAWS) {
     for (const x of [xf, xf + 1, xf + 2]) put(paw, x, y, cw)
     for (const x of [xf + 1, xf + 2]) flat.add(`${x},${y},${cw}`)
   }
-  claws.push({ at: [xf + 2, y0, (cw + 1) * 3], rot: 90 })
+  claws.push({ at: [xf + 2, y0, cw * 3 - 1], rot: 90 }) // sous le bout de la patte, qui retombe
 }
 
 // Patte arrière du premier plan, posée à la main : tendue vers le spectateur, elle monte d'un tenon
 // par rang (encorbellement à 45°) et découvre le ventre. Chaque rang recouvre le précédent de trois
 // tenons : la cuisse, large de quatre, puis le canon et le pied, larges de deux.
 const HIND_C = 8 // rang de la hanche
-const HIND: [number, number, number, number][] = [[0, 22, 25, -6], [1, 22, 25, -7], [2, 23, 24, -8], [3, 23, 24, -9]] // [rang, x min, x max, y de face]
+const HIND: [number, number, number, number][] = [[0, 22, 25, -6], [1, 22, 25, -7], [2, 23, 24, -8], [3, 23, 24, -8]] // [rang, x min, x max, y de face]
 for (const [k, xa, xb, yf] of HIND)
-  for (let x = xa; x <= xb; x++) for (let y = yf; y <= yf + 3; y++) put(k >= 3 || (k === 2 && y <= yf + 1) ? 'pawHind' : 'hind', x, y, HIND_C + k)
+  for (let x = xa; x <= xb; x++) for (let y = yf; y <= yf + (k === 3 ? 2 : 3); y++) put(k >= 3 || (k === 2 && y <= yf + 1) ? 'pawHind' : 'hind', x, y, HIND_C + k)
 
 // Jarret et pied de la patte dressée, posés à la main : [rang, x min, x max]. Le canon repart vers
 // l'intérieur au-dessus du talon, qui pointe à droite.
-const cut = courseAt(17.6)
+const cut = courseAt(16.4)
 for (let c = cut; c < COURSES; c++)
   for (let y = Y0; y <= YB; y++) for (let x = 20; x <= X1; x++) if (get(x, y, c) === 'hindFar') put(null, x, y, c)
 const HOCK: [number, number, number, Region][] = [
   [cut, 25, 28, 'hindFar'],
-  [cut + 1, 25, 29, 'hindFar'], [cut + 2, 25, 29, 'hindFar'], // le talon pointe vers l'extérieur, en coin
+  [cut + 1, 26, 29, 'hindFar'], [cut + 2, 26, 28, 'hindFar'], // le jarret : le talon pointe vers l'extérieur, le canon repart d'un tenon en retrait
   // Le canon puis le pied : le bord intérieur reste d'aplomb, l'extérieur rentre en pente jusqu'à la pointe.
-  [cut + 3, 25, 27, 'hindFar'], [cut + 4, 25, 26, 'pawHindFar'], [cut + 5, 25, 26, 'pawHindFar'],
+  [cut + 3, 26, 27, 'hindFar'], [cut + 4, 26, 27, 'hindFar'], [cut + 5, 26, 27, 'pawHindFar'], [cut + 6, 26, 27, 'pawHindFar'],
 ]
 for (const [c, xa, xb, r] of HOCK) for (let x = xa; x <= xb; x++) for (const y of [-2, -1, 0]) put(r, x, y, c)
+
+// Pas de créneaux sur le corps : une cellule seule sur son rang (ni voisine à gauche ni à droite) et
+// sans rien dessus ferait une dent d'un tenon sur la ligne du ventre ou du dos.
+for (let pass = 0; pass < 2; pass++)
+  for (let c = COURSES - 1; c >= 1; c--)
+    for (let y = Y0; y <= YB; y++)
+      for (let x = X0; x <= X1; x++) {
+        const r = get(x, y, c)
+        if ((r === 'trunk' || r === 'ruff') && !get(x - 1, y, c) && !get(x + 1, y, c) && !get(x, y, c + 1)) put(null, x, y, c)
+      }
 
 // Museau, posé à la main : mâchoire du haut sur deux rangs (le chanfrein descend en pente vers la
 // truffe), mâchoire du bas un rang dessous, plus courte de deux tenons. Trois tenons de large, pris
@@ -175,11 +183,11 @@ for (const [c, xa, xb, r] of HOCK) for (let x = xa; x <= xb; x++) for (const y o
 const HEAD_C = courseAt(HEAD[2]) // rang du centre de la tête
 const EYE_C = HEAD_C
 const NOSE_C = HEAD_C - 3 // rang de la truffe, le bas de la mâchoire du haut
-const NOSE_Y = -8 // bout de la truffe
+const NOSE_Y = -7 // bout de la truffe, deux tenons en avant de la face
 for (const x of [HEAD[0] - 1, HEAD[0], HEAD[0] + 1]) {
   for (let y = NOSE_Y; y <= -3; y++) grid[idx(x, y, NOSE_C)] = 'muzzle'
   for (let y = NOSE_Y + 1; y <= -3; y++) grid[idx(x, y, NOSE_C + 1)] = 'muzzle'
-  for (let y = NOSE_Y + 2; y <= -3; y++) grid[idx(x, y, NOSE_C - 1)] = 'muzzle'
+  for (let y = NOSE_Y + 1; y <= -3; y++) grid[idx(x, y, NOSE_C - 1)] = 'muzzle'
 }
 // Babines : un tenon en avant de la face de chaque côté de la truffe, le museau s'évase vers sa base.
 for (const x of [HEAD[0] - 2, HEAD[0] + 2]) put('head', x, -6, NOSE_C)
@@ -211,14 +219,13 @@ const MASK = 'dark_brown' // masque autour du museau, pointe des oreilles
 const HIDDEN = 'tan' // briques intérieures : couleur courante
 
 /**
- * Ventre : la face du corps tournée vers le creux du croissant, des pattes avant à l'aine. `v` va de 0
- * sur l'échine à 1 sur la ligne du ventre ; plus on avance vers le spectateur, plus le clair se
- * retire vers le haut : de face, le flanc reste fauve et le ventre n'est qu'un liseré.
+ * Ventre : la face du corps tournée vers le creux du croissant, des pattes avant à l'aine. La valeur
+ * va de 0 sur l'échine à 1 sur la ligne du ventre. Elle ne dépend pas de la profondeur : sur un même
+ * rang, la cellule du bord et sa voisine ont la même couleur, et une pente peut les couvrir toutes deux.
  */
-const bellyDepth = (x: number, y: number, u: number) => {
+const bellyDepth = (x: number, u: number) => {
   const { r, deg } = polar(x, u)
-  const [inn, , ry] = section(deg)
-  return deg < 222 ? -1 : (ARC_R - r) / inn - 0.45 * Math.max(0, (YM - y) / ry)
+  return deg < 222 ? -1 : (ARC_R - r) / section(deg)[0]
 }
 /**
  * Trait plus clair du flanc (la marque « de harnais » des spitz), en arrière des pattes avant : large
@@ -233,10 +240,10 @@ function coat(r: Region, [x, y, u]: P): string {
     case 'head': return COAT
     case 'ruff': return COAT
     case 'trunk':
-      if (bellyDepth(x, y, u) > 0.4) {
+      if (bellyDepth(x, u) > 0.3) {
         // Le bidou crème, au milieu du ventre, toujours bordé de clair.
         const { deg } = polar(x, u)
-        return deg > 262 && deg < 312 && bellyDepth(x, y, u) > 0.62 ? CREAM : LIGHT
+        return deg > 262 && deg < 312 && bellyDepth(x, u) > 0.6 ? CREAM : LIGHT
       }
       return stripe(x, u) ? LIGHT : COAT
     case 'tail': return LIGHT
@@ -244,7 +251,7 @@ function coat(r: Region, [x, y, u]: P): string {
     case 'front': case 'frontFar': return COAT
     case 'hind': return COAT
     case 'hindFar': return COAT
-    case 'paw': case 'pawFar': case 'pawHind': case 'pawHindFar': return LIGHT
+    case 'paw': case 'pawFar': case 'pawHind': case 'pawHindFar': return CREAM // les quatre bouts de pattes, crème
   }
 }
 
@@ -276,7 +283,11 @@ const maskCells: [number, number][] = [
   [HEAD[0] - 1, NOSE_C + 2], [HEAD[0], NOSE_C + 2], [HEAD[0] + 1, NOSE_C + 2], // le chanfrein, jusqu'entre les yeux
 ]
 // La mâchoire du bas, brune : la gueule ouverte se lit entre la truffe noire et elle.
-for (const x of [HEAD[0] - 1, HEAD[0], HEAD[0] + 1]) for (let y = NOSE_Y + 2; y <= -3; y++) colors.set(`${x},${y},${NOSE_C - 1}`, MASK)
+for (const x of [HEAD[0] - 1, HEAD[0], HEAD[0] + 1]) for (let y = NOSE_Y + 1; y <= -3; y++) colors.set(`${x},${y},${NOSE_C - 1}`, MASK)
+// Le museau lui-même est brun ; seuls restent noirs la truffe, au milieu du bout, et le cœur du
+// museau, pris dans la tête par de longues briques.
+for (const x of [HEAD[0] - 1, HEAD[0] + 1]) for (const y of [NOSE_Y, NOSE_Y + 1]) colors.set(`${x},${y},${NOSE_C}`, MASK)
+for (const x of [HEAD[0] - 1, HEAD[0], HEAD[0] + 1]) for (const y of [NOSE_Y + 1, NOSE_Y + 2]) colors.set(`${x},${y},${NOSE_C + 1}`, MASK)
 for (const [x, c] of maskCells) {
   const y = front(x, c)
   if (y !== null) for (const yy of [y, y + 1]) if (get(x, yy, c) === 'head' || get(x, yy, c) === 'ruff') colors.set(`${x},${yy},${c}`, MASK)
@@ -324,15 +335,15 @@ const ears = [-1, 1].map((side) => {
 })
 const underEar = (x: number, y: number, z: number) => ears.some((e) => (y === e.y || y === e.y + 1) && (x === e.x || x === e.x + 1) && z === e.z - 3)
 
-// Griffes : une plate 1×2 à trois dents au bout des deux pattes avant, les dents dans l'axe de la
-// patte (vers la droite). Les pattes arrière restent nues.
+// Griffes : une plate 1×2 à trois dents sous le bout des deux pattes avant, les dents dans l'axe de
+// la patte (vers la droite). Les pattes arrière restent nues.
 const CLAW = 'black'
 for (const k of claws) {
   const [x, y, z] = k.at
-  const c = z / 3 - 1
+  const c = (z + 1) / 3 // rang du bout de patte, qui porte la griffe par-dessous
   for (const yy of [y, y + 1]) {
-    if (!colors.has(`${x},${yy},${c}`) || colors.has(`${x},${yy},${c + 1}`)) throw new Error(`griffe mal posée en ${x},${yy},${z}`)
-    if (colors.has(`${x + 1},${yy},${c}`) || colors.has(`${x + 1},${yy},${c + 1}`)) throw new Error(`griffe gênée en ${x + 1},${yy},${z}`)
+    if (!colors.has(`${x},${yy},${c}`) || colors.has(`${x},${yy},${c - 1}`)) throw new Error(`griffe mal posée en ${x},${yy},${z}`)
+    if (colors.has(`${x + 1},${yy},${c - 1}`)) throw new Error(`griffe gênée en ${x + 1},${yy},${z}`)
   }
 }
 
@@ -369,14 +380,11 @@ for (const e of ears)
     b.place('slope_45_2x1', MASK, [e.x, y, e.z + 3], e.side === 1 ? 270 : 90)
   }
 
-// Truffe et chanfrein lisses : deux tuiles noires sur les tenons du museau.
+// Truffe lisse : une tuile noire sur le bout du museau.
 b.place('tile_1x3', 'black', [HEAD[0] - 1, NOSE_Y, (NOSE_C + 1) * 3])
-b.place('tile_1x3', 'black', [HEAD[0] - 1, NOSE_Y + 2, (NOSE_C + 2) * 3])
 
-for (const k of claws) {
-  b.place('plate_1x2_teeth', CLAW, k.at, k.rot)
-  b.place('tile_1x2', LIGHT, [k.at[0], k.at[1], k.at[2] + 1], k.rot) // les griffes sortent de sous le poil
-}
+// Les griffes s'accrochent sous le bout de la patte, par leurs deux tenons.
+for (const k of claws) b.place('plate_1x2_teeth', CLAW, k.at, k.rot)
 
 // Finition : des tuiles lisses sur les tenons restés nus (le ventre, le crâne, les bouts de pattes).
 b.tileStuds((x, y, z) => !(x === HEAD[0] && y === NOSE_Y - 1 && z === NOSE_C * 3 + 1)) // pas sur le bout de la langue, qui reste fine
