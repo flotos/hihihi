@@ -189,6 +189,31 @@ export class Builder {
     return this
   }
 
+  /**
+   * Finition lisse : pose des tuiles sur les tenons libres des briques et des plates (pas des
+   * pentes ni des pièces spéciales), dans la couleur de la pièce qui les porte. `keep` choisit
+   * les tenons à couvrir (x, y en tenons ; z = dessus de la pièce porteuse, en plates).
+   */
+  tileStuds(keep: (x: number, y: number, z: number) => boolean = () => true): this {
+    const groups = new Map<string, Set<string>>() // "z|couleur" -> cellules
+    for (const [k, index] of this.studs) {
+      if (this.occ.has(k)) continue
+      const p = this.placements[index]
+      const part = findPart(p.part)!
+      if ((part.family !== 'brick' && part.family !== 'plate') || part.overhang) continue
+      const [x, y, z] = k.split(',').map(Number)
+      if (!keep(x, y, z)) continue
+      const g = `${z}|${p.color}`
+      if (!groups.has(g)) groups.set(g, new Set())
+      groups.get(g)!.add(`${x},${y}`)
+    }
+    for (const [g, mask] of groups) {
+      const [z, color] = g.split('|')
+      this.fillCells(mask, Number(z), this.palette('tile', color, {}), color)
+    }
+    return this
+  }
+
   /** Pièces utilisables pour remplir dans une couleur : de préférence celles encore produites. */
   private palette(family: string, colorId: string, op: { only?: string[]; maxLength?: number }): Part[] {
     const maxLength = op.maxLength ?? 8
@@ -432,7 +457,9 @@ export class Builder {
               if (!firm(nx, ny)) continue
               // Deux tenons d'appui valent mieux qu'un : on prend la cellule suivante si elle est appuyée aussi.
               const next = `${nx + dx},${ny + dy}`
-              if (i < REACH && colorAt.has(next) && firm(nx + dx, ny + dy)) path.push(next)
+              // (sauf si le chemin est déjà de la bonne couleur et qu'elle ne l'est pas : il se suffit)
+              const pure = path.every((c) => colorAt.get(c) === color)
+              if (i < REACH && colorAt.has(next) && firm(nx + dx, ny + dy) && (!pure || colorAt.get(next) === color)) path.push(next)
               if (path.every((c) => colorAt.get(c) === color)) reachable = true
               else if (!best || path.length < best.length) best = path
               break

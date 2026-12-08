@@ -1,6 +1,6 @@
 # Acheter les pièces — Eurasier croissant de lune
 
-622 pièces, 51 références. Trois fichiers prêts à importer ; le paiement reste à faire à la main sur le site choisi.
+700 pièces, 67 références. Trois fichiers prêts à importer ; le paiement reste à faire à la main sur le site choisi.
 
 ## Option A — BrickLink (neuf ou occasion, le plus complet)
 
@@ -19,7 +19,7 @@ Importer le même fichier `bricklink-wanted-list.xml` sur <https://www.brickowl.
 2. Envoyer `pick-a-brick.csv`.
 3. Vérifier le panier : LEGO signale les éléments indisponibles (à compléter via l'option A).
 
-51 référence(s) sur 51 ont un numéro d'élément LEGO connu.
+67 référence(s) sur 67 ont un numéro d'élément LEGO connu.
 Frais relevés en décembre 2026 sur lego.com/fr-fr : 6 € de frais de service sous 12 € d'achat, livraison 5,95 € sous 55 €, gratuite au-delà.
 
 ## Option D — Rebrickable (comparer les boutiques)
