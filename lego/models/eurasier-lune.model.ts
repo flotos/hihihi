@@ -141,6 +141,7 @@ for (const { leg, paw, cw, y0, cols } of PAWS) {
       for (const x of [x0, x0 + 1]) if (!get(x, y, c)) put(leg, x, y, c)
     }
     for (const x of [xf, xf + 1, xf + 2]) put(paw, x, y, cw)
+    for (const x of [xf, xf + 1]) put(paw, x, y, cw + 1) // le dos du poignet, qui retombe en pente vers les griffes
     for (const x of [xf, xf + 1, xf + 2]) flat.add(`${x},${y},${cw}`)
   }
   claws.push({ at: [xf + 2, y0, cw * 3 - 1], rot: 90 }) // sous le bout de la patte, qui retombe
@@ -150,7 +151,7 @@ for (const { leg, paw, cw, y0, cols } of PAWS) {
 // par rang (encorbellement à 45°) et découvre le ventre. Chaque rang recouvre le précédent de trois
 // tenons : la cuisse, large de quatre, puis le canon et le pied, larges de deux.
 const HIND_C = 8 // rang de la hanche
-const HIND: [number, number, number, number][] = [[0, 22, 25, -6], [1, 22, 25, -7], [2, 23, 24, -8], [3, 23, 24, -8]] // [rang, x min, x max, y de face]
+const HIND: [number, number, number, number][] = [[0, 22, 25, -6], [1, 23, 24, -7], [2, 23, 24, -8], [3, 23, 24, -8]] // [rang, x min, x max, y de face]
 for (const [k, xa, xb, yf] of HIND)
   for (let x = xa; x <= xb; x++) for (let y = yf; y <= yf + (k === 3 ? 2 : 3); y++) put(k >= 3 || (k === 2 && y <= yf + 1) ? 'pawHind' : 'hind', x, y, HIND_C + k)
 
@@ -232,7 +233,7 @@ const bellyDepth = (x: number, u: number) => {
  * Trait plus clair du flanc (la marque « de harnais » des spitz), en arrière des pattes avant : large
  * de trois tenons sous le ventre, il s'effile en biais vers le dos et s'arrête avant la quille.
  */
-const STRIPE: Record<number, number[]> = { 8: [13, 14, 15], 7: [13, 14, 15], 6: [12, 13, 14], 5: [12, 13, 14], 4: [12, 13, 14], 3: [12, 13] }
+const STRIPE: Record<number, number[]> = { 8: [13, 14], 7: [13, 14], 6: [13, 14], 5: [12, 13], 4: [12, 13], 3: [12, 13] }
 const stripe = (x: number, u: number) => STRIPE[courseAt(u)]?.includes(Math.round(x)) ?? false
 
 function coat(r: Region, [x, y, u]: P): string {
@@ -241,14 +242,15 @@ function coat(r: Region, [x, y, u]: P): string {
     case 'head': return COAT
     case 'ruff': return COAT
     case 'trunk':
+      if (stripe(x, u)) return CREAM
       if (bellyDepth(x, u) > 0.15) {
         // Le bidou crème, au milieu du ventre, toujours bordé de clair.
         const { deg } = polar(x, u)
         return deg > 262 && deg < 312 && bellyDepth(x, u) > 0.6 ? CREAM : LIGHT
       }
-      return stripe(x, u) ? LIGHT : COAT
-    case 'tail': return LIGHT
-    case 'plume': return polar(x, u).r < ARC_R + 5.8 ? LIGHT : CREAM // un liseré clair contre le dos
+      return COAT
+    case 'tail': return COAT
+    case 'plume': return polar(x, u).r < ARC_R + 5.4 ? LIGHT : CREAM // un liseré clair contre le dos
     case 'front': case 'frontFar': return COAT
     case 'hind': return COAT
     case 'hindFar': return COAT
@@ -372,9 +374,9 @@ b.sculpt({
   voxel: (x, y, z) => plateColors.get(`${x},${y},${z}`) ?? colors.get(`${x},${y},${Math.floor(z / 3)}`) ?? null,
   // Pas de pente vers le mur (le dos reste plan), ni sous les oreilles, ni sur les bouts de pattes, ni autour des yeux.
   // Pas de pente en travers sur le museau : elle ne tomberait que d'un côté et le rendrait dissymétrique.
-  smooth: (x, y, z, dx, dy) => !cheek(x, y, z, dy) && (dy !== 1 || ['hind', 'pawHind'].includes(get(x, y, Math.floor(z / 3)) ?? '')) && (z === 0 || !!get(x, y, Math.floor(z / 3) - 1)) && !(['pawHindFar', 'hindFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && Math.floor(z / 3) >= cut + 5 && dx !== 1) && !(dx !== 0 && get(x, y, Math.floor(z / 3)) === 'muzzle') && !underEar(x, y, z) && !flat.has(`${x},${y},${Math.floor(z / 3)}`) && !(dy === -1 && Math.floor(z / 3) <= EYE_C + 1 && Math.floor(z / 3) >= NOSE_C - 1 && Math.abs(x - HEAD[0]) <= 2 && get(x, y, Math.floor(z / 3)) === 'head' && y < -5) && !(Math.floor(z / 3) === EYE_C + 1 && get(x, y, EYE_C + 1) === 'head' && dy === -1),
+  smooth: (x, y, z, dx, dy) => !cheek(x, y, z, dy) && (dy !== 1 || ['hind', 'pawHind'].includes(get(x, y, Math.floor(z / 3)) ?? '')) && (z === 0 || !!get(x, y, Math.floor(z / 3) - 1)) && !(['pawHindFar', 'hindFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && Math.floor(z / 3) >= cut + 5 && dx !== 1) && !(['paw', 'pawFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && dx !== 1) && !(dx !== 0 && get(x, y, Math.floor(z / 3)) === 'muzzle') && !underEar(x, y, z) && !flat.has(`${x},${y},${Math.floor(z / 3)}`) && !(dy === -1 && Math.floor(z / 3) <= EYE_C + 1 && Math.floor(z / 3) >= NOSE_C - 1 && Math.abs(x - HEAD[0]) <= 2 && get(x, y, Math.floor(z / 3)) === 'head' && y < -5) && !(Math.floor(z / 3) === EYE_C + 1 && get(x, y, EYE_C + 1) === 'head' && dy === -1),
   // Dessous du croissant : des pentes inversées à la place des marches, sauf contre le mur et sur le museau et les bouts de pattes.
-  smoothUnder: (x, y, z, dx, dy) => dy !== 1 && !cheek(x, y, z, dy) && !['muzzle', 'paw', 'pawFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && !flat.has(`${x},${y},${Math.floor(z / 3)}`),
+  smoothUnder: (x, y, z, dx, dy) => dy !== 1 && !!get(x, y, Math.floor(z / 3) + 1) && !cheek(x, y, z, dy) && !['muzzle', 'paw', 'pawFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && !flat.has(`${x},${y},${Math.floor(z / 3)}`),
 })
 
 for (const h of hooks) b.retype([h.x, YB, h.c * 3], 'technic_brick_1x2')
