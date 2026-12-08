@@ -67,6 +67,7 @@ const near = (v: number, step: number) => Math.abs(v / step - Math.round(v / ste
 
 const catalog = PART_SPECS.map((spec) => {
   const g = partGeometry(`${spec.ldraw}.dat`)
+  if (spec.extent) [g.min[0], g.min[2], g.max[0], g.max[2]] = spec.extent
   if (g.description.startsWith('~')) problems.push(`${spec.id} : ${spec.ldraw}.dat est un alias LDraw (« ${g.description} »)`)
   const top = g.studs.length ? Math.max(...g.studs.map((s) => s[1])) : g.min[1]
   const sizeX = g.max[0] - g.min[0]

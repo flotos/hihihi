@@ -16,6 +16,8 @@ export interface PartSpec {
   rebrickable?: string
   /** Cellules [i, j] de l'empreinte en porte-à-faux : rien ne s'y accroche par-dessous (pentes inversées). */
   overhang?: [number, number][]
+  /** Emprise horizontale [x min, z min, x max, z max] en LDU, quand la pièce déborde de la grille (dents). */
+  extent?: [number, number, number, number]
 }
 
 const p = (id: string, ldraw: string, family: Family, extra: Partial<PartSpec> = {}): PartSpec => ({
@@ -84,6 +86,8 @@ export const PART_SPECS: PartSpec[] = [
   // Pentes inversées : le dessous ne s'accroche que sur la rangée pleine, l'autre rangée est en porte-à-faux
   p('slope_45_2x1_inv', '3665b', 'slope', { rebrickable: '3665', overhang: [[0, 0]] }),
   p('slope_45_2x2_inv', '3660b', 'slope', { rebrickable: '3660', overhang: [[0, 0], [1, 0]] }),
+  // Griffes : plate 1×2 dont trois dents débordent d'un demi-tenon ; la rangée des dents est réservée, sans accroche
+  p('plate_1x2_teeth', '15208', 'plate', { extent: [-20, -30, 20, 10], overhang: [[0, 0], [1, 0]] }),
   // Rondes
   p('round_brick_1x1', '3062b', 'round'),
   p('round_plate_1x1', '6141', 'round', { bricklink: '4073' }),

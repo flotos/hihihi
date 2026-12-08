@@ -202,6 +202,30 @@ const ears = [-1, 1].map((side) => {
 })
 const underEar = (x: number, y: number, z: number) => ears.some((e) => y === e.y && (x === e.x || x === e.x + 1) && z === e.z - 3)
 
+// Griffes : une plate 1×2 à trois dents posée au bout des deux pattes avant, les dents dans l'axe de
+// la patte (vers la droite). Les pattes arrière restent nues.
+const CLAW = 'tan'
+const flat = new Set<string>() // cellules "x,y,c" ajoutées à la main : briques pleines, pas de pente
+const extend = (cells: [number, number, number][]) => {
+  for (const [x, y, c] of cells) { colors.set(`${x},${y},${c}`, LIGHT); flat.add(`${x},${y},${c}`) }
+}
+extend([[16, -5, 16]]) // bout de la patte avant, deux tenons de profondeur
+const claws: { at: [number, number, number]; rot: 0 | 90 | 180 | 270 }[] = [
+  { at: [16, -5, 51], rot: 90 },  // patte avant proche : dents vers +x
+  { at: [17, 0, 48], rot: 90 },   // patte avant du fond : dents vers +x
+]
+for (const k of claws) {
+  // La plate repose sur deux tenons ; rien sous les dents ni à leur place.
+  const [dx, dy] = k.rot === 0 ? [0, -1] : k.rot === 90 ? [1, 0] : k.rot === 270 ? [-1, 0] : [0, 1]
+  const c = k.at[2] / 3 - 1
+  const plate = [0, 1].map((i) => (dx ? [k.at[0] + (dx < 0 ? 1 : 0), k.at[1] + i] : [k.at[0] + i, k.at[1] + 1]))
+  for (const [x, y] of plate) {
+    if (!colors.has(`${x},${y},${c}`) || colors.has(`${x},${y},${c + 1}`)) throw new Error(`griffe mal posée en ${x},${y},${k.at[2]}`)
+    if (colors.has(`${x + dx},${y + dy},${c}`) || colors.has(`${x + dx},${y + dy},${c + 1}`)) throw new Error(`griffe gênée en ${x + dx},${y + dy},${k.at[2]}`)
+    flat.add(`${x},${y},${c}`)
+  }
+}
+
 /** Aileron dorsal « requin » amovible, suspendu sous le dos. Mettre à false pour le croissant seul. */
 const AILERON = true
 
@@ -219,9 +243,9 @@ b.sculpt({
   from: [X0, Y0, 0],
   size: [W, D, COURSES * 3],
   voxel: (x, y, z) => plateColors.get(`${x},${y},${z}`) ?? colors.get(`${x},${y},${Math.floor(z / 3)}`) ?? null,
-  // Pas de pente vers le mur (le dos reste plan), ni sous les oreilles, ni sur les pattes avant, ni autour des yeux.
+  // Pas de pente vers le mur (le dos reste plan), ni sous les oreilles, ni sur les bouts de pattes, ni autour des yeux.
   // Pas de pente en travers sur le museau : elle ne tomberait que d'un côté et le rendrait dissymétrique.
-  smooth: (x, y, z, dx, dy) => dy !== 1 && !(dx !== 0 && get(x, y, Math.floor(z / 3)) === 'muzzle') && !underEar(x, y, z) && !['paw', 'pawFar', 'hind'].includes(get(x, y, Math.floor(z / 3)) ?? '') && !(Math.floor(z / 3) === eyeCourse && get(x, y, eyeCourse) === 'head' && y < HEAD[1] - 1.5),
+  smooth: (x, y, z, dx, dy) => dy !== 1 && !(dx !== 0 && get(x, y, Math.floor(z / 3)) === 'muzzle') && !underEar(x, y, z) && !['paw', 'pawFar', 'hind'].includes(get(x, y, Math.floor(z / 3)) ?? '') && !flat.has(`${x},${y},${Math.floor(z / 3)}`) && !(Math.floor(z / 3) === eyeCourse && get(x, y, eyeCourse) === 'head' && y < HEAD[1] - 1.5),
 })
 
 for (const h of hooks) b.retype([h.x, YB, h.c * 3], 'technic_brick_1x2')
@@ -231,6 +255,8 @@ for (const e of ears) {
   b.place('brick_1x2', COAT, [e.x, e.y, e.z])
   b.place('slope_45_2x1', MASK, [e.x, e.y, e.z + 3], e.side === 1 ? 270 : 90)
 }
+
+for (const k of claws) b.place('plate_1x2_teeth', CLAW, k.at, k.rot)
 
 // Bonus « requin » : un aileron dorsal gris sous le dos, pointe vers la queue. Il se clipse sous le
 // ventre du croissant une fois le reste monté (étape imposée) et s'enlève d'un geste.

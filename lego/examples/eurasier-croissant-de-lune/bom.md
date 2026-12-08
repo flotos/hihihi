@@ -1,6 +1,6 @@
 # Pièces — Eurasier croissant de lune
 
-**622 pièces, 52 références**
+**624 pièces, 53 références**
 
 | Qté | Pièce | Couleur | BrickLink | Élément LEGO | Sets | Dernière année |
 |---:|---|---|---|---|---:|---:|
@@ -13,7 +13,7 @@
 | 32 | Brick 1 x 2 (`brick_1x2`) | Medium Nougat | 3004 / 150 | 4569382 | 220 | 2026 |
 | 30 | Brick 1 x 3 (`brick_1x3`) | Tan | 3622 / 2 | 4162465 | 371 | 2026 |
 | 26 | Brick 1 x 4 (`brick_1x4`) | Dark Orange | 3010 / 68 | 6223040 | 65 | 2026 |
-| 24 | Brick 1 x 3 (`brick_1x3`) | Medium Nougat | 3622 / 150 | 6192922 | 78 | 2026 |
+| 23 | Brick 1 x 3 (`brick_1x3`) | Medium Nougat | 3622 / 150 | 6192922 | 78 | 2026 |
 | 23 | Brick 2 x 3 (`brick_2x3`) | Dark Orange | 3002 / 68 | 6536259 | 13 | 2026 |
 | 20 | Brick 1 x 4 (`brick_1x4`) | Medium Nougat | 3010 / 150 | 6223183 | 86 | 2026 |
 | 18 | Brick 1 x 4 (`brick_1x4`) | Tan | 3010 / 2 | 4113916 | 492 | 2026 |
@@ -22,7 +22,7 @@
 | 15 | Brick 2 x 3 (`brick_2x3`) | Tan | 3002 / 2 | 4159739 | 245 | 2026 |
 | 14 | Brick 1 x 1 (`brick_1x1`) | Tan | 3005 / 2 | 4113915 | 521 | 2026 |
 | 13 | Brick 1 x 2 (`brick_1x2`) | Tan | 3004 / 2 | 4109995 | 697 | 2026 |
-| 10 | Brick 2 x 2 (`brick_2x2`) | Medium Nougat | 3003 / 150 | 6058085 | 135 | 2026 |
+| 11 | Brick 2 x 2 (`brick_2x2`) | Medium Nougat | 3003 / 150 | 6058085 | 135 | 2026 |
 | 10 | Slope Brick 45 2 x 2 (`slope_45_2x2`) | Medium Nougat | 3039 / 150 | 6467272 | 16 | 2026 |
 | 9 | Brick 1 x 6 (`brick_1x6`) | Dark Orange | 3009 / 68 | 6000743 | 47 | 2026 |
 | 8 | Brick 2 x 6 (`brick_2x6`) | Dark Orange | 2456 / 68 | 6511224 | 6 | 2026 |
@@ -45,6 +45,7 @@
 | 2 | Brick 2 x 3 (`brick_2x3`) | Black | 3002 / 11 | 300226 | 805 | 2026 |
 | 2 | Brick 2 x 6 (`brick_2x6`) | Tan | 2456 / 2 | 4181134 | 218 | 2026 |
 | 2 | Plate 1 x 2 (`plate_1x2`) | Black | 3023 / 11 | 302326 | 2949 | 2026 |
+| 2 | Plate 1 x 2 with 3 Teeth In-line (`plate_1x2_teeth`) | Tan | 15208 / 2 | 6046907 | 62 | 2026 |
 | 2 | Slope Brick 45 2 x 1 (`slope_45_2x1`) | Dark Brown | 3040 / 120 | 4518557 | 80 | 2026 |
 | 2 | Technic Brick 1 x 2 with Hole (`technic_brick_1x2`) | Reddish Brown | 3700 / 88 | 4211252 | 279 | 2026 |
 | 1 | Brick 1 x 2 (`brick_1x2`) | Dark Bluish Gray | 3004 / 85 | 4211088 | 696 | 2026 |
