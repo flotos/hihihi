@@ -86,11 +86,22 @@ export const PART_SPECS: PartSpec[] = [
   // Pentes inversées : le dessous ne s'accroche que sur la rangée pleine, l'autre rangée est en porte-à-faux
   p('slope_45_2x1_inv', '3665b', 'slope', { rebrickable: '3665', overhang: [[0, 0]] }),
   p('slope_45_2x2_inv', '3660b', 'slope', { rebrickable: '3660', overhang: [[0, 0], [1, 0]] }),
+  // Pentes courbes et petites pentes : pour arrondir un membre, une patte, un bout de queue (tout reste sur la grille, tenons vers le haut)
+  p('curved_2x1', '11477', 'slope'),
+  p('curved_2x2', '15068', 'slope'),
+  p('curved_3x1', '50950', 'slope'),
+  p('curved_4x1', '61678', 'slope'),
+  p('curved_1x1', '49307', 'slope'),
+  p('cheese_1x1', '54200', 'slope'),
+  p('cheese_1x2', '85984', 'slope'),
   // Griffes : plate 1×2 dont trois dents débordent d'un demi-tenon ; la rangée des dents est réservée, sans accroche
   p('plate_1x2_teeth', '15208', 'plate', { extent: [-20, -30, 20, 10], overhang: [[0, 0], [1, 0]] }),
   // Rondes
   p('round_brick_1x1', '3062b', 'round'),
   p('round_plate_1x1', '6141', 'round', { bricklink: '4073' }),
+  p('round_brick_2x2', '3941', 'round'),
+  p('round_plate_2x2', '4032a', 'round', { bricklink: '4032' }),
+  p('round_tile_1x1', '98138', 'round'),
   // Briques à trou : pour passer une cordelette ou un axe (suspension, articulation)
   p('technic_brick_1x2', '3700', 'technic'),
 ]

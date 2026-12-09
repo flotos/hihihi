@@ -92,6 +92,8 @@ Exemple complet : `models/eurasier.model.ts` (formes simples échantillonnées r
 
 À `rot 0`, le côté **haut** (celui qui porte les tenons) est vers **+y** et la pente descend vers −y. `rot 90` : haut vers −x ; `rot 180` : haut vers −y ; `rot 270` : haut vers +x. Les pentes doubles (`*_double`) ont leur faîte le long de x à `rot 0`.
 
+Pentes courbes (`curved_2x1`, `curved_2x2`, `curved_3x1`, `curved_4x1`, `curved_1x1`) et petites pentes 31° (`cheese_1x1`, `cheese_1x2`) : même convention, le côté haut vers +y à `rot 0` ; aucun tenon dessus, rien ne s'y pose. Elles font 2 plates de haut (3 pour `curved_3x1` et `curved_4x1`) et servent à arrondir un membre, un pied, un bout de queue : deux `curved_2x1` côte à côte font un pied à deux doigts. Rondes : `round_brick_2x2`, `round_plate_2x2`, `round_tile_1x1`.
+
 Pentes inversées (`slope_45_2x1_inv`, `slope_45_2x2_inv`) : tenons sur tout le dessus, mais le dessous ne s'accroche que sur la rangée pleine ; l'autre est en porte-à-faux. À `rot 0` le porte-à-faux est vers **−y** ; `rot 90` : vers +x ; `rot 180` : vers +y ; `rot 270` : vers −x. Un tenon placé sous le porte-à-faux est une `collision`.
 
 ## Ce que vérifie la validation

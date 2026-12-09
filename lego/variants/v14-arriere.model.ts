@@ -175,7 +175,7 @@ for (const [k, xa, xb, ya, yb] of HIND)
 
 // Croupe et cuisse de la patte dressée, posées à la main : un seul volume lisse, bombé d'un tenon vers le
 // spectateur au milieu, plein jusqu'au mur (il porte l'accroche). [rang, x min, x max, y de face]
-const THIGH: [number, number, number, number][] = [[9, 24, 30, -4], [10, 24, 29, -4], [11, 26, 29, -3]]
+const THIGH: [number, number, number, number][] = [[9, 24, 30, -4], [10, 24, 30, -4], [11, 26, 29, -3]]
 for (let c = 9; c < COURSES; c++)
   for (let y = Y0; y <= YB; y++) for (let x = 24; x <= X1; x++) if (get(x, y, c) === 'trunk') put(null, x, y, c)
 for (const [c, xa, xb, yf] of THIGH)
@@ -506,19 +506,21 @@ for (const k of claws) {
   }
 }
 
-// Petite croix sous la queue (gag de dessin animé) : un motif brun, à fleur de la croupe, juste au-dessus de
-// la racine de la queue. 'A' : un « + » (barre de 3 tenons sur 1 plate, 1 plate dessus et dessous) ;
-// 'B' : un « × » en pixels d'1 tenon × 1 plate ; 'C' : un « × » en pixels d'1 tenon × 2 plates ; null : pas de croix.
-const BUTT_CROSS: 'A' | 'B' | 'C' | null = 'C'
-const BUTT = { x: 27, y: -4, z: BUTT_CROSS === 'C' ? 24 : 27 } // centre en x, rangée de face, plate du bas du motif
+// Petite croix sous la queue (gag de dessin animé) : un motif brun, à fleur, sur le flanc droit du modèle (le
+// derrière de la chienne), juste au-dessus de la racine de la queue. 'A' : un « + » (barre de 3 tenons sur
+// 1 plate, 1 plate dessus et dessous) ; 'B' : un « × » en pixels d'1 tenon × 1 plate ; 'C' : un « × » en
+// pixels d'1 tenon × 2 plates ; null : pas de croix.
+const BUTT_CROSS = 'C' as 'A' | 'B' | 'C' | null
+const BUTT = { x: 30, y: -1, z: 27 } // face droite de la croupe, centre en y, plate du bas du motif
 if (BUTT_CROSS) {
   const u = BUTT_CROSS === 'C' ? 2 : 1 // hauteur d'un pixel, en plates
-  const pixels: [number, number][] = BUTT_CROSS === 'A' ? [[-1, 1], [0, 1], [1, 1], [0, 0], [0, 2]] : [[-1, 0], [1, 0], [0, 1], [-1, 2], [1, 2]] // [dx, ligne]
-  for (const [dx, row] of pixels) for (let k = 0; k < u; k++) plateColors.set(`${BUTT.x + dx},${BUTT.y},${BUTT.z + row * u + k}`, MASK)
+  const pixels: [number, number][] = BUTT_CROSS === 'A' ? [[-1, 1], [0, 1], [1, 1], [0, 0], [0, 2]] : [[-1, 0], [1, 0], [0, 1], [-1, 2], [1, 2]] // [dy, ligne]
+  for (const [dy, row] of pixels) for (let k = 0; k < u; k++) plateColors.set(`${BUTT.x},${BUTT.y + dy},${BUTT.z + row * u + k}`, MASK)
+  for (let dy = -1; dy <= 1; dy++) plateColors.set(`${BUTT.x},${BUTT.y + dy},${BUTT.z + 3 * u}`, COAT) // la tuile du dessus reste fauve
   // Le motif tient sur un petit pan vertical : aucune pente sur ces cellules, et la surface doit bien être là.
-  for (let dx = -1; dx <= 1; dx++) for (let c = BUTT.z / 3; c < (BUTT.z + 3 * u) / 3; c++) {
-    if (front(BUTT.x + dx, c) !== BUTT.y) throw new Error(`croix hors de la surface en ${BUTT.x + dx},${c}`)
-    flat.add(`${BUTT.x + dx},${BUTT.y},${c}`)
+  for (let dy = -1; dy <= 1; dy++) for (let c = BUTT.z / 3; c < (BUTT.z + 3 * u) / 3; c++) {
+    if (!get(BUTT.x, BUTT.y + dy, c) || get(BUTT.x + 1, BUTT.y + dy, c)) throw new Error(`croix hors de la surface en ${BUTT.y + dy},${c}`)
+    flat.add(`${BUTT.x},${BUTT.y + dy},${c}`)
   }
 }
 
@@ -581,15 +583,21 @@ b.place('tile_1x3', 'black', [HEAD[0] - 1, NOSE_Y, (NOSE_C + 1) * 3])
 
 // Les griffes s'accrochent sous le bout de la patte, par leurs deux tenons.
 for (const k of claws) b.place('plate_1x2_teeth', CLAW, k.at, k.rot)
-// Canon et pied de la patte arrière du premier plan : une plate sous le pied qui s'accroche sur la cuisse, une
-// brique de 2 × 4 qui la verrouille, et le bout du pied en pente vers le spectateur.
+// Jambe et pied de la patte arrière du premier plan, en pièces arrondies : une échine d'une plate qui
+// s'accroche sur la cuisse, une jambe épaisse d'une brique dont le dessus tombe en courbe vers le
+// spectateur (la cheville est fine), puis le pied, plus clair, dont les deux doigts tombent vers l'avant.
 {
   const z = (HIND_C + 1) * 3 // sur le dessous de la cuisse
-  b.place('plate_2x4', LIGHT, [HIND_X, -10, z], 90)
-  b.place('plate_2x2', COAT, [HIND_X, -6, z])
-  b.place('brick_2x4', COAT, [HIND_X, -8, z + 1], 90)
-  b.place('slope_45_2x2', LIGHT, [HIND_X, -10, z + 1], 0)
-  b.place('tile_1x2', LIGHT, [HIND_X, -9, z + 4]) // le dessus du pied, à fleur du canon
+  b.place('plate_2x6', COAT, [HIND_X, -11, z], 90) // l'échine : 4 tenons sur la cuisse, 4 en porte-à-faux
+  b.place('plate_1x2', COAT, [HIND_X, -5, z])
+  b.place('brick_2x4', COAT, [HIND_X, -8, z + 1], 90) // la jambe, qui verrouille l'échine
+  b.place('plate_2x2', COAT, [HIND_X, -6, z + 4])
+  b.place('tile_2x2', COAT, [HIND_X, -6, z + 5]) // le haut de la jambe, lisse
+  b.place('curved_2x2', COAT, [HIND_X, -8, z + 4], 0) // le dessus tombe vers la cheville
+  b.place('plate_2x3', LIGHT, [HIND_X, -11, z + 1], 90) // le pied
+  for (const dx of [0, 1]) b.place('curved_2x1', LIGHT, [HIND_X + dx, -11, z + 2], 0) // les deux doigts
+  b.place('plate_1x2', LIGHT, [HIND_X, -9, z + 2])
+  b.place('tile_1x2', LIGHT, [HIND_X, -9, z + 3]) // le dessus du pied
 }
 
 // Finition : des tuiles lisses sur les tenons restés nus (le ventre, le crâne, les bouts de pattes).
