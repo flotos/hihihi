@@ -161,13 +161,13 @@ for (const { leg, paw, y0, ys, rows } of LEGS) {
 // recouvre le précédent de deux tenons) : la cuisse, large de quatre, le canon, de trois, puis le pied,
 // long de quatre tenons et large de deux.
 const HIND_C = 8 // rang de la hanche
-const HIND: [number, number, number, number][] = [[0, 22, 25, -6], [1, 23, 25, -8], [2, 23, 24, -10]] // [rang, x min, x max, y de face]
+const HIND: [number, number, number, number][] = [[0, 22, 25, -6], [1, 23, 24, -8], [2, 23, 24, -10]] // [rang, x min, x max, y de face]
 for (const [k, xa, xb, yf] of HIND)
   for (let x = xa; x <= xb; x++) for (let y = yf; y <= yf + 3; y++) put(k === HIND.length - 1 ? 'pawHind' : 'hind', x, y, HIND_C + k)
 
 // Croupe et cuisse de la patte dressée, posées à la main : un seul volume lisse, bombé d'un tenon vers le
 // spectateur au milieu, plein jusqu'au mur (il porte l'accroche). [rang, x min, x max, y de face]
-const THIGH: [number, number, number, number][] = [[9, 24, 30, -4], [10, 24, 30, -4], [11, 25, 29, -3]]
+const THIGH: [number, number, number, number][] = [[9, 24, 30, -4], [10, 24, 29, -4], [11, 26, 29, -3]]
 for (let c = 9; c < COURSES; c++)
   for (let y = Y0; y <= YB; y++) for (let x = 24; x <= X1; x++) if (get(x, y, c) === 'trunk') put(null, x, y, c)
 for (const [c, xa, xb, yf] of THIGH)
@@ -202,19 +202,23 @@ for (let c = 0; c <= 9; c++)
     if (!inPlume(x, c) && (inPlume(x - 1, c) || inPlume(x + 1, c) || inPlume(x, c - 1) || inPlume(x, c + 1)))
       for (let y = Y0; y < -4; y++) if (get(x, y, c) === 'trunk') put(null, x, y, c)
 
-// Jarret et pied de la patte dressée, posés à la main : [rang, x min, x max]. Le talon pointe vers
-// l'extérieur ; le canon repart au-dessus, bord intérieur d'aplomb, bord extérieur qui rentre : la corne droite du croissant.
+// Bas de la patte dressée, posé à la main : au-dessus de la cuisse touffue, la patte devient mince. La jambe
+// (3 tenons), le jarret sur un seul rang, dont le talon pointe vers l'extérieur, puis un canon de 2 × 2 qui
+// penche d'un tenon vers la tête (la corne droite du croissant), et le pied, de 2 de large, à peine plus
+// épais, qui tombe en pente vers l'avant. [rang, x min, x max, y de face, y du fond, région]
 const cut = courseAt(16.4)
 for (let c = cut; c < COURSES; c++)
   for (let y = Y0; y <= YB; y++) for (let x = 20; x <= X1; x++) if (get(x, y, c) === 'hindFar') put(null, x, y, c)
-const HOCK: [number, number, number, Region][] = [
-  [cut, 26, 29, 'hindFar'],
-  [cut + 1, 27, 30, 'hindFar'], [cut + 2, 27, 30, 'hindFar'], // le jarret : le talon pointe vers l'extérieur
-  // Le canon puis le pied : le bord extérieur rentre en pente jusqu'à la pointe.
-  [cut + 3, 27, 29, 'hindFar'], [cut + 4, 27, 29, 'hindFar'], [cut + 5, 27, 28, 'hindFar'], [cut + 6, 27, 28, 'pawHindFar'], [cut + 7, 27, 28, 'pawHindFar'],
+const HOCK: [number, number, number, number, number, Region][] = [
+  [cut, 27, 29, -2, 0, 'hindFar'], // la jambe
+  [cut + 1, 28, 30, -1, 0, 'hindFar'], // le jarret : le talon pointe vers l'extérieur
+  [cut + 2, 28, 29, -1, 0, 'hindFar'], [cut + 3, 28, 29, -1, 0, 'hindFar'], [cut + 4, 27, 28, -1, 0, 'hindFar'], // le canon : briques pleines
+  [cut + 5, 27, 28, -2, 0, 'pawHindFar'], [cut + 6, 27, 28, -1, 0, 'pawHindFar'], // le pied
 ]
-// Le talon (x = 30) n'a que deux tenons de profondeur : une pente inversée 2×2 le porte sans laisser d'encoche.
-for (const [c, xa, xb, r] of HOCK) for (let x = xa; x <= xb; x++) for (const y of [-2, -1, 0]) if (x < 30 || y < 0) put(r, x, y, c)
+for (const [c, xa, xb, ya, yb, r] of HOCK) for (let x = xa; x <= xb; x++) for (let y = ya; y <= yb; y++) {
+  put(r, x, y, c)
+  if (c >= cut + 2 && r === 'hindFar') flat.add(`${x},${y},${c}`) // pas de pente sur le canon : il garde ses 2 tenons de large
+}
 
 // Pas de créneaux sur le corps : une cellule seule sur son rang (ni voisine à gauche ni à droite) et
 // sans rien dessus ferait une dent d'un tenon sur la ligne du ventre ou du dos.
