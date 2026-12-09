@@ -65,7 +65,7 @@ export async function viewerHtml(model: Model): Promise<string> {
   #view { position: fixed; inset: 0 0 96px 0; width: 100%; height: calc(100% - 96px); display: block; touch-action: none; }
   body.shot #view { inset: 0; height: 100%; }
   .panel { position: fixed; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; backdrop-filter: blur(6px); }
-  #info { top: 12px; left: 12px; max-width: min(420px, calc(100vw - 24px)); }
+  #info { top: 12px; left: 12px; max-width: min(420px, calc(100vw - 136px)); } /* laisse la colonne des outils de dessin, à droite */
   #info:has(details[open]) { width: min(420px, calc(100vw - 24px)); }
   #info h1 { font-size: 17px; margin: 0 0 2px; }
   #info p { margin: 0; color: var(--muted); }
@@ -84,12 +84,43 @@ export async function viewerHtml(model: Model): Promise<string> {
   table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
   td, th { text-align: left; padding: 3px 8px 3px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
   #error { position: fixed; top: 50%; left: 12px; right: 12px; color: #a00; white-space: pre-wrap; text-align: center; }
-  body.shot .panel { display: none !important; }
+  [hidden] { display: none !important; }
+  /* Annotations : une feuille transparente par-dessus la vue, pour dessiner des traits de retour. */
+  #ink { position: fixed; inset: 0 0 96px 0; width: 100%; height: calc(100% - 96px); display: block; pointer-events: none; touch-action: none; }
+  body.drawing #ink { pointer-events: auto; cursor: crosshair; }
+  #draw { top: 12px; right: 12px; z-index: 2; padding: 8px; display: grid; gap: 6px; justify-items: stretch; }
+  #drawTools { display: grid; gap: 6px; }
+  #pen[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #inks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; justify-items: center; }
+  #inks button { width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); }
+  #inks button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--ink); }
+  #drawInfo { font-size: 11px; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; white-space: pre-line; }
+  #shotBox { position: fixed; inset: 0; z-index: 10; background: #000c; display: grid; place-items: center; align-content: center; gap: 10px; padding: 16px; color: #fff; text-align: center; }
+  #shotBox img { max-width: 100%; max-height: 70vh; border-radius: 8px; background: #fff; }
+  #shotBox .bar { display: flex; gap: 8px; justify-content: center; }
+  #shotBox a { font: inherit; padding: 5px 10px; border-radius: 7px; background: #fff; color: var(--ink); text-decoration: none; }
+  body.shot .panel, body.shot #ink { display: none !important; }
   body.shot { background: #fff; }
 </style>
 </head>
 <body>
 <canvas id="view"></canvas>
+<canvas id="ink"></canvas>
+<div id="draw" class="panel">
+  <button id="pen" aria-pressed="false" title="Dessiner des traits sur la vue (la vue ne tourne plus pendant ce temps)">Dessiner</button>
+  <div id="drawTools" hidden>
+    <div id="inks" role="group" aria-label="Couleur du trait"></div>
+    <button id="undo" title="Retirer le dernier trait">Annuler</button>
+    <button id="wipe" title="Retirer tous les traits">Effacer</button>
+    <button id="save" title="Faire une image de la vue avec les traits">Image</button>
+    <div id="drawInfo"></div>
+  </div>
+</div>
+<div id="shotBox" hidden>
+  <img alt="La vue annotée">
+  <p>Appui long (ou clic droit) sur l'image pour l'enregistrer ou la copier, puis joignez-la à votre message.</p>
+  <div class="bar"><a id="shotLink" download>Télécharger</a><button id="shotClose">Fermer</button></div>
+</div>
 <div id="info" class="panel">
   <h1>${esc(model.name)}</h1>
   <p>${total} pièces · ${lots.length} références · ${steps.length} étapes</p>

@@ -123,9 +123,145 @@ function setAccessory(mode) {
   if (ui) ui.textContent = `Accessoire : ${name}`
 }
 
+// ------------------------------------------------------------------ annotations
+// Des traits à main levée par-dessus la vue, pour montrer un endroit du modèle. Ils appartiennent au point de
+// vue où ils ont été tracés : la vue est figée pendant qu'on dessine, et ils s'effacent dès qu'on la retourne.
+// L'image exportée porte l'angle de vue et l'étape, pour retrouver exactement le même cadrage (?shot=az_el).
+const ink = document.getElementById('ink')
+const INKS = ['#e4002b', '#0057ff', '#111111', '#ffffff']
+const strokes = [] // { color, pts: [[u, v], ...] }, en fractions de la largeur et de la hauteur de la vue
+let inkColor = INKS[0]
+let stroke = null // le trait en cours
+let drawing = false
+
+function viewAngles() {
+  const d = camera.position.clone().sub(controls.target)
+  const deg = (r) => Math.round(THREE.MathUtils.radToDeg(r))
+  return [deg(Math.atan2(d.x, d.z)), deg(Math.asin(d.y / d.length()))]
+}
+const caption = () => `vue ${viewAngles().join('_')} · étape ${shownStep}/${meta.steps.length}`
+
+/** Trace les traits dans un contexte 2D de w × h pixels ; k = pixels par pixel CSS. */
+function paintStrokes(ctx, w, h, k) {
+  ctx.lineCap = ctx.lineJoin = 'round'
+  for (const s of strokes) {
+    // Un liseré de l'autre valeur sous le trait : il reste lisible sur le clair comme sur le sombre.
+    for (const [width, color] of [[7 * k, s.color === '#ffffff' ? '#111111' : '#ffffff'], [4 * k, s.color]]) {
+      ctx.strokeStyle = ctx.fillStyle = color
+      ctx.lineWidth = width
+      ctx.beginPath()
+      if (s.pts.length === 1) ctx.arc(s.pts[0][0] * w, s.pts[0][1] * h, width / 2, 0, Math.PI * 2), ctx.fill()
+      else {
+        s.pts.forEach(([u, v], i) => (i ? ctx.lineTo(u * w, v * h) : ctx.moveTo(u * w, v * h)))
+        ctx.stroke()
+      }
+    }
+  }
+}
+function paintInk() {
+  if (!ink) return
+  const k = Math.min(devicePixelRatio, 2)
+  const w = Math.round(ink.clientWidth * k)
+  const h = Math.round(ink.clientHeight * k)
+  if (ink.width !== w || ink.height !== h) { ink.width = w; ink.height = h }
+  const ctx = ink.getContext('2d')
+  ctx.clearRect(0, 0, w, h)
+  paintStrokes(ctx, w, h, k)
+}
+function setDrawing(on) {
+  drawing = on
+  controls.enabled = !on
+  document.body.classList.toggle('drawing', on)
+  document.getElementById('pen').setAttribute('aria-pressed', String(on))
+  document.getElementById('pen').textContent = on ? 'Tourner' : 'Dessiner'
+  document.getElementById('drawTools').hidden = !on && !strokes.length
+}
+function clearInk() {
+  strokes.length = 0
+  stroke = null
+  paintInk()
+  if (!drawing) document.getElementById('drawTools').hidden = true
+}
+/** L'image de la vue avec ses traits, et une légende en bas : angle de vue et étape. */
+async function inkImage() {
+  renderer.render(scene, camera)
+  const w = canvas.width
+  const h = canvas.height
+  const k = w / canvas.clientWidth
+  const band = Math.round(26 * k)
+  const out = document.createElement('canvas')
+  out.width = w
+  out.height = h + band
+  const ctx = out.getContext('2d')
+  ctx.drawImage(canvas, 0, 0)
+  paintStrokes(ctx, w, h, k)
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(0, h, w, band)
+  ctx.fillStyle = '#1c2530'
+  ctx.font = `${Math.round(14 * k)}px system-ui, sans-serif`
+  ctx.textBaseline = 'middle'
+  ctx.fillText(`${meta.name} — ${caption()}`, 10 * k, h + band / 2)
+  return new Promise((resolve) => out.toBlob(resolve, 'image/png'))
+}
+async function saveInk() {
+  const blob = await inkImage()
+  const name = `annotation-${viewAngles().join('_')}.png`
+  const file = new File([blob], name, { type: 'image/png' })
+  // Sur téléphone, la feuille de partage permet d'enregistrer l'image ou de l'envoyer directement.
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return } catch (e) { if (e?.name === 'AbortError') return }
+  }
+  const box = document.getElementById('shotBox')
+  const url = URL.createObjectURL(blob)
+  box.querySelector('img').src = url
+  const link = document.getElementById('shotLink')
+  link.href = url
+  link.download = name
+  box.hidden = false
+}
+function setupInk() {
+  const inks = document.getElementById('inks')
+  for (const c of INKS) {
+    const b = document.createElement('button')
+    b.style.background = c
+    b.title = 'Couleur du trait'
+    b.setAttribute('aria-pressed', String(c === inkColor))
+    b.onclick = () => { inkColor = c; for (const o of inks.children) o.setAttribute('aria-pressed', String(o === b)) }
+    inks.append(b)
+  }
+  const at = (e) => { const r = ink.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height] }
+  ink.addEventListener('pointerdown', (e) => {
+    if (!drawing || stroke) return
+    ink.setPointerCapture(e.pointerId)
+    stroke = { color: inkColor, pts: [at(e)], id: e.pointerId }
+    strokes.push(stroke)
+    paintInk()
+  })
+  ink.addEventListener('pointermove', (e) => {
+    if (!stroke || e.pointerId !== stroke.id) return
+    for (const c of e.getCoalescedEvents?.() ?? [e]) stroke.pts.push(at(c))
+    paintInk()
+  })
+  const end = (e) => { if (stroke && e.pointerId === stroke.id) stroke = null }
+  ink.addEventListener('pointerup', end)
+  ink.addEventListener('pointercancel', end)
+  document.getElementById('pen').onclick = () => setDrawing(!drawing)
+  document.getElementById('undo').onclick = () => { strokes.pop(); stroke = null; paintInk() }
+  document.getElementById('wipe').onclick = clearInk
+  document.getElementById('save').onclick = saveInk
+  document.getElementById('shotClose').onclick = () => {
+    const box = document.getElementById('shotBox')
+    URL.revokeObjectURL(box.querySelector('img').src)
+    box.hidden = true
+  }
+  // Retourner la vue rend les traits faux : ils partent avec.
+  controls.addEventListener('start', () => { if (strokes.length) clearInk() })
+}
+
 function resize() {
   const w = canvas.clientWidth
   const h = canvas.clientHeight
+  if (ink && strokes.length && Math.round(ink.clientWidth * Math.min(devicePixelRatio, 2)) !== ink.width) paintInk() // la fenêtre a changé de taille
   if (canvas.width !== w || canvas.height !== h) {
     renderer.setSize(w, h, false)
     camera.aspect = w / h
@@ -166,12 +302,14 @@ async function main() {
   slider.addEventListener('input', () => setStep(Number(slider.value)))
   document.getElementById('prev').onclick = () => setStep(Number(slider.value) - 1)
   document.getElementById('next').onclick = () => setStep(Number(slider.value) + 1)
-  for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => setView(b.dataset.view)
+  for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => { if (strokes.length) clearInk(); setView(b.dataset.view) }
   const acc = document.getElementById('acc')
   if (accessory) {
     acc.hidden = false
     acc.onclick = () => setAccessory(accMode + 1)
   }
+
+  if (!shot) setupInk()
 
   resize()
   setView(params.get('shot') || 'iso')
@@ -180,6 +318,11 @@ async function main() {
     resize()
     controls.update()
     renderer.render(scene, camera)
+    if (drawing) {
+      const info = document.getElementById('drawInfo')
+      const label = caption().replace(' · ', '\n')
+      if (info.textContent !== label) info.textContent = label
+    }
   })
   // Deux images pour laisser les shaders se compiler avant une capture.
   requestAnimationFrame(() => requestAnimationFrame(() => (window.__ready = true)))
