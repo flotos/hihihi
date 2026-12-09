@@ -163,14 +163,19 @@ for (const { leg, paw, y0, ys, rows } of LEGS) {
 const HIND_C = 6 // rang de la hanche ; le canon est au rang suivant
 const HIND_X = 23 // le canon occupe HIND_X et HIND_X + 1
 const HIND: [number, number, number, number, number][] = [
-  [0, 22, 25, -7, -3], // le dessous de la cuisse, qui porte le canon
-  [1, 22, 22, -6, -4], [1, 25, 25, -6, -5], // les deux joues de la cuisse, de part et d'autre du canon
-  [1, HIND_X, HIND_X + 1, -4, -4], // le raccord du canon au flanc
+  // La cuisse, épaisse et touffue comme celle de l'autre patte : un dôme de poil qui sort du flanc autour de
+  // la racine du canon. Six tenons de large contre le flanc, quatre rangs de haut, et un tenon de retrait à
+  // chaque pas vers le bord, pour que des pentes l'arrondissent de tous les côtés.
+  [0, HIND_X, HIND_X + 1, -7, -3], [0, 22, 22, -6, -3], [0, 25, 25, -6, -3], // le dessous, qui porte le canon
+  [1, 22, 22, -6, -3], [1, 25, 25, -6, -4], [1, 21, 21, -5, -4], [1, 26, 26, -5, -5],
+  [2, 22, 22, -6, -3], [2, 25, 25, -6, -4], [2, 21, 21, -5, -4], [2, 26, 26, -5, -5], // pleins jusqu'au flanc : rien ne pend au rang du dessus
+  [3, HIND_X, HIND_X + 1, -4, -3], [3, 22, 22, -5, -3], [3, 25, 25, -5, -3], // le dessus ; au milieu, une pente posée à la main retombe sur le canon
+  [1, HIND_X, HIND_X + 1, -4, -4], [2, HIND_X, HIND_X + 1, -4, -4], // le raccord du canon au flanc
 ] // [rang, x min, x max, y de face, y du fond]
 for (const [k, xa, xb, ya, yb] of HIND)
   for (let x = xa; x <= xb; x++) for (let y = ya; y <= yb; y++) {
     put('hind', x, y, HIND_C + k)
-    if (x === HIND_X || x === HIND_X + 1) flat.add(`${x},${y},${HIND_C + k}`) // sous le canon : des tenons, pas de pente
+    if (k <= 2 && (x === HIND_X || x === HIND_X + 1)) flat.add(`${x},${y},${HIND_C + k}`) // sous le canon : des tenons, pas de pente
   }
 
 // Croupe et cuisse de la patte dressée : un ovale touffu qui monte de la croupe et s'effile jusqu'au genou,
@@ -617,7 +622,7 @@ for (const k of claws) b.place('plate_1x2_teeth', CLAW, k.at, k.rot)
   b.place('plate_1x2', COAT, [HIND_X, -5, z])
   b.place('brick_2x4', COAT, [HIND_X, -8, z + 1], 90) // la jambe, qui verrouille l'échine
   b.place('plate_2x2', COAT, [HIND_X, -6, z + 4])
-  b.place('tile_2x2', COAT, [HIND_X, -6, z + 5]) // le haut de la jambe, lisse
+  b.place('slope_45_2x2', COAT, [HIND_X, -6, z + 5], 0) // le poil de la cuisse retombe sur la jambe
   b.place('curved_2x2', COAT, [HIND_X, -8, z + 4], 0) // le dessus tombe vers la cheville
   b.place('plate_2x3', LIGHT, [HIND_X, -11, z + 1], 90) // le pied
   for (const dx of [0, 1]) b.place('curved_2x1', LIGHT, [HIND_X + dx, -11, z + 2], 0) // les deux doigts
