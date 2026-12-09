@@ -168,6 +168,7 @@ const HIND: [number, number, number, number, number][] = [
   [1, 22, 22, -6, -3], [1, 25, 25, -6, -3], [1, 21, 21, -4, -3], [1, 26, 26, -4, -3], [1, HIND_X, HIND_X + 1, -3, -3], // les joues
   [2, HIND_X, HIND_X + 1, -5, -3], [2, 22, 22, -4, -3], [2, 25, 25, -4, -3], // le haut de la cuisse, qui se fond dans la croupe
 ] // [rang relatif, x min, x max, y de face, y du fond]
+for (const x of [HIND_X, HIND_X + 1]) for (let y = Y0; y <= -4; y++) put(null, x, y, HIND_C + 1) // la place de la jambe
 for (const [k, xa, xb, ya, yb] of HIND)
   for (let x = xa; x <= xb; x++) for (let y = ya; y <= yb; y++) {
     put('hind', x, y, HIND_C + k)
