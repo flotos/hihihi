@@ -434,7 +434,7 @@ const paint = (x: number, c: number, k: string) => {
 }
 paint(HEAD[0], EYE_C, MASK)
 // Intérieur sombre des oreilles, dès leur base prise dans le crâne ; le bord extérieur reste fauve.
-for (const side of [-1, 1]) for (const d of [EAR_DX[0], EAR_DX[1]]) colors.set(`${HEAD[0] + side * d},${EAR_Y},${CROWN_C - 1}`, MASK)
+for (const side of [-1, 1]) for (const d of [EAR_DX[1], EAR_DX[2]]) colors.set(`${HEAD[0] + side * d},${EAR_Y},${CROWN_C - 1}`, MASK)
 const arcade = new Set<string>()
 for (const s of [-1, 1]) for (const [d, c] of [[3, NOSE_C], [3, NOSE_C + 1], [3, NOSE_C + 2], [2, NOSE_C + 2], [2, NOSE_C - 1]]) {
   const x = HEAD[0] + s * d, y = front(x, c)
@@ -444,6 +444,7 @@ for (const s of [-1, 1]) for (const [d, c] of [[3, NOSE_C], [3, NOSE_C + 1], [3,
 // Losange du front : la colonne de l'axe et le fond sombre du V (les pentes sont posées après le sculpt).
 colors.set(`${HEAD[0]},${FACE_Y},${DIAMOND_C}`, MASK)
 for (const d of [-1, 0, 1]) colors.set(`${HEAD[0] + d},${FACE_Y + 1},${DIAMOND_C}`, MASK)
+const DIAMOND_Z = DIAMOND_C * 3 - 1 // le losange est posé une plate plus bas que son rang : sa plus grande largeur tombe sous la base des oreilles
 
 // Yeux mi-clos : deux plates noires sous une paupière fauve, à fleur de la tête.
 const plateColors = new Map<string, string>() // "x,y,z" -> couleur, prioritaire
@@ -451,6 +452,16 @@ const eyeCourse = EYE_C
 const eyes = [HEAD[0] - 2, HEAD[0] + 2].map((x) => ({ x, y: front(x, eyeCourse) }))
 for (const e of eyes) if (e.y !== null) for (const k of [0, 1]) plateColors.set(`${e.x},${e.y},${eyeCourse * 3 + k}`, 'black')
 
+// Losange une plate plus bas : la plate du haut du rang des yeux est vidée sous le V ('' = pas de pièce ; la
+// pente fauve sert de paupière), le fond sombre et la colonne d'axe descendent d'une plate, et la plate du
+// haut de leur rang est vidée sous le toit.
+if (DIAMOND_Z < DIAMOND_C * 3) {
+  for (const d of [-2, -1, 1, 2]) plateColors.set(`${HEAD[0] + d},${FACE_Y},${DIAMOND_Z}`, '')
+  for (const d of [-1, 0, 1]) plateColors.set(`${HEAD[0] + d},${FACE_Y + 1},${DIAMOND_Z}`, MASK)
+  plateColors.set(`${HEAD[0]},${FACE_Y},${DIAMOND_Z + 3}`, '')
+  for (const d of [-1, 0]) plateColors.set(`${HEAD[0] + d},${FACE_Y + 1},${DIAMOND_Z + 3}`, '')
+  plateColors.set(`${HEAD[0] + 1},${FACE_Y + 1},${DIAMOND_Z + 3}`, COAT)
+}
 // Houppe du crâne : une plate de plus dans l'axe, entre les oreilles, deux plates sous leurs pointes.
 for (let y = EAR_Y + 1; y <= 0; y++) plateColors.set(`${HEAD[0]},${y},${(CROWN_C + 1) * 3}`, COAT)
 
@@ -458,7 +469,7 @@ for (const x of [HEAD[0] - 1, HEAD[0] + 1]) for (const y of [NOSE_Y, NOSE_Y + 1]
 // Truffe, une plate plus bas qu'avant : le bout du museau ne fait que deux plates de haut (le liseré, une
 // plate noire) sous la tuile noire ; la plate du dessus est vide ('' = pas de pièce).
 for (const x of [HEAD[0] - 1, HEAD[0], HEAD[0] + 1]) {
-  plateColors.set(`${x},${NOSE_Y},${NOSE_C * 3 + 1}`, 'black')
+  plateColors.set(`${x},${NOSE_Y},${NOSE_C * 3 + 1}`, x === HEAD[0] ? 'black' : MASK) // truffe en T : la tuile noire, puis le seul tenon central
   plateColors.set(`${x},${NOSE_Y},${NOSE_C * 3 + 2}`, '')
 }
 // Langue bleu-violacé : une plate fine pincée entre les deux mâchoires, qui dépasse d'un tenon devant
@@ -557,11 +568,10 @@ for (const h of hooks) b.retype([h.x, YB, h.c * 3], 'technic_brick_1x2')
 for (const e of ears) {
   const [xo, xm, xi] = e.xs
   const out = e.side === 1 ? 90 : 270, inn = e.side === 1 ? 270 : 90 // sens de chute des pentes : vers l'extérieur, vers la houppe
-  b.place('brick_1x1', MASK, [xo, e.y, e.z])
-  b.place('brick_1x2', COAT, [xo, e.y + 1, e.z], 90) // le dos de l'oreille, épais de deux tenons à sa base
+  b.place('brick_1x3', COAT, [xo, e.y, e.z], 90) // bord extérieur fauve, de la face au dos de l'oreille (trois tenons d'épaisseur à la base)
   b.place('slope_45_2x1', MASK, [Math.min(xm, xi), e.y, e.z], inn)
   b.place('slope_45_2x1', COAT, [Math.min(xm, xi), e.y + 1, e.z], inn)
-  b.place('slope_45_2x1', MASK, [Math.min(xo, xm), e.y, e.z + 3], out)
+  b.place('slope_45_2x1', COAT, [Math.min(xo, xm), e.y, e.z + 3], out) // la pointe, fauve
   b.place('slope_45_2x1', COAT, [Math.min(xo, xm), e.y + 1, e.z + 3], out)
   b.place('tile_1x2', COAT, [xm, e.y, e.z + 6], 90)
 }
@@ -570,12 +580,12 @@ for (const e of ears) {
 b.place('tile_1x3', 'black', [HEAD[0] - 1, NOSE_Y, (NOSE_C + 1) * 3 - 1])
 // Losange du front : le V (deux pentes fauves devant le fond sombre), puis le toit (deux pentes sombres
 // adossées) et une tuile qui lie les deux sommets.
-b.place('slope_45_2x1', COAT, [HEAD[0] - 2, FACE_Y, DIAMOND_C * 3], 90)
-b.place('slope_45_2x1', COAT, [HEAD[0] + 1, FACE_Y, DIAMOND_C * 3], 270)
-for (const d of [-2, 2]) b.place('tile_1x1', COAT, [HEAD[0] + d, FACE_Y, DIAMOND_C * 3 + 3]) // arcades lisses
-b.place('slope_45_2x1', MASK, [HEAD[0], FACE_Y, DIAMOND_C * 3 + 3], 90)
-b.place('slope_45_2x1', MASK, [HEAD[0] - 1, FACE_Y + 1, DIAMOND_C * 3 + 3], 270)
-b.place('tile_1x2', MASK, [HEAD[0], FACE_Y, DIAMOND_C * 3 + 6], 90)
+b.place('slope_45_2x1', COAT, [HEAD[0] - 2, FACE_Y, DIAMOND_Z], 90)
+b.place('slope_45_2x1', COAT, [HEAD[0] + 1, FACE_Y, DIAMOND_Z], 270)
+for (const d of [-2, 2]) b.place('tile_1x1', COAT, [HEAD[0] + d, FACE_Y, DIAMOND_Z + 3]) // arcades lisses
+b.place('slope_45_2x1', MASK, [HEAD[0], FACE_Y, DIAMOND_Z + 3], 90)
+b.place('slope_45_2x1', MASK, [HEAD[0] - 1, FACE_Y + 1, DIAMOND_Z + 3], 270)
+b.place('tile_1x2', MASK, [HEAD[0], FACE_Y, DIAMOND_Z + 6], 90)
 
 // Les griffes s'accrochent sous le bout de la patte, par leurs deux tenons.
 for (const k of claws) b.place('plate_1x2_teeth', CLAW, k.at, k.rot)
