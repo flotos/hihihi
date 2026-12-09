@@ -206,6 +206,26 @@ test('étapes : une pièce accrochée par-dessous attend la pièce qui la tient'
   assert.deepEqual(codes(r.warnings).filter((c) => c === 'hanging'), ['hanging'])
 })
 
+test('étapes : un niveau se découpe en petites étapes groupées, pas en une couche', () => {
+  // Deux rangs de 24 briques 1×1 : 48 pièces, toutes tenues par le rang du dessous.
+  const b = new Builder({ name: 't' }).place('plate_8x16', 'green', [0, 0, 0], 90)
+  for (let x = 0; x < 8; x++) for (let y = 0; y < 3; y++) b.place('brick_1x1', x % 2 ? 'red' : 'blue', [x, y, 1])
+  for (let x = 0; x < 8; x++) for (let y = 0; y < 3; y++) b.place('brick_1x1', 'red', [x, y, 4])
+  const m = b.build()
+  const steps = buildSteps(m)
+  assert.ok(steps.length > 3, `${steps.length} étapes`)
+  for (const step of steps) {
+    assert.ok(step.length <= 10)
+    assert.ok(new Set(step.map((p) => `${p.part}|${p.color}`)).size <= 5)
+    assert.equal(new Set(step.map((p) => p.z)).size, 1) // une étape ne mélange pas deux niveaux
+    const xs = step.map((p) => p.x)
+    assert.ok(Math.max(...xs) - Math.min(...xs) <= 6, 'étape groupée') // pas d'un bout à l'autre du modèle
+  }
+  assert.equal(unheld(m), 0)
+  // Sans limite, on retrouve une étape par niveau.
+  assert.equal(buildSteps(m, { maxParts: Infinity, maxKinds: Infinity, maxGap: Infinity }).length, 3)
+})
+
 /** Pièces qu'aucune pièce déjà posée ne tient par un tenon, étape par étape. */
 function unheld(m: ReturnType<Builder['build']>): number {
   const P = m.placements
