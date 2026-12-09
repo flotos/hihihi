@@ -37,6 +37,12 @@ k2 = [('h10 carte blanche B, suite', '1', 7, 8, 6, 5, 7, 7, 40), ('h4 carte blan
       ('h7 masque fidèle, suite', '5', 5, 4, 3, 5, 5, 6, 28), ('h8 crinière + masque', '6', 4, 3, 2, 5, 4, 4, 22),
       ('h11 synthèse A', '7', 2, 4, 3, 2, 4, 4, 19)]
 
+WC = ['Sculpture', 'Rang', 'Visage', 'Pose en croissant', 'Propreté', 'Charme au mur', 'Total /40']
+m1 = [('c6 candidat sage', '1', 7, 8, 7, 7, 29), ('c1 candidat 1', '2', 7, 8, 6, 7, 28),
+      ('c7 candidat pari (grande tête)', '3', 4, 8, 4, 6, 22), ('base (v13)', '4', 3, 5, 6, 5, 19)]
+m2 = [('c1 candidat 1', '1', 7, '7,5', 6, 7, '27,5'), ('c6 candidat sage', '2', 6, '7,5', '7,5', '6,5', '27,5'),
+      ('c7 candidat pari (grande tête)', '3', '5,5', 6, 5, '6,5', 23), ('base (v13)', '4', '3,5', '4,5', '5,5', '4,5', 18)]
+
 judges = f'''
 <h3 class="sub">Premier tour : les têtes de la première vague</h3>
 <div class="prose">
@@ -78,6 +84,23 @@ actuelle, puis trois sculptures entières : la v13 et les deux candidats.</p>
 <li><b>Une réserve sur leurs remarques :</b> le dessus du museau et du front leur paraît gris ou pâle. Ces pièces sont bien brun foncé et fauves : c'est l'éclairage du rendu sur les pentes. En vrai, l'écart sera plus faible.</li>
 </ul>
 </div>
+<h3 class="sub">Troisième tour : les deux aboutissements face à la v13</h3>
+<div class="prose">
+<p>Deux derniers juges, à l'aveugle, ont comparé quatre sculptures entières : la v13, le candidat 1, le candidat sage et le candidat pari.</p>
+</div>
+{table('Sculptures entières, juge Opus', WC, m1, 'c6 candidat sage')}
+{table('Sculptures entières, juge du modèle de la session', WC, m2, 'c1 candidat 1')}
+<div class="prose">
+<ul>
+<li><b>La v13 est dernière pour les deux</b>, avec 9 à 10 points d'écart sur 40 : l'heure a servi à quelque chose.</li>
+<li><b>Le candidat sage et le candidat 1 sont à égalité.</b> Un juge met le sage devant, l'autre le candidat 1, à un point près. Ils ont la même tête ; le sage a le corps le plus propre et le ventre le plus franc, le candidat 1 a de meilleures oreilles.</li>
+<li><b>La grande tête ne passe pas telle quelle, pour les deux.</b> « Elle agrandit le bruit » : la surface gagnée est remplie de tuiles claires en damier, un bandeau clair fait lunettes entre les yeux, et le croissant vire au cœur. Ils retiennent ses oreilles et sa collerette, à reporter sur la tête normale.</li>
+<li><b>Les oreilles du candidat sage sont trop écrasées</b> : « trois créneaux sur le crâne, lecture ours ou chow ». Je l'avais noté sur sa fiche ; les juges confirment que c'est le premier réglage à faire.</li>
+<li><b>Le panache de la queue s'est perdu</b> dans toute la lignée du nouveau corps : il n'en reste qu'une marche crème sous le ventre. Celui de la v13 était le plus lisible des quatre.</li>
+<li><b>Les yeux</b> touchent le masque et se réduisent à une fente d'une plate : « regard endormi ». Les descendre ou les écarter d'un tenon.</li>
+<li><b>Leur hybride :</b> la tête et les oreilles du candidat 1, élargies en triangle à intérieur sombre comme sur la grande tête, sur le corps et le ventre du candidat sage, avec un vrai panache recourbé en bas à droite.</li>
+</ul>
+</div>
 <h3 class="sub">Corps, premier tour</h3>
 {table('Corps, juge Opus', BC, j3, 'b1 pattes arrière')}
 <div class="prose">
@@ -90,8 +113,8 @@ actuelle, puis trois sculptures entières : la v13 et les deux candidats.</p>
 </div>'''
 
 X = dict(sections=[], patch={})
-X['sections'].append(dict(pos=99, id='juges', nav='Juges', title='Trois juges à l’aveugle',
-                          lead="Un avis extérieur sur la première vague, pour ne pas me fier qu'à mon œil.", html=judges))
+X['sections'].append(dict(pos=99, id='juges', nav='Juges', title='Sept avis à l’aveugle, en trois tours',
+                          lead="Des avis extérieurs à chaque vague, pour ne pas me fier qu'à mon œil.", html=judges))
 
 extra = f'{S}/page/w3-items.py'
 exec(open(f'{S}/page/w3-head.py').read())

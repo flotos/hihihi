@@ -58,8 +58,8 @@ INTRO = ("Pendant ton heure d'absence, des sous-agents ont construit et rendu en
 RECO = [
     "<b>Deux aboutissements, à toi de choisir la direction.</b> <a href=\"#c6-v14-sage\">Le candidat sage</a> reste à 25 cm : c'est la tête "
     "préférée des juges, sur le corps le plus net, avec le ventre et les oreilles corrigés. <a href=\"#c7-grande-tete-2\">Le candidat pari</a> "
-    "agrandit la tête de 30 % : le visage se lit enfin de loin, au prix de 2,4 cm de large et d'un air de peluche.",
-    "<b>Si tu ne tranchais pas,</b> je promouvrais le candidat sage en v14 et je garderais la grande tête comme piste ouverte.",
+    "agrandit la tête de 30 % : je pensais que le visage se lirait mieux de loin. Les deux derniers juges disent non : en l'état, elle agrandit surtout le bruit.",
+    "<b>Si tu ne tranchais pas,</b> je promouvrais le candidat sage en v14, avec trois réglages que les juges du <a href=\"#juges\">troisième tour</a> réclament : des oreilles plus hautes et plus larges, un vrai panache de queue recourbé, des yeux décollés du masque. De la grande tête, je ne garderais que les oreilles et la collerette.",
     "<b>La tête :</b> <a href=\"#h10-libre-b2\">h10</a> fait l'unanimité de face chez les juges. <a href=\"#h9-sculpte-2\">h9</a> a le plus beau profil "
     "mais perd de face. <a href=\"#h8-criniere-masque\">h8</a> a la silhouette la plus large : je l'aime, les juges non (« un lion »).",
     "<b>Les oreilles restent le point faible.</b> Trop hautes sur c1, en cornes sur c3 et c4, trop discrètes sur le candidat sage. "
@@ -68,7 +68,7 @@ RECO = [
     "garder le corps actuel et ne changer que les pattes arrière. La patte dressée, fine (b1) ou épaisse (b4, b5), est à trancher par toi.",
     "<b>Ce qui reste faible partout :</b> la patte arrière proche sans cuisse lisible, le dessous du dos en escalier, "
     "et un front qui paraît pâle sur les rendus (l'éclairage des pentes, pas la couleur des pièces).",
-    "<b>Les juges :</b> cinq avis à l'aveugle en deux tours. Leurs tableaux sont <a href=\"#juges\">en bas</a>. Ton goût passe avant le leur et avant le mien.",
+    "<b>Les juges :</b> sept avis à l'aveugle en trois tours. Leurs tableaux sont <a href=\"#juges\">en bas</a>. Ton goût passe avant le leur et avant le mien.",
     "<b>Opus contre le modèle de la session :</b> au premier tour, les juges ont mis en tête une variante d'un sous-agent Opus, en têtes comme en corps. "
     "Au second, c'est une tête du modèle de la session reprise en deuxième passe qui gagne, pour les deux juges. "
     "Les sous-agents Opus ont pris plus de risques sur les formes (crinière, profil) et ont rendu la main plus vite, parfois trop tôt ; "
@@ -193,7 +193,7 @@ C6 = dict(id='c6-v14-sage', by=SELF + ', à partir de c3', title='Candidat sage 
           issues=["Les oreilles sont maintenant très discrètes : elles dépassent à peine la houppe et finissent par un petit plat.",
                   "Le panache clair se confond un peu avec le ventre, en bas à droite.",
                   "La cuisse de la patte arrière proche reste une masse.", "Le dessous gauche du dos est toujours en escalier."],
-          verdict="C'est celui que je promouvrais en v14 si tu veux rester à 25 cm. Premier réglage à faire ensuite : remonter les oreilles d'un rang.",
+          verdict="C'est celui que je promouvrais en v14. Au troisième tour, un juge le classe premier, l'autre deuxième à un point du candidat 1. Réglages à faire ensuite : des oreilles plus hautes et plus larges, un vrai panache de queue, des yeux décollés du masque.",
           stats=DIM(668, 31, 79, '24,8 × 9,6 × 25,5'))
 C7 = dict(id='c7-grande-tete-2', by=OPUS + ', à partir de c5', title='Candidat pari : la grande tête, affinée', tier='top', tierLabel='Le pari', first='front',
           intent="L'aboutissement de la lignée grande tête : le candidat 3, avec un front en dôme, un crâne roux et le ventre net.",
@@ -207,5 +207,5 @@ C7 = dict(id='c7-grande-tete-2', by=OPUS + ', à partir de c5', title='Candidat 
                   "Les oreilles gardent 4 tenons et la tête évoque encore un peu l'ourson.",
                   "Le bas de la crinière reste une bande droite ; un bloc sable isolé sur l'épaule.",
                   "27,2 cm de large et 132 pièces de plus que la v13."],
-          verdict="Si tu acceptes une sculpture un peu plus grande et plus « peluche », c'est par ici que viendra le bond. Regarde-la en 3D avant de décider.",
+          verdict="Les deux juges du troisième tour la classent troisième, devant la v13 seulement : la tête plus grande agrandit aussi le damier de tons clairs et tire le croissant vers le cœur. À garder : ses oreilles et sa collerette. Regarde-la en 3D, c'est ton avis qui compte.",
           stats=DIM(792, 34, 81, '27,2 × 9,6 × 26,1'))
