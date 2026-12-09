@@ -122,29 +122,30 @@ const get = (x: number, y: number, c: number) => (inBox(x, y, c) ? grid[idx(x, y
 const courseAt = (u: number) => Math.floor(((u - DROP) * S * PLATES_PER_UNIT) / 3)
 const put = (r: Region | null, x: number, y: number, c: number) => { grid[idx(x, y, c)] = r }
 
-// Pattes avant, posées à la main, en Γ : un avant-bras dressé de deux tenons sur deux, puis le bout
-// de patte, poignet cassé, qui retombe d'un tenon vers la droite ; les griffes sortent au bout.
-// Celle du premier plan est plus courte ; celle du fond, contre le mur, monte plus haut derrière elle.
+// Pattes avant, posées à la main : tendues en biais vers l'intérieur du croissant, sans poignet cassé.
+// Elles sortent de l'épaule, large de quatre tenons et profonde de trois, qui descend jusqu'au corps,
+// puis montent d'un tenon par rang (encorbellement à 45°) jusqu'au bout de patte, griffes en avant.
+// Celle du fond part trois tenons plus loin et un rang plus haut : ses doigts dépassent derrière l'autre.
 const flat = new Set<string>() // cellules "x,y,c" qui portent une pièce posée à la main : briques pleines, pas de pente
 const claws: { at: [number, number, number]; rot: 0 | 90 | 180 | 270 }[] = []
-const PAWS = [
-  // cw : rang du bout de patte ; cols : [rang du bas, x] des tronçons de l'avant-bras, de haut en bas
-  { leg: 'front', paw: 'paw', cw: 12, y0: -5, cols: [[10, 13], [0, 12]] },
-  { leg: 'frontFar', paw: 'pawFar', cw: 14, y0: 0, cols: [[12, 17], [10, 16], [0, 15]] },
+const LEGS = [
+  // y0 : rangée de face de l'avant-bras ; ys : celle de l'épaule ; rows : [rang, x min, x max], de l'épaule au bout de patte
+  { leg: 'front', paw: 'paw', y0: -5, ys: -5, rows: [[9, 12, 15], [10, 13, 16], [11, 14, 16], [12, 15, 17], [13, 16, 18]] },
+  { leg: 'frontFar', paw: 'pawFar', y0: 0, ys: -1, rows: [[10, 15, 18], [11, 16, 19], [12, 17, 19], [13, 18, 20], [14, 19, 21]] },
 ] as const
-for (const { leg, paw, cw, y0, cols } of PAWS) {
-  const xf = cols[0][1]
-  for (const y of [y0, y0 + 1]) {
-    for (let c = cw - 1; c >= 0; c--) {
-      const x0 = cols.find(([from]) => c >= from)![1]
-      if (get(x0, y, c) && get(x0 + 1, y, c) && get(x0, y, c - 1)) break
-      for (const x of [x0, x0 + 1]) if (!get(x, y, c)) put(leg, x, y, c)
-    }
-    for (const x of [xf, xf + 1, xf + 2]) put(paw, x, y, cw)
-    for (const x of [xf, xf + 1]) put(paw, x, y, cw + 1) // le dos du poignet, qui retombe en pente vers les griffes
-    for (const x of [xf, xf + 1, xf + 2]) flat.add(`${x},${y},${cw}`)
-  }
-  claws.push({ at: [xf + 2, y0, cw * 3 - 1], rot: 90 }) // sous le bout de la patte, qui retombe
+for (const { leg, paw, y0, ys, rows } of LEGS) {
+  rows.forEach(([c, xa, xb], i) => {
+    const tip = i === rows.length - 1
+    const ya = i < 2 ? ys : y0, yb = i < 2 ? ys + 2 : y0 + 1
+    for (let y = ya; y <= yb; y++)
+      for (let x = xa; x <= xb; x++) {
+        put(tip && x > xa ? paw : leg, x, y, c)
+        if (tip) flat.add(`${x},${y},${c}`)
+        if (i === 0) for (let cc = c - 1; cc >= 0 && !get(x, y, cc); cc--) put(leg, x, y, cc)
+      }
+  })
+  const [c, , xb] = rows[rows.length - 1]
+  claws.push({ at: [xb, y0, c * 3 - 1], rot: 90 }) // sous le bout des doigts, pointes en avant
 }
 
 // Patte arrière du premier plan, posée à la main : tendue vers le spectateur, elle monte d'un tenon
@@ -185,12 +186,17 @@ for (let pass = 0; pass < 2; pass++)
 const HEAD_C = courseAt(HEAD[2]) // rang du centre de la tête
 const EYE_C = HEAD_C
 const NOSE_C = HEAD_C - 3 // rang de la truffe, le bas de la mâchoire du haut
-const NOSE_Y = -7 // bout de la truffe, deux tenons en avant de la face
+const NOSE_Y = -8 // bout de la truffe, trois tenons en avant de la face
 for (const x of [HEAD[0] - 1, HEAD[0], HEAD[0] + 1]) {
   for (let y = NOSE_Y; y <= -3; y++) grid[idx(x, y, NOSE_C)] = 'muzzle'
+  // Le chanfrein remonte en deux pentes, d'un tenon par rang, jusqu'entre les yeux.
   for (let y = NOSE_Y + 1; y <= -3; y++) grid[idx(x, y, NOSE_C + 1)] = 'muzzle'
+  for (let y = NOSE_Y + 2; y <= -3; y++) grid[idx(x, y, NOSE_C + 2)] = 'muzzle'
+  // La mâchoire du bas, gueule fermée : un rang sous celle du haut, plus courte d'un tenon.
   for (let y = NOSE_Y + 1; y <= -3; y++) grid[idx(x, y, NOSE_C - 1)] = 'muzzle'
 }
+// Le stop : entre les yeux, le front avance d'un tenon et prolonge la pente du chanfrein.
+if (NOSE_Y + 3 < -5) for (const x of [HEAD[0] - 1, HEAD[0], HEAD[0] + 1]) put('head', x, NOSE_Y + 3, EYE_C)
 // Babines : un tenon en avant de la face de chaque côté de la truffe, le museau s'évase vers sa base.
 for (const x of [HEAD[0] - 2, HEAD[0] + 2]) put('head', x, -6, NOSE_C)
 // La face est plane autour du museau et des yeux : rien n'y est en porte-à-faux.
@@ -254,7 +260,7 @@ function coat(r: Region, [x, y, u]: P): string {
     case 'front': case 'frontFar': return COAT
     case 'hind': return COAT
     case 'hindFar': return COAT
-    case 'paw': case 'pawFar': case 'pawHind': case 'pawHindFar': return CREAM // les quatre bouts de pattes, crème
+    case 'paw': case 'pawFar': case 'pawHind': case 'pawHindFar': return LIGHT // les doigts, à peine plus clairs que le pelage
   }
 }
 
@@ -283,14 +289,15 @@ const front = (x: number, c: number) => {
 // Masque : les babines brunes de chaque côté du museau noir et le chanfrein, sans toucher les yeux.
 const maskCells: [number, number][] = [
   [HEAD[0] - 2, NOSE_C], [HEAD[0] + 2, NOSE_C], [HEAD[0] - 2, NOSE_C + 1], [HEAD[0] + 2, NOSE_C + 1],
-  [HEAD[0] - 1, NOSE_C + 2], [HEAD[0], NOSE_C + 2], [HEAD[0] + 1, NOSE_C + 2], // le chanfrein, jusqu'entre les yeux
 ]
-// La mâchoire du bas, brune : la gueule ouverte se lit entre la truffe noire et elle.
-for (const x of [HEAD[0] - 1, HEAD[0], HEAD[0] + 1]) for (let y = NOSE_Y + 1; y <= -3; y++) colors.set(`${x},${y},${NOSE_C - 1}`, MASK)
-// Le museau lui-même est brun ; seuls restent noirs la truffe, au milieu du bout, et le cœur du
-// museau, pris dans la tête par de longues briques.
-for (const x of [HEAD[0] - 1, HEAD[0] + 1]) for (const y of [NOSE_Y, NOSE_Y + 1]) colors.set(`${x},${y},${NOSE_C}`, MASK)
-for (const x of [HEAD[0] - 1, HEAD[0], HEAD[0] + 1]) for (const y of [NOSE_Y + 1, NOSE_Y + 2]) colors.set(`${x},${y},${NOSE_C + 1}`, MASK)
+// Le museau est brun sur ce qui dépasse de la face ; restent noirs la truffe, les lèvres du bas et le
+// cœur du museau, pris dans la tête par de longues briques (le brun n'existe qu'en petites pièces).
+const MUZZLE_IN = -5 // en arrière de ce plan, le museau est noyé dans la tête
+for (const x of [HEAD[0] - 1, HEAD[0] + 1]) for (let y = NOSE_Y; y < MUZZLE_IN; y++) colors.set(`${x},${y},${NOSE_C}`, MASK)
+for (const x of [HEAD[0] - 1, HEAD[0], HEAD[0] + 1]) {
+  for (let y = NOSE_Y + 1; y < MUZZLE_IN; y++) colors.set(`${x},${y},${NOSE_C + 1}`, MASK)
+  for (let y = NOSE_Y + 2; y <= MUZZLE_IN; y++) colors.set(`${x},${y},${NOSE_C + 2}`, MASK)
+}
 for (const [x, c] of maskCells) {
   const y = front(x, c)
   if (y !== null) for (const yy of [y, y + 1]) if (get(x, yy, c) === 'head' || get(x, yy, c) === 'ruff') colors.set(`${x},${yy},${c}`, MASK)
@@ -302,10 +309,9 @@ const eyeCourse = EYE_C
 const eyes = [HEAD[0] - 2, HEAD[0] + 2].map((x) => ({ x, y: front(x, eyeCourse) }))
 for (const e of eyes) if (e.y !== null) for (const k of [0, 1]) plateColors.set(`${e.x},${e.y},${eyeCourse * 3 + k}`, 'black')
 
-// Langue bleu-violacé : une plate posée sur la mâchoire du bas, sous celle du haut, qui dépasse d'un tenon ;
-// elle pend par-dessus la lèvre du bas (une brique au milieu du menton).
-colors.set(`${HEAD[0]},${NOSE_Y + 1},${NOSE_C - 1}`, 'medium_lavender')
-for (const y of [NOSE_Y - 1, NOSE_Y, NOSE_Y + 1, NOSE_Y + 2]) plateColors.set(`${HEAD[0]},${y},${NOSE_C * 3}`, 'medium_lavender')
+// Langue bleu-violacé : une plate fine pincée entre les deux mâchoires, qui dépasse d'un tenon devant
+// la truffe. Rien de plus épais : la mâchoire du bas reste entière dessous.
+for (let y = NOSE_Y - 1; y <= NOSE_Y + 2; y++) plateColors.set(`${HEAD[0]},${y},${NOSE_C * 3}`, 'medium_lavender')
 
 // Suspension : deux briques à trou noyées dans le dos de la sculpture, derrière
 // la tête et derrière la cuisse. Le trou est parallèle au mur ; une encoche d'un
@@ -374,7 +380,7 @@ b.sculpt({
   voxel: (x, y, z) => plateColors.get(`${x},${y},${z}`) ?? colors.get(`${x},${y},${Math.floor(z / 3)}`) ?? null,
   // Pas de pente vers le mur (le dos reste plan), ni sous les oreilles, ni sur les bouts de pattes, ni autour des yeux.
   // Pas de pente en travers sur le museau : elle ne tomberait que d'un côté et le rendrait dissymétrique.
-  smooth: (x, y, z, dx, dy) => !cheek(x, y, z, dy) && (dy !== 1 || ['hind', 'pawHind'].includes(get(x, y, Math.floor(z / 3)) ?? '')) && (z === 0 || !!get(x, y, Math.floor(z / 3) - 1)) && !(['pawHindFar', 'hindFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && Math.floor(z / 3) >= cut + 5 && dx !== 1) && !(['paw', 'pawFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && dx !== 1) && !(dx !== 0 && get(x, y, Math.floor(z / 3)) === 'muzzle') && !underEar(x, y, z) && !flat.has(`${x},${y},${Math.floor(z / 3)}`) && !(dy === -1 && Math.floor(z / 3) <= EYE_C + 1 && Math.floor(z / 3) >= NOSE_C - 1 && Math.abs(x - HEAD[0]) <= 2 && get(x, y, Math.floor(z / 3)) === 'head' && y < -5) && !(Math.floor(z / 3) === EYE_C + 1 && get(x, y, EYE_C + 1) === 'head' && dy === -1),
+  smooth: (x, y, z, dx, dy) => !cheek(x, y, z, dy) && (dy !== 1 || ['hind', 'pawHind'].includes(get(x, y, Math.floor(z / 3)) ?? '')) && (z === 0 || !!get(x, y, Math.floor(z / 3) - 1)) && !(['pawHindFar', 'hindFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && Math.floor(z / 3) >= cut + 5 && dx !== 1) && !(['paw', 'pawFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && dx !== 1) && !((dx !== 0 || Math.floor(z / 3) <= NOSE_C) && get(x, y, Math.floor(z / 3)) === 'muzzle') && !underEar(x, y, z) && !flat.has(`${x},${y},${Math.floor(z / 3)}`) && !(dy === -1 && Math.floor(z / 3) <= EYE_C + 1 && Math.floor(z / 3) >= NOSE_C - 1 && Math.abs(x - HEAD[0]) === 2 && get(x, y, Math.floor(z / 3)) === 'head' && y < -5) && !(Math.floor(z / 3) === EYE_C + 1 && get(x, y, EYE_C + 1) === 'head' && dy === -1),
   // Dessous du croissant : des pentes inversées à la place des marches, sauf contre le mur et sur le museau et les bouts de pattes.
   smoothUnder: (x, y, z, dx, dy) => dy !== 1 && !!get(x, y, Math.floor(z / 3) + 1) && !cheek(x, y, z, dy) && !['muzzle', 'paw', 'pawFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && !flat.has(`${x},${y},${Math.floor(z / 3)}`),
 })
@@ -390,9 +396,6 @@ for (const e of ears)
 
 // Truffe lisse : une tuile noire en travers du bout du museau.
 b.place('tile_1x3', 'black', [HEAD[0] - 1, NOSE_Y, (NOSE_C + 1) * 3])
-
-// Le dos du poignet, lisse : une tuile sur les deux tenons du haut de la pente.
-for (const { cw, y0, cols } of PAWS) b.place('tile_1x2', CREAM, [cols[0][1], y0, (cw + 2) * 3], 90)
 
 // Les griffes s'accrochent sous le bout de la patte, par leurs deux tenons.
 for (const k of claws) b.place('plate_1x2_teeth', CLAW, k.at, k.rot)
