@@ -37,12 +37,15 @@ export async function viewerHtml(model: Model): Promise<string> {
     .split(/\r?\n/)
     .filter((l) => l.startsWith('0 !COLOUR'))
     .join('\n')
-  const steps = buildSteps(model).map((placements) =>
+  const built = buildSteps(model)
+  const steps = built.map((placements) =>
     bom({ ...model, placements }).map((l) => ({ qty: l.qty, name: l.part.name, colorName: l.color.name, hex: l.color.hex })),
   )
+  // Accessoire amovible : les étapes faites de pièces suspendues sous le modèle (z < 0, étape imposée).
+  const accessory = built.flatMap((placements, i) => (placements.every((p) => p.step !== undefined && p.z < 0) ? [i] : []))
   const lots = bom(model)
   const total = lots.reduce((s, l) => s + l.qty, 0)
-  const meta = { name: model.name, steps }
+  const meta = { name: model.name, steps, accessory }
   const rows = lots
     .map(
       (l) =>
@@ -101,6 +104,7 @@ export async function viewerHtml(model: Model): Promise<string> {
     <button id="next" aria-label="Étape suivante">▶</button>
     <input id="step" type="range" min="1" max="1" value="1" aria-label="Étape de montage">
     <button data-view="iso">Face</button><button data-view="back">Dos</button><button data-view="top">Dessus</button>
+    <button id="acc" hidden title="Voir l'accessoire amovible attaché, détaché ou seul">Accessoire : attaché</button>
   </div>
   <ul id="stepParts"></ul>
 </div>

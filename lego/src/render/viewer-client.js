@@ -34,10 +34,18 @@ controls.enableDamping = true
 let model = null
 let radius = 100
 const center = new THREE.Vector3()
+let viewName = 'iso'
+// Accessoire amovible (pièces à étape imposée, sous le modèle) : attaché, détaché ou montré seul.
+const ACC_MODES = ['attaché', 'détaché', 'seul']
+const accSteps = new Set(meta.accessory ?? [])
+let accessory = null // groupe des pièces de l'accessoire
+let accMode = 0
+let shownStep = 1
 
 const VIEWS = { iso: [35, 28], back: [215, 28], left: [-55, 28], top: [0.01, 89.9], front: [0, 8], side: [90, 8] }
 function setView(name) {
-  const [az, el] = VIEWS[name] ?? VIEWS.iso
+  viewName = VIEWS[name] ? name : 'iso'
+  const [az, el] = VIEWS[viewName]
   const a = THREE.MathUtils.degToRad(az)
   const e = THREE.MathUtils.degToRad(el)
   const dist = (radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.08
@@ -74,8 +82,13 @@ function setStep(n) {
   if (!model) return
   const total = meta.steps.length
   const step = Math.max(1, Math.min(total, n))
+  shownStep = step
+  const alone = ACC_MODES[accMode] === 'seul'
   model.traverse((c) => {
-    if (c.isGroup && c.userData.buildingStep !== undefined) c.visible = c.userData.buildingStep < step
+    if (c === model || !c.isGroup || c.userData.buildingStep === undefined) return
+    const acc = accSteps.has(c.userData.buildingStep)
+    // Seul, l'accessoire se montre entier ; sinon chaque pièce apparaît à son étape.
+    c.visible = alone ? acc : c.userData.buildingStep < step
   })
   const ui = document.getElementById('step')
   if (ui) {
@@ -85,6 +98,27 @@ function setStep(n) {
       .map((l) => `<li><span class="sw" style="background:${l.hex}"></span>${l.qty} × ${l.name} <em>${l.colorName}</em></li>`)
       .join('')
   }
+}
+
+/** Cadre la vue sur l'objet donné (le modèle entier, ou l'accessoire seul). */
+function frame(object) {
+  const box = new THREE.Box3().setFromObject(object)
+  box.getCenter(center)
+  radius = box.getSize(new THREE.Vector3()).length() / 2
+}
+
+function setAccessory(mode) {
+  if (!accessory) return
+  accMode = ((mode % ACC_MODES.length) + ACC_MODES.length) % ACC_MODES.length
+  const name = ACC_MODES[accMode]
+  // Détaché : l'accessoire descend de quatre briques sous son point d'accroche (LDraw : +Y vers le bas).
+  accessory.position.y = name === 'détaché' ? 96 : 0
+  accessory.updateMatrixWorld(true)
+  setStep(name === 'attaché' ? shownStep : meta.steps.length)
+  frame(name === 'seul' ? accessory : model)
+  setView(viewName)
+  const ui = document.getElementById('acc')
+  if (ui) ui.textContent = `Accessoire : ${name}`
 }
 
 function resize() {
@@ -114,9 +148,14 @@ async function main() {
   model.rotation.x = Math.PI // LDraw : -Y vers le haut
   scene.add(model)
   model.updateMatrixWorld(true)
-  const box = new THREE.Box3().setFromObject(model)
-  box.getCenter(center)
-  radius = box.getSize(new THREE.Vector3()).length() / 2
+  if (accSteps.size) {
+    const parts = []
+    model.traverse((c) => { if (c !== model && c.isGroup && accSteps.has(c.userData.buildingStep)) parts.push(c) })
+    accessory = new THREE.Group()
+    model.add(accessory)
+    for (const c of parts) accessory.attach(c)
+  }
+  frame(model)
 
   // UI
   const total = meta.steps.length
@@ -126,6 +165,11 @@ async function main() {
   document.getElementById('prev').onclick = () => setStep(Number(slider.value) - 1)
   document.getElementById('next').onclick = () => setStep(Number(slider.value) + 1)
   for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => setView(b.dataset.view)
+  const acc = document.getElementById('acc')
+  if (accessory) {
+    acc.hidden = false
+    acc.onclick = () => setAccessory(accMode + 1)
+  }
 
   resize()
   setView(params.get('shot') || 'iso')
@@ -141,6 +185,7 @@ async function main() {
 
 window.__view = (name) => { resize(); setView(name); renderer.render(scene, camera) }
 window.__step = (n) => { setStep(n); renderer.render(scene, camera) }
+window.__accessory = (mode) => { setAccessory(ACC_MODES.indexOf(mode)); renderer.render(scene, camera) }
 main().catch((e) => {
   window.__error = String(e?.stack ?? e)
   document.getElementById('error').textContent = window.__error
