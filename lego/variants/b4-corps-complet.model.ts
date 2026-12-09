@@ -210,6 +210,17 @@ for (let pass = 0; pass < 2; pass++)
         if ((r === 'trunk' || r === 'ruff' || r === 'tail' || r === 'plume') && !get(x - 1, y, c) && !get(x + 1, y, c) && !get(x, y, c + 1)) put(null, x, y, c)
       }
 
+// Contour bas-gauche du dos : pour qu'une pente inversée puisse porter chaque marche, le rang du dessous
+// ne doit être en retrait que d'un tenon. Là où il l'est de deux, on le prolonge d'une cellule : la
+// silhouette de face ne change pas, la coque devient seulement un peu plus pleine vers le spectateur.
+for (let c = COURSES - 1; c >= 1; c--)
+  for (let y = Y0; y <= YB; y++) {
+    let x = X0
+    while (x <= 11 && !get(x, y, c)) x++
+    if (x > 11 || get(x, y, c) !== 'trunk' || polar(x, center(x, y, c)[2]).deg > 250) continue
+    if (!get(x, y, c - 1) && !get(x + 1, y, c - 1) && get(x + 2, y, c - 1) === 'trunk' && get(x + 1, y, c)) put('trunk', x + 1, y, c - 1)
+  }
+
 // La quille : au point le plus bas du dos, six tenons sur deux, exactement l'emprise de l'aileron.
 for (let x = 14; x <= 19; x++) for (const y of [YM - 1, YM]) if (!get(x, y, 0) && get(x, y, 1)) put('trunk', x, y, 0)
 

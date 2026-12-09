@@ -38,6 +38,15 @@
   h4 { font: 600 13px/1.3 var(--body); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 14px 0 4px; }
   p { margin: 0 0 10px; }
   .lead { max-width: 68ch; color: var(--muted); margin-bottom: 18px; }
+  .tablewrap { overflow-x: auto; margin: 14px 0 22px; }
+  table { border-collapse: collapse; font-size: 14px; min-width: 560px; }
+  caption { text-align: left; font-weight: 600; padding-bottom: 6px; }
+  th, td { padding: 6px 12px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { color: var(--muted); font-weight: 500; }
+  tr.best td { font-weight: 600; }
+  .prose { max-width: 68ch; }
+  .prose li { margin: 4px 0; }
   .intro { max-width: 68ch; }
   nav { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); margin-top: 18px; }
   nav div { max-width: 1180px; margin: 0 auto; padding: 10px 20px; display: flex; gap: 6px 18px; flex-wrap: wrap; }
@@ -96,7 +105,7 @@
 <body>
 <header>
   <h1>Explorations Eurasier croissant</h1>
-  <p class="intro">test</p>
+  <p class="intro">Pendant ton heure d'absence, des sous-agents ont construit et rendu en parallèle des variantes de la tête, d'après ta photo, et du corps. Toutes sont des modèles valides, dans le dépôt. Rien n'a été appliqué au modèle principal : c'est toi qui choisis. Sur chaque fiche, les vignettes changent de vue et un clic sur l'image l'agrandit. Coche ton retour au fil de la lecture : le bouton du bas rassemble tout en un texte à coller dans la conversation.</p>
   <div class="refs">
     <figure class="photo"><img src="img/ref-tete.jpg" alt="Photo de la chienne, de face"><figcaption>La référence pour la tête : masque sombre qui monte entre les yeux, crinière large et claire sur les bords, petites oreilles écartées.</figcaption></figure>
     <figure class="photo"><img src="img/ref-dos.jpg" alt="Photo de la chienne couchée sur le dos"><figcaption>La pose : sur le dos, pattes avant tendues, ventre clair vers l'arrière.</figcaption></figure>
@@ -104,50 +113,561 @@
     <figure><img src="img/base-front.jpg" alt="Rendu de face du modèle actuel"><figcaption>Le modèle actuel de face : 660 pièces, 24,8 × 9,6 × 25,1 cm.</figcaption></figure>
   </div>
 </header>
-<nav aria-label="Sections"><div><a href="#tetes">Têtes</a><a href="#retour">Ton retour</a></div></nav>
+<nav aria-label="Sections"><div><a href="#candidats">Candidats</a><a href="#tetes">Têtes</a><a href="#tetes2">Têtes, suite</a><a href="#synthese">Synthèses</a><a href="#corps">Corps</a><a href="#corps2">Corps, suite</a><a href="#juges">Juges</a><a href="#retour">Ton retour</a></div></nav>
 <section id="resume">
   <h2>Ce que je retiens</h2>
-  <ul class="reco"><li>a</li></ul>
+  <ul class="reco"><li><b>Le candidat que je promouvrais :</b> <a href="#c1-h10-b4">c1</a>, la tête h10 sur le corps b4. Si tu préfères une tête plus large et plus touffue, <a href="#c2-h8-b4">c2</a>.</li><li><b>Deux têtes sortent du lot</b> après la deuxième vague : <a href="#h10-libre-b2">h10</a>, la plus propre de face, et <a href="#h8-criniere-masque">h8</a>, la meilleure silhouette. <a href="#h9-sculpte-2">h9</a> gagne si tu regardes la sculpture de trois quarts.</li><li><b>À greffer quel que soit ton choix :</b> le liseré gris sous la truffe de <a href="#h7-masque-2">h7</a>, le masque en triangle de <a href="#h11-synthese">h11</a>, et un crâne sans calotte claire.</li><li><b>Corps :</b> <a href="#b4-corps-complet">b4</a> pour la netteté, ou <a href="#b1-pattes-arriere">b1</a> si tu préfères garder le corps actuel et ne changer que les pattes arrière. La patte dressée, fine (b1) ou épaisse (b4, b5), est à trancher par toi.</li><li><b>Les juges et moi ne sommes pas d'accord sur tout</b> : ils ont classé première une tête (h4) que je trouve trop anguleuse. Leurs tableaux sont <a href="#juges">en bas</a>. Ton goût passe avant le leur et avant le mien.</li><li><b>Opus contre le modèle de la session :</b> les deux juges ont mis en tête une variante d'un sous-agent Opus, en têtes comme en corps. Après la deuxième passe, mes deux têtes préférées viennent une de chaque modèle. Les sous-agents Opus ont pris plus de risques sur les formes (crinière, profil) et ont rendu la main plus vite, parfois trop tôt ; ceux du modèle de la session ont donné des résultats plus nets et plus prudents. Une vingtaine de variantes ne suffisent pas pour conclure.</li><li><b>En parallèle :</b> le découpage en étapes de notice a été refait (97 étapes au lieu de 111, première étape de 3 pièces), avec une commande <code>brick steps</code> et un skill dédié. C'est dans le dépôt, tests au vert.</li></ul>
 </section>
 
-<section id="tetes">
-  <h2>Têtes</h2>
-  <p class="lead">lead</p>
+<section id="candidats">
+  <h2>Candidats complets</h2>
+  <p class="lead">Une tête et un corps réunis dans un seul modèle valide, que je peux promouvoir en v14 dès que tu choisis. Regarde d'abord la vue de face entière : c'est ce qu'on verra au mur.</p>
   
-  <article class="card" id="base">
+  <article class="card" id="c1-h10-b4">
     <div class="shots">
-      <button class="main" aria-label="Agrandir l'image"><img src="img/base-head.jpg" alt="Rendu de la variante Base"></button>
-      <div class="thumbs"><button class="thumb on" data-src="img/base-head.jpg" aria-label="Tête de face"><img src="img/base-head.jpg" alt="" loading="lazy"><span>Tête de face</span></button><button class="thumb" data-src="img/base-head-iso.jpg" aria-label="Tête de trois quarts"><img src="img/base-head-iso.jpg" alt="" loading="lazy"><span>Tête de trois quarts</span></button><button class="thumb" data-src="img/base-front.jpg" aria-label="Face"><img src="img/base-front.jpg" alt="" loading="lazy"><span>Face</span></button><button class="thumb" data-src="img/base-iso.jpg" aria-label="Trois quarts"><img src="img/base-iso.jpg" alt="" loading="lazy"><span>Trois quarts</span></button><button class="thumb" data-src="img/base-left.jpg" aria-label="Profil"><img src="img/base-left.jpg" alt="" loading="lazy"><span>Profil</span></button></div>
+      <button class="main" aria-label="Agrandir l'image"><img src="img/c1-h10-b4-front.jpg" alt="Rendu de la variante Candidat 1 : tête h10 + corps b4"></button>
+      <div class="thumbs"><button class="thumb" data-src="img/c1-h10-b4-head.jpg" aria-label="Tête de face"><img src="img/c1-h10-b4-head.jpg" alt="" loading="lazy"><span>Tête de face</span></button><button class="thumb" data-src="img/c1-h10-b4-head-iso.jpg" aria-label="Tête de trois quarts"><img src="img/c1-h10-b4-head-iso.jpg" alt="" loading="lazy"><span>Tête de trois quarts</span></button><button class="thumb on" data-src="img/c1-h10-b4-front.jpg" aria-label="Face"><img src="img/c1-h10-b4-front.jpg" alt="" loading="lazy"><span>Face</span></button><button class="thumb" data-src="img/c1-h10-b4-iso.jpg" aria-label="Trois quarts"><img src="img/c1-h10-b4-iso.jpg" alt="" loading="lazy"><span>Trois quarts</span></button><button class="thumb" data-src="img/c1-h10-b4-left.jpg" aria-label="Profil"><img src="img/c1-h10-b4-left.jpg" alt="" loading="lazy"><span>Profil</span></button></div>
     </div>
     <div class="txt">
-      <p class="eyebrow">base · test</p>
-      <h3>Base <span class="pill top">À garder</span></h3>
-      <p class="intent">intention</p>
-      <h4>Ce qui change</h4><ul><li>x</li></ul>
-      <h4>Ce qui marche</h4><ul class="ok"><li>y</li></ul>
-      <h4>Ce qui ne va pas encore</h4><ul class="ko"><li>z</li></ul>
-      <p class="verdict"><b>Mon avis.</b> v</p>
-      <p class="stats">660 pièces</p>
-      <fieldset class="fb" data-id="base" data-title="Base">
+      <p class="eyebrow">c1-h10-b4 · sous-agent du modèle de la session (assemblage)</p>
+      <h3>Candidat 1 : tête h10 + corps b4 <span class="pill top">Mon choix</span></h3>
+      <p class="intent">La tête la plus propre de face sur le corps le plus net.</p>
+      <h4>Ce qui change</h4><ul><li>Tête h10 : crâne fauve uni, masque en T, yeux aux coins du masque, mâchoire brune.</li><li>Corps b4 : dos en cercle, pattes avant en diagonale lisse, patte dressée dans le prolongement, ventre en bandes.</li></ul>
+      <h4>Ce qui marche</h4><ul class="ok"><li>De face, on lit d'abord un visage, puis un croissant : c'est l'ordre qu'on veut au mur.</li><li>Aucun raccord visible entre la tête et le corps.</li><li>Même encombrement que la v13, un demi-centimètre de plus en hauteur.</li></ul>
+      <h4>Ce qui ne va pas encore</h4><ul class="ko"><li>Une pente inversée nouvelle sous le menton, à droite, fait une facette un peu plus sombre.</li><li>La patte dressée de b4 est épaisse.</li><li>Les oreilles restent un peu hautes et droites.</li></ul>
+      <p class="verdict"><b>Mon avis.</b> C'est celui que je promouvrais en v14 si tu ne tranchais pas. Dis-moi quoi lui greffer.</p>
+      <p class="stats">685 pièces · 31×12 tenons × 79 plates · 24,8 × 9,6 × 25,5 cm · modèle valide</p>
+      <fieldset class="fb" data-id="c1-h10-b4" data-title="Candidat 1 : tête h10 + corps b4">
         <legend>Ton retour</legend>
         <div class="choices">
-          <label><input type="radio" name="fb-base" value="Je garde"><span>Je garde</span></label>
-          <label><input type="radio" name="fb-base" value="À mélanger"><span>À mélanger</span></label>
-          <label><input type="radio" name="fb-base" value="Non"><span>Non</span></label>
+          <label><input type="radio" name="fb-c1-h10-b4" value="Je garde"><span>Je garde</span></label>
+          <label><input type="radio" name="fb-c1-h10-b4" value="À mélanger"><span>À mélanger</span></label>
+          <label><input type="radio" name="fb-c1-h10-b4" value="Non"><span>Non</span></label>
         </div>
-        <input type="text" id="note-base" placeholder="Ce que tu veux garder ou changer" aria-label="Note sur Base">
+        <input type="text" id="note-c1-h10-b4" placeholder="Ce que tu veux garder ou changer" aria-label="Note sur Candidat 1 : tête h10 + corps b4">
+      </fieldset>
+    </div>
+  </article>
+  <article class="card" id="c2-h8-b4">
+    <div class="shots">
+      <button class="main" aria-label="Agrandir l'image"><img src="img/c2-h8-b4-front.jpg" alt="Rendu de la variante Candidat 2 : tête h8 + corps b4"></button>
+      <div class="thumbs"><button class="thumb" data-src="img/c2-h8-b4-head.jpg" aria-label="Tête de face"><img src="img/c2-h8-b4-head.jpg" alt="" loading="lazy"><span>Tête de face</span></button><button class="thumb" data-src="img/c2-h8-b4-head-iso.jpg" aria-label="Tête de trois quarts"><img src="img/c2-h8-b4-head-iso.jpg" alt="" loading="lazy"><span>Tête de trois quarts</span></button><button class="thumb on" data-src="img/c2-h8-b4-front.jpg" aria-label="Face"><img src="img/c2-h8-b4-front.jpg" alt="" loading="lazy"><span>Face</span></button><button class="thumb" data-src="img/c2-h8-b4-iso.jpg" aria-label="Trois quarts"><img src="img/c2-h8-b4-iso.jpg" alt="" loading="lazy"><span>Trois quarts</span></button><button class="thumb" data-src="img/c2-h8-b4-left.jpg" aria-label="Profil"><img src="img/c2-h8-b4-left.jpg" alt="" loading="lazy"><span>Profil</span></button></div>
+    </div>
+    <div class="txt">
+      <p class="eyebrow">c2-h8-b4 · sous-agent Opus (assemblage)</p>
+      <h3>Candidat 2 : tête h8 + corps b4 <span class="pill top">Le plus touffu</span></h3>
+      <p class="intent">La tête large à crinière sur le même corps.</p>
+      <h4>Ce qui change</h4><ul><li>Tête h8 : crinière en ovale, petites oreilles écartées, masque en Y ombré de brun-rouge.</li><li>Corps b4, identique au candidat 1.</li></ul>
+      <h4>Ce qui marche</h4><ul class="ok"><li>La tête ronde et large répond au corps rond : l'ensemble fait plus peluche.</li><li>Le masque brun-rouge est le plus proche des couleurs de la photo.</li></ul>
+      <h4>Ce qui ne va pas encore</h4><ul class="ko"><li>La frange claire du côté droit descend en colonne contre la patte avant : une couture verticale.</li><li>Les touffes latérales font encore un peu cache-oreilles.</li><li>Un tenon nu là où la frange rencontre l'épaule.</li></ul>
+      <p class="verdict"><b>Mon avis.</b> Plus de caractère que le candidat 1, moins de netteté. Si tu aimes la crinière, je nettoie la frange droite.</p>
+      <p class="stats">679 pièces · 31×12 tenons × 79 plates · 24,8 × 9,6 × 25,5 cm · modèle valide</p>
+      <fieldset class="fb" data-id="c2-h8-b4" data-title="Candidat 2 : tête h8 + corps b4">
+        <legend>Ton retour</legend>
+        <div class="choices">
+          <label><input type="radio" name="fb-c2-h8-b4" value="Je garde"><span>Je garde</span></label>
+          <label><input type="radio" name="fb-c2-h8-b4" value="À mélanger"><span>À mélanger</span></label>
+          <label><input type="radio" name="fb-c2-h8-b4" value="Non"><span>Non</span></label>
+        </div>
+        <input type="text" id="note-c2-h8-b4" placeholder="Ce que tu veux garder ou changer" aria-label="Note sur Candidat 2 : tête h8 + corps b4">
       </fieldset>
     </div>
   </article>
 </section>
+<section id="tetes">
+  <h2>Têtes, première vague</h2>
+  <p class="lead">Six têtes faites en parallèle à partir de la photo, chacune avec un angle d'attaque différent. Le corps est celui de la v13 partout : ne regarde que la tête.</p>
+  
+  <article class="card" id="h1-masque">
+    <div class="shots">
+      <button class="main" aria-label="Agrandir l'image"><img src="img/h1-masque-head.jpg" alt="Rendu de la variante Masque fidèle"></button>
+      <div class="thumbs"><button class="thumb on" data-src="img/h1-masque-head.jpg" aria-label="Tête de face"><img src="img/h1-masque-head.jpg" alt="" loading="lazy"><span>Tête de face</span></button><button class="thumb" data-src="img/h1-masque-head-iso.jpg" aria-label="Tête de trois quarts"><img src="img/h1-masque-head-iso.jpg" alt="" loading="lazy"><span>Tête de trois quarts</span></button><button class="thumb" data-src="img/h1-masque-front.jpg" aria-label="Face"><img src="img/h1-masque-front.jpg" alt="" loading="lazy"><span>Face</span></button><button class="thumb" data-src="img/h1-masque-iso.jpg" aria-label="Trois quarts"><img src="img/h1-masque-iso.jpg" alt="" loading="lazy"><span>Trois quarts</span></button><button class="thumb" data-src="img/h1-masque-left.jpg" aria-label="Profil"><img src="img/h1-masque-left.jpg" alt="" loading="lazy"><span>Profil</span></button></div>
+    </div>
+    <div class="txt">
+      <p class="eyebrow">h1-masque · sous-agent Opus</p>
+      <h3>Masque fidèle <span class="pill top">Meilleur visage</span></h3>
+      <p class="intent">La forme de la tête ne bouge pas : seules les couleurs changent, pour coller au masque de la photo.</p>
+      <h4>Ce qui change</h4><ul><li>Masque en Y : chanfrein brun foncé, une seule colonne sombre entre les yeux, encadrée de brun-rouge.</li><li>Un filet brun-rouge d'un tenon monte jusqu'au sommet du crâne.</li><li>Joues ombrées en brun-rouge de chaque côté du museau, sur trois rangs.</li><li>Lèvre du bas claire sous la truffe ; creux des oreilles sombre, bord fauve.</li></ul>
+      <h4>Ce qui marche</h4><ul class="ok"><li>Le visage se lit tout de suite comme celui de la photo : les yeux sont posés au bord du masque.</li><li>Aucune pièce de forme nouvelle : c'est la variante la moins risquée à adopter.</li></ul>
+      <h4>Ce qui ne va pas encore</h4><ul class="ko"><li>La lèvre claire est trop crème et trop grande à côté du gris de la photo.</li><li>Le fondu des joues reste en cases carrées.</li><li>La silhouette de la tête, elle, n'a pas progressé.</li></ul>
+      <p class="verdict"><b>Mon avis.</b> C'est la carte de couleurs à garder, quelle que soit la forme choisie. La version 2 plus bas corrige la lèvre.</p>
+      <p class="stats">672 pièces · 31×12 tenons × 78 plates · 24,8 × 9,6 × 25,1 cm · modèle valide</p>
+      <fieldset class="fb" data-id="h1-masque" data-title="Masque fidèle">
+        <legend>Ton retour</legend>
+        <div class="choices">
+          <label><input type="radio" name="fb-h1-masque" value="Je garde"><span>Je garde</span></label>
+          <label><input type="radio" name="fb-h1-masque" value="À mélanger"><span>À mélanger</span></label>
+          <label><input type="radio" name="fb-h1-masque" value="Non"><span>Non</span></label>
+        </div>
+        <input type="text" id="note-h1-masque" placeholder="Ce que tu veux garder ou changer" aria-label="Note sur Masque fidèle">
+      </fieldset>
+    </div>
+  </article>
+  <article class="card" id="h2-criniere">
+    <div class="shots">
+      <button class="main" aria-label="Agrandir l'image"><img src="img/h2-criniere-head.jpg" alt="Rendu de la variante Crinière large"></button>
+      <div class="thumbs"><button class="thumb on" data-src="img/h2-criniere-head.jpg" aria-label="Tête de face"><img src="img/h2-criniere-head.jpg" alt="" loading="lazy"><span>Tête de face</span></button><button class="thumb" data-src="img/h2-criniere-head-iso.jpg" aria-label="Tête de trois quarts"><img src="img/h2-criniere-head-iso.jpg" alt="" loading="lazy"><span>Tête de trois quarts</span></button><button class="thumb" data-src="img/h2-criniere-front.jpg" aria-label="Face"><img src="img/h2-criniere-front.jpg" alt="" loading="lazy"><span>Face</span></button><button class="thumb" data-src="img/h2-criniere-iso.jpg" aria-label="Trois quarts"><img src="img/h2-criniere-iso.jpg" alt="" loading="lazy"><span>Trois quarts</span></button><button class="thumb" data-src="img/h2-criniere-left.jpg" aria-label="Profil"><img src="img/h2-criniere-left.jpg" alt="" loading="lazy"><span>Profil</span></button></div>
+    </div>
+    <div class="txt">
+      <p class="eyebrow">h2-criniere · sous-agent Opus</p>
+      <h3>Crinière large <span class="pill top">Meilleure silhouette</span></h3>
+      <p class="intent">Travailler le contour : une tête plus large que haute, noyée dans le poil, avec de petites oreilles écartées.</p>
+      <h4>Ce qui change</h4><ul><li>Nouvelle crinière : un grand ovale de 14 tenons de large derrière la face.</li><li>Frange en dégradé : fauve près de la face, puis caramel clair, puis sable sur le bord.</li><li>Crâne plus petit et bombé, qui ressort entre les oreilles.</li><li>Oreilles réduites à une seule pente, plantées dans la crinière, bien écartées.</li><li>Collerette plus grosse et plus basse : le cou disparaît.</li></ul>
+      <h4>Ce qui marche</h4><ul class="ok"><li>La silhouette est enfin plus large que la face, comme sur la photo.</li><li>Les oreilles ont la bonne taille et le bon écartement.</li><li>Le dôme du crâne est arrondi.</li></ul>
+      <h4>Ce qui ne va pas encore</h4><ul class="ko"><li>Les flancs de la crinière tombent en colonnes verticales, façon cache-oreilles.</li><li>Le bord sable est trop blanc et pas symétrique (les pattes avant coupent le côté droit).</li><li>Le masque est resté celui de la base.</li><li>La sculpture gagne un tenon de large à gauche.</li></ul>
+      <p class="verdict"><b>Mon avis.</b> La bonne direction pour le contour. Il lui manque le masque de h1 : c'est l'objet de la version 2.</p>
+      <p class="stats">701 pièces · 32×12 tenons × 75 plates · 25,6 × 9,6 × 24,2 cm · modèle valide</p>
+      <fieldset class="fb" data-id="h2-criniere" data-title="Crinière large">
+        <legend>Ton retour</legend>
+        <div class="choices">
+          <label><input type="radio" name="fb-h2-criniere" value="Je garde"><span>Je garde</span></label>
+          <label><input type="radio" name="fb-h2-criniere" value="À mélanger"><span>À mélanger</span></label>
+          <label><input type="radio" name="fb-h2-criniere" value="Non"><span>Non</span></label>
+        </div>
+        <input type="text" id="note-h2-criniere" placeholder="Ce que tu veux garder ou changer" aria-label="Note sur Crinière large">
+      </fieldset>
+    </div>
+  </article>
+  <article class="card" id="h3-sculpte">
+    <div class="shots">
+      <button class="main" aria-label="Agrandir l'image"><img src="img/h3-sculpte-head-iso.jpg" alt="Rendu de la variante Volumes resculptés"></button>
+      <div class="thumbs"><button class="thumb" data-src="img/h3-sculpte-head.jpg" aria-label="Tête de face"><img src="img/h3-sculpte-head.jpg" alt="" loading="lazy"><span>Tête de face</span></button><button class="thumb on" data-src="img/h3-sculpte-head-iso.jpg" aria-label="Tête de trois quarts"><img src="img/h3-sculpte-head-iso.jpg" alt="" loading="lazy"><span>Tête de trois quarts</span></button><button class="thumb" data-src="img/h3-sculpte-front.jpg" aria-label="Face"><img src="img/h3-sculpte-front.jpg" alt="" loading="lazy"><span>Face</span></button><button class="thumb" data-src="img/h3-sculpte-iso.jpg" aria-label="Trois quarts"><img src="img/h3-sculpte-iso.jpg" alt="" loading="lazy"><span>Trois quarts</span></button><button class="thumb" data-src="img/h3-sculpte-left.jpg" aria-label="Profil"><img src="img/h3-sculpte-left.jpg" alt="" loading="lazy"><span>Profil</span></button></div>
+    </div>
+    <div class="txt">
+      <p class="eyebrow">h3-sculpte · sous-agent Opus</p>
+      <h3>Volumes resculptés <span class="pill mid">Meilleur profil</span></h3>
+      <p class="intent">Refaire le relief du visage : front fuyant, stop marqué, museau qui s'effile, arcades au-dessus des yeux.</p>
+      <h4>Ce qui change</h4><ul><li>La tête est décrite rang par rang par une table de profil au lieu de deux ovales.</li><li>Front en pentes à 45°, stop net, chanfrein incliné, mâchoire du bas plus courte d'un tenon.</li><li>Museau de 5 tenons à la base et 3 au bout.</li><li>Yeux au fond d'une niche, sous des arcades en pente.</li><li>Oreilles plus hautes et plus écartées.</li></ul>
+      <h4>Ce qui marche</h4><ul class="ok"><li>De trois quarts et de profil, c'est la seule variante où on lit un vrai crâne de chien.</li><li>Le museau qui s'affine est plus juste que le bloc droit.</li></ul>
+      <h4>Ce qui ne va pas encore</h4><ul class="ko"><li>De face, le front devient un escalier de tuiles claires et les yeux disparaissent sous les arcades.</li><li>Les côtés de la tête sont des murs plats.</li><li>Les oreilles hautes font deux poteaux ; +3 plates de hauteur.</li></ul>
+      <p class="verdict"><b>Mon avis.</b> Superbe de côté, ratée de face. Or la sculpture se regarde surtout de face. À reprendre : voir la version 2.</p>
+      <p class="stats">680 pièces · 31×12 tenons × 81 plates · 24,8 × 9,6 × 26,1 cm · modèle valide</p>
+      <fieldset class="fb" data-id="h3-sculpte" data-title="Volumes resculptés">
+        <legend>Ton retour</legend>
+        <div class="choices">
+          <label><input type="radio" name="fb-h3-sculpte" value="Je garde"><span>Je garde</span></label>
+          <label><input type="radio" name="fb-h3-sculpte" value="À mélanger"><span>À mélanger</span></label>
+          <label><input type="radio" name="fb-h3-sculpte" value="Non"><span>Non</span></label>
+        </div>
+        <input type="text" id="note-h3-sculpte" placeholder="Ce que tu veux garder ou changer" aria-label="Note sur Volumes resculptés">
+      </fieldset>
+    </div>
+  </article>
+  <article class="card" id="h4-libre-a">
+    <div class="shots">
+      <button class="main" aria-label="Agrandir l'image"><img src="img/h4-libre-a-head.jpg" alt="Rendu de la variante Carte blanche A"></button>
+      <div class="thumbs"><button class="thumb on" data-src="img/h4-libre-a-head.jpg" aria-label="Tête de face"><img src="img/h4-libre-a-head.jpg" alt="" loading="lazy"><span>Tête de face</span></button><button class="thumb" data-src="img/h4-libre-a-head-iso.jpg" aria-label="Tête de trois quarts"><img src="img/h4-libre-a-head-iso.jpg" alt="" loading="lazy"><span>Tête de trois quarts</span></button><button class="thumb" data-src="img/h4-libre-a-front.jpg" aria-label="Face"><img src="img/h4-libre-a-front.jpg" alt="" loading="lazy"><span>Face</span></button><button class="thumb" data-src="img/h4-libre-a-iso.jpg" aria-label="Trois quarts"><img src="img/h4-libre-a-iso.jpg" alt="" loading="lazy"><span>Trois quarts</span></button><button class="thumb" data-src="img/h4-libre-a-left.jpg" aria-label="Profil"><img src="img/h4-libre-a-left.jpg" alt="" loading="lazy"><span>Profil</span></button></div>
+    </div>
+    <div class="txt">
+      <p class="eyebrow">h4-libre-a · sous-agent Opus</p>
+      <h3>Carte blanche A <span class="pill mid">Idées à piocher</span></h3>
+      <p class="intent">Aucune consigne autre que la photo : le sous-agent choisit ses priorités.</p>
+      <h4>Ce qui change</h4><ul><li>Crâne plus étroit, joues plus larges et plus basses, collerette en ovale aplati.</li><li>Flèche brun foncé qui monte entre les yeux sur trois rangs.</li><li>Taches caramel clair sous les yeux et sur les joues, sourcils clairs.</li><li>Oreilles de trois rangs, déplacées vers l'extérieur.</li></ul>
+      <h4>Ce qui marche</h4><ul class="ok"><li>La flèche sombre et les taches claires sous les yeux rapprochent du regard de la photo.</li><li>Les joues larges donnent une tête en poire, plus Eurasier.</li></ul>
+      <h4>Ce qui ne va pas encore</h4><ul class="ko"><li>Les oreilles font deux antennes rectangulaires.</li><li>La flèche fait une arête en vue de trois quarts.</li><li>Les joues descendent en gros blocs carrés.</li></ul>
+      <p class="verdict"><b>Mon avis.</b> Bonnes idées de couleur, exécution trop anguleuse. Sa suite directe est h6.</p>
+      <p class="stats">688 pièces · 32×12 tenons × 81 plates · 25,6 × 9,6 × 26,1 cm · modèle valide</p>
+      <fieldset class="fb" data-id="h4-libre-a" data-title="Carte blanche A">
+        <legend>Ton retour</legend>
+        <div class="choices">
+          <label><input type="radio" name="fb-h4-libre-a" value="Je garde"><span>Je garde</span></label>
+          <label><input type="radio" name="fb-h4-libre-a" value="À mélanger"><span>À mélanger</span></label>
+          <label><input type="radio" name="fb-h4-libre-a" value="Non"><span>Non</span></label>
+        </div>
+        <input type="text" id="note-h4-libre-a" placeholder="Ce que tu veux garder ou changer" aria-label="Note sur Carte blanche A">
+      </fieldset>
+    </div>
+  </article>
+  <article class="card" id="h6-libre-a2">
+    <div class="shots">
+      <button class="main" aria-label="Agrandir l'image"><img src="img/h6-libre-a2-head.jpg" alt="Rendu de la variante Carte blanche A, suite"></button>
+      <div class="thumbs"><button class="thumb on" data-src="img/h6-libre-a2-head.jpg" aria-label="Tête de face"><img src="img/h6-libre-a2-head.jpg" alt="" loading="lazy"><span>Tête de face</span></button><button class="thumb" data-src="img/h6-libre-a2-head-iso.jpg" aria-label="Tête de trois quarts"><img src="img/h6-libre-a2-head-iso.jpg" alt="" loading="lazy"><span>Tête de trois quarts</span></button><button class="thumb" data-src="img/h6-libre-a2-front.jpg" aria-label="Face"><img src="img/h6-libre-a2-front.jpg" alt="" loading="lazy"><span>Face</span></button><button class="thumb" data-src="img/h6-libre-a2-iso.jpg" aria-label="Trois quarts"><img src="img/h6-libre-a2-iso.jpg" alt="" loading="lazy"><span>Trois quarts</span></button><button class="thumb" data-src="img/h6-libre-a2-left.jpg" aria-label="Profil"><img src="img/h6-libre-a2-left.jpg" alt="" loading="lazy"><span>Profil</span></button></div>
+    </div>
+    <div class="txt">
+      <p class="eyebrow">h6-libre-a2 · sous-agent Opus, 2ᵉ passe sur h4</p>
+      <h3>Carte blanche A, suite <span class="pill mid">Pas mieux que h4</span></h3>
+      <p class="intent">Corriger h4 : oreilles plus petites, flèche sans arête, liseré clair autour de la truffe, contour de crinière plus doux.</p>
+      <h4>Ce qui change</h4><ul><li>Oreilles de deux rangs : base fauve, pente sombre tournée vers l'extérieur.</li><li>La flèche s'arrête un rang plus bas : plus d'arête de trois quarts.</li><li>Coins des lèvres en caramel clair.</li><li>Liseré clair sur la colonne la plus extérieure de la crinière.</li></ul>
+      <h4>Ce qui marche</h4><ul class="ok"><li>Le front est propre de trois quarts.</li><li>Le liseré détache la face du reste.</li></ul>
+      <h4>Ce qui ne va pas encore</h4><ul class="ko"><li>Les oreilles font maintenant « oreilles d'ours », posées sur le crâne.</li><li>Les lèvres claires donnent un museau de boxer.</li><li>Les joues restent en marches.</li></ul>
+      <p class="verdict"><b>Mon avis.</b> Une passe de plus n'a pas suffi : je la montre pour que tu voies ce que donnent les lèvres claires et le liseré.</p>
+      <p class="stats">685 pièces · 32×12 tenons × 78 plates · 25,6 × 9,6 × 25,1 cm · modèle valide</p>
+      <fieldset class="fb" data-id="h6-libre-a2" data-title="Carte blanche A, suite">
+        <legend>Ton retour</legend>
+        <div class="choices">
+          <label><input type="radio" name="fb-h6-libre-a2" value="Je garde"><span>Je garde</span></label>
+          <label><input type="radio" name="fb-h6-libre-a2" value="À mélanger"><span>À mélanger</span></label>
+          <label><input type="radio" name="fb-h6-libre-a2" value="Non"><span>Non</span></label>
+        </div>
+        <input type="text" id="note-h6-libre-a2" placeholder="Ce que tu veux garder ou changer" aria-label="Note sur Carte blanche A, suite">
+      </fieldset>
+    </div>
+  </article>
+  <article class="card" id="h5-libre-b">
+    <div class="shots">
+      <button class="main" aria-label="Agrandir l'image"><img src="img/h5-libre-b-head.jpg" alt="Rendu de la variante Carte blanche B"></button>
+      <div class="thumbs"><button class="thumb on" data-src="img/h5-libre-b-head.jpg" aria-label="Tête de face"><img src="img/h5-libre-b-head.jpg" alt="" loading="lazy"><span>Tête de face</span></button><button class="thumb" data-src="img/h5-libre-b-head-iso.jpg" aria-label="Tête de trois quarts"><img src="img/h5-libre-b-head-iso.jpg" alt="" loading="lazy"><span>Tête de trois quarts</span></button><button class="thumb" data-src="img/h5-libre-b-front.jpg" aria-label="Face"><img src="img/h5-libre-b-front.jpg" alt="" loading="lazy"><span>Face</span></button><button class="thumb" data-src="img/h5-libre-b-iso.jpg" aria-label="Trois quarts"><img src="img/h5-libre-b-iso.jpg" alt="" loading="lazy"><span>Trois quarts</span></button><button class="thumb" data-src="img/h5-libre-b-left.jpg" aria-label="Profil"><img src="img/h5-libre-b-left.jpg" alt="" loading="lazy"><span>Profil</span></button></div>
+    </div>
+    <div class="txt">
+      <p class="eyebrow">h5-libre-b · sous-agent du modèle de la session</p>
+      <h3>Carte blanche B <span class="pill mid">Masque en T</span></h3>
+      <p class="intent">Même carte blanche que A, confiée à l'autre modèle pour comparer.</p>
+      <h4>Ce qui change</h4><ul><li>Tête élargie à 13 tenons, joues sur quatre rangs, épaules du crâne en pente.</li><li>Masque en T : liste sombre sur le front, coin sombre entre les yeux, chanfrein et babines bruns.</li><li>Tache crème sous chaque œil, croissant clair autour du masque, plastron sous le menton.</li><li>Oreilles de 3 tenons de large, intérieur sombre, bord fauve.</li></ul>
+      <h4>Ce qui marche</h4><ul class="ok"><li>Le T sombre et les yeux à ses coins se lisent de face comme de trois quarts.</li><li>La tête plus large que haute est juste.</li></ul>
+      <h4>Ce qui ne va pas encore</h4><ul class="ko"><li>La grande zone sable sous le museau fait une barbe blanche.</li><li>Le plastron est un rectangle.</li><li>La mâchoire du bas reste un gros bloc noir.</li><li>+1 tenon de large à gauche.</li></ul>
+      <p class="verdict"><b>Mon avis.</b> Plus lisible que A, mais trop de clair. La version 2 réduit la barbe.</p>
+      <p class="stats">707 pièces · 32×12 tenons × 78 plates · 25,6 × 9,6 × 25,1 cm · modèle valide</p>
+      <fieldset class="fb" data-id="h5-libre-b" data-title="Carte blanche B">
+        <legend>Ton retour</legend>
+        <div class="choices">
+          <label><input type="radio" name="fb-h5-libre-b" value="Je garde"><span>Je garde</span></label>
+          <label><input type="radio" name="fb-h5-libre-b" value="À mélanger"><span>À mélanger</span></label>
+          <label><input type="radio" name="fb-h5-libre-b" value="Non"><span>Non</span></label>
+        </div>
+        <input type="text" id="note-h5-libre-b" placeholder="Ce que tu veux garder ou changer" aria-label="Note sur Carte blanche B">
+      </fieldset>
+    </div>
+  </article>
+</section>
+<section id="tetes2">
+  <h2>Têtes, deuxième vague</h2>
+  <p class="lead">Chaque sous-agent a repris sa tête avec mes remarques. C'est ici que se trouvent les meilleures.</p>
+  
+  <article class="card" id="h10-libre-b2">
+    <div class="shots">
+      <button class="main" aria-label="Agrandir l'image"><img src="img/h10-libre-b2-head.jpg" alt="Rendu de la variante Carte blanche B, suite"></button>
+      <div class="thumbs"><button class="thumb on" data-src="img/h10-libre-b2-head.jpg" aria-label="Tête de face"><img src="img/h10-libre-b2-head.jpg" alt="" loading="lazy"><span>Tête de face</span></button><button class="thumb" data-src="img/h10-libre-b2-head-iso.jpg" aria-label="Tête de trois quarts"><img src="img/h10-libre-b2-head-iso.jpg" alt="" loading="lazy"><span>Tête de trois quarts</span></button><button class="thumb" data-src="img/h10-libre-b2-front.jpg" aria-label="Face"><img src="img/h10-libre-b2-front.jpg" alt="" loading="lazy"><span>Face</span></button><button class="thumb" data-src="img/h10-libre-b2-iso.jpg" aria-label="Trois quarts"><img src="img/h10-libre-b2-iso.jpg" alt="" loading="lazy"><span>Trois quarts</span></button><button class="thumb" data-src="img/h10-libre-b2-left.jpg" aria-label="Profil"><img src="img/h10-libre-b2-left.jpg" alt="" loading="lazy"><span>Profil</span></button></div>
+    </div>
+    <div class="txt">
+      <p class="eyebrow">h10-libre-b2 · sous-agent du modèle de la session, 2ᵉ passe sur h5</p>
+      <h3>Carte blanche B, suite <span class="pill top">La plus propre de face</span></h3>
+      <p class="intent">Corriger h5 : enlever la barbe claire, raccourcir le museau à l'œil, unifier le crâne.</p>
+      <h4>Ce qui change</h4><ul><li>Barbe sable supprimée : il reste un halo caramel d'une case autour du masque.</li><li>Mâchoire du bas brun foncé ; seuls la truffe et le dessus du nez restent noirs.</li><li>Taches sous les yeux réduites à une case caramel.</li><li>Crâne d'une seule teinte : le front monte en gradins, sans pentes claires.</li><li>Col de crinière agrandi pour arrondir le bas des joues.</li></ul>
+      <h4>Ce qui marche</h4><ul class="ok"><li>De face, c'est la tête la plus lisible : crâne fauve uni, T du masque, yeux à ses coins.</li><li>Le museau paraît plus court et plus sombre, comme sur la photo.</li><li>Le contour joue-crinière est continu et presque rond.</li></ul>
+      <h4>Ce qui ne va pas encore</h4><ul class="ko"><li>De trois quarts, le front en gradins est plus anguleux qu'avec des pentes.</li><li>Les oreilles n'ont pas bougé : encore un peu hautes et droites.</li><li>Deux cases sable restent de chaque côté du museau.</li></ul>
+      <p class="verdict"><b>Mon avis.</b> Ma préférée de face avec h8. Elle perd un peu de trois quarts : à toi de dire quelle vue compte le plus.</p>
+      <p class="stats">704 pièces · 32×12 tenons × 78 plates · 25,6 × 9,6 × 25,1 cm · modèle valide</p>
+      <fieldset class="fb" data-id="h10-libre-b2" data-title="Carte blanche B, suite">
+        <legend>Ton retour</legend>
+        <div class="choices">
+          <label><input type="radio" name="fb-h10-libre-b2" value="Je garde"><span>Je garde</span></label>
+          <label><input type="radio" name="fb-h10-libre-b2" value="À mélanger"><span>À mélanger</span></label>
+          <label><input type="radio" name="fb-h10-libre-b2" value="Non"><span>Non</span></label>
+        </div>
+        <input type="text" id="note-h10-libre-b2" placeholder="Ce que tu veux garder ou changer" aria-label="Note sur Carte blanche B, suite">
+      </fieldset>
+    </div>
+  </article>
+  <article class="card" id="h8-criniere-masque">
+    <div class="shots">
+      <button class="main" aria-label="Agrandir l'image"><img src="img/h8-criniere-masque-head.jpg" alt="Rendu de la variante Crinière + masque"></button>
+      <div class="thumbs"><button class="thumb on" data-src="img/h8-criniere-masque-head.jpg" aria-label="Tête de face"><img src="img/h8-criniere-masque-head.jpg" alt="" loading="lazy"><span>Tête de face</span></button><button class="thumb" data-src="img/h8-criniere-masque-head-iso.jpg" aria-label="Tête de trois quarts"><img src="img/h8-criniere-masque-head-iso.jpg" alt="" loading="lazy"><span>Tête de trois quarts</span></button><button class="thumb" data-src="img/h8-criniere-masque-front.jpg" aria-label="Face"><img src="img/h8-criniere-masque-front.jpg" alt="" loading="lazy"><span>Face</span></button><button class="thumb" data-src="img/h8-criniere-masque-iso.jpg" aria-label="Trois quarts"><img src="img/h8-criniere-masque-iso.jpg" alt="" loading="lazy"><span>Trois quarts</span></button><button class="thumb" data-src="img/h8-criniere-masque-left.jpg" aria-label="Profil"><img src="img/h8-criniere-masque-left.jpg" alt="" loading="lazy"><span>Profil</span></button></div>
+    </div>
+    <div class="txt">
+      <p class="eyebrow">h8-criniere-masque · sous-agent Opus, 2ᵉ passe sur h2</p>
+      <h3>Crinière + masque <span class="pill top">Silhouette et masque</span></h3>
+      <p class="intent">Marier la silhouette de h2 et la carte de couleurs de h1, puis arrondir les flancs de la crinière.</p>
+      <h4>Ce qui change</h4><ul><li>Masque de h1 porté sur la tête de h2 : colonne sombre entre les yeux, bords brun-rouge, joues ombrées.</li><li>Crinière en ovale plus carré : sa largeur change presque à chaque rang, les épaules du haut sont en pente.</li><li>Crinière coupée en miroir des deux côtés ; le sable a presque disparu.</li><li>La tache rougeâtre sous la mâchoire (une pente inversée dans l'ombre) est remplacée par une brique plane.</li></ul>
+      <h4>Ce qui marche</h4><ul class="ok"><li>Tête ronde et large, petites oreilles basses et écartées qui sortent du poil : la silhouette de la photo.</li><li>Le masque se lit, le menton est fauve, plus de blanc.</li></ul>
+      <h4>Ce qui ne va pas encore</h4><ul class="ko"><li>Il reste un court poteau vertical de trois rangs de chaque côté.</li><li>Les touffes caramel sur les côtés font encore un peu cache-oreilles.</li><li>Le bas gauche est un peu plus large que le droit.</li></ul>
+      <p class="verdict"><b>Mon avis.</b> La meilleure réponse à « tête large, noyée dans le poil ». Les touffes latérales sont le point à trancher.</p>
+      <p class="stats">703 pièces · 32×12 tenons × 75 plates · 25,6 × 9,6 × 24,2 cm · modèle valide</p>
+      <fieldset class="fb" data-id="h8-criniere-masque" data-title="Crinière + masque">
+        <legend>Ton retour</legend>
+        <div class="choices">
+          <label><input type="radio" name="fb-h8-criniere-masque" value="Je garde"><span>Je garde</span></label>
+          <label><input type="radio" name="fb-h8-criniere-masque" value="À mélanger"><span>À mélanger</span></label>
+          <label><input type="radio" name="fb-h8-criniere-masque" value="Non"><span>Non</span></label>
+        </div>
+        <input type="text" id="note-h8-criniere-masque" placeholder="Ce que tu veux garder ou changer" aria-label="Note sur Crinière + masque">
+      </fieldset>
+    </div>
+  </article>
+  <article class="card" id="h7-masque-2">
+    <div class="shots">
+      <button class="main" aria-label="Agrandir l'image"><img src="img/h7-masque-2-head.jpg" alt="Rendu de la variante Masque fidèle, suite"></button>
+      <div class="thumbs"><button class="thumb on" data-src="img/h7-masque-2-head.jpg" aria-label="Tête de face"><img src="img/h7-masque-2-head.jpg" alt="" loading="lazy"><span>Tête de face</span></button><button class="thumb" data-src="img/h7-masque-2-head-iso.jpg" aria-label="Tête de trois quarts"><img src="img/h7-masque-2-head-iso.jpg" alt="" loading="lazy"><span>Tête de trois quarts</span></button><button class="thumb" data-src="img/h7-masque-2-front.jpg" aria-label="Face"><img src="img/h7-masque-2-front.jpg" alt="" loading="lazy"><span>Face</span></button><button class="thumb" data-src="img/h7-masque-2-iso.jpg" aria-label="Trois quarts"><img src="img/h7-masque-2-iso.jpg" alt="" loading="lazy"><span>Trois quarts</span></button><button class="thumb" data-src="img/h7-masque-2-left.jpg" aria-label="Profil"><img src="img/h7-masque-2-left.jpg" alt="" loading="lazy"><span>Profil</span></button></div>
+    </div>
+    <div class="txt">
+      <p class="eyebrow">h7-masque-2 · sous-agent Opus, 2ᵉ passe sur h1</p>
+      <h3>Masque fidèle, suite <span class="pill mid">Lèvre réussie, oreilles non</span></h3>
+      <p class="intent">Corriger h1 : lèvre moins crème, taches claires sous les yeux, front simplifié, oreilles en triangle.</p>
+      <h4>Ce qui change</h4><ul><li>Mâchoire du bas de nouveau noire ; un liseré gris clair d'une plate de chaque côté de la langue.</li><li>Une tache caramel sous chaque œil ; l'ombre brun-rouge des joues descend d'un rang.</li><li>Plus de trait clair au-dessus des yeux.</li><li>Oreilles : pente double noire à l'avant, pente fauve à l'arrière.</li></ul>
+      <h4>Ce qui marche</h4><ul class="ok"><li>Le liseré gris fin sous la truffe se lit bien : c'est le halo de la photo.</li><li>Le dégradé brun-rouge autour du museau est le plus proche de la photo.</li></ul>
+      <h4>Ce qui ne va pas encore</h4><ul class="ko"><li>Les oreilles noires font deux petits toits pointus (le brun foncé n'existe pas dans cette pièce).</li><li>Le menton fait une bande sombre assez large.</li><li>Le front reste en grille.</li></ul>
+      <p class="verdict"><b>Mon avis.</b> À prendre : le liseré gris et le dégradé. À laisser : les oreilles.</p>
+      <p class="stats">683 pièces · 31×12 tenons × 78 plates · 24,8 × 9,6 × 25,1 cm · modèle valide</p>
+      <fieldset class="fb" data-id="h7-masque-2" data-title="Masque fidèle, suite">
+        <legend>Ton retour</legend>
+        <div class="choices">
+          <label><input type="radio" name="fb-h7-masque-2" value="Je garde"><span>Je garde</span></label>
+          <label><input type="radio" name="fb-h7-masque-2" value="À mélanger"><span>À mélanger</span></label>
+          <label><input type="radio" name="fb-h7-masque-2" value="Non"><span>Non</span></label>
+        </div>
+        <input type="text" id="note-h7-masque-2" placeholder="Ce que tu veux garder ou changer" aria-label="Note sur Masque fidèle, suite">
+      </fieldset>
+    </div>
+  </article>
+  <article class="card" id="h9-sculpte-2">
+    <div class="shots">
+      <button class="main" aria-label="Agrandir l'image"><img src="img/h9-sculpte-2-head-iso.jpg" alt="Rendu de la variante Volumes resculptés, suite"></button>
+      <div class="thumbs"><button class="thumb" data-src="img/h9-sculpte-2-head.jpg" aria-label="Tête de face"><img src="img/h9-sculpte-2-head.jpg" alt="" loading="lazy"><span>Tête de face</span></button><button class="thumb on" data-src="img/h9-sculpte-2-head-iso.jpg" aria-label="Tête de trois quarts"><img src="img/h9-sculpte-2-head-iso.jpg" alt="" loading="lazy"><span>Tête de trois quarts</span></button><button class="thumb" data-src="img/h9-sculpte-2-front.jpg" aria-label="Face"><img src="img/h9-sculpte-2-front.jpg" alt="" loading="lazy"><span>Face</span></button><button class="thumb" data-src="img/h9-sculpte-2-iso.jpg" aria-label="Trois quarts"><img src="img/h9-sculpte-2-iso.jpg" alt="" loading="lazy"><span>Trois quarts</span></button><button class="thumb" data-src="img/h9-sculpte-2-left.jpg" aria-label="Profil"><img src="img/h9-sculpte-2-left.jpg" alt="" loading="lazy"><span>Profil</span></button></div>
+    </div>
+    <div class="txt">
+      <p class="eyebrow">h9-sculpte-2 · sous-agent Opus, 2ᵉ passe sur h3</p>
+      <h3>Volumes resculptés, suite <span class="pill mid">Meilleur relief</span></h3>
+      <p class="intent">Garder le profil de h3 et sauver la vue de face : yeux visibles, côtés arrondis, masque ombré.</p>
+      <h4>Ce qui change</h4><ul><li>Yeux de deux plates noires à fleur de face ; le front recule d'un tenon au-dessus.</li><li>Joues plus larges au niveau du museau, tête qui rétrécit vers le haut et vers le bas.</li><li>Pentes latérales et inversées à la place des murs plats.</li><li>Ombre brun-rouge de h1 autour du trait central et du museau.</li><li>Oreilles ramenées à une brique et une pente.</li></ul>
+      <h4>Ce qui marche</h4><ul class="ok"><li>Les yeux ressortent enfin, de face comme de trois quarts.</li><li>Contour hexagonal, joues fournies.</li><li>Le profil reste le plus beau de tous.</li></ul>
+      <h4>Ce qui ne va pas encore</h4><ul class="ko"><li>Le front paraît encore en escalier clair : ce sont les dessus des pentes qui prennent la lumière du rendu, pas une autre couleur. En vrai, l'effet serait moindre.</li><li>Une petite tuile dépasse au-dessus de chaque paupière.</li><li>Museau large et carré à la base.</li></ul>
+      <p class="verdict"><b>Mon avis.</b> Si tu regardes surtout la sculpture de côté ou de trois quarts, c'est celle-ci. De face, h10 et h8 passent devant.</p>
+      <p class="stats">686 pièces · 32×12 tenons × 78 plates · 25,6 × 9,6 × 25,1 cm · modèle valide</p>
+      <fieldset class="fb" data-id="h9-sculpte-2" data-title="Volumes resculptés, suite">
+        <legend>Ton retour</legend>
+        <div class="choices">
+          <label><input type="radio" name="fb-h9-sculpte-2" value="Je garde"><span>Je garde</span></label>
+          <label><input type="radio" name="fb-h9-sculpte-2" value="À mélanger"><span>À mélanger</span></label>
+          <label><input type="radio" name="fb-h9-sculpte-2" value="Non"><span>Non</span></label>
+        </div>
+        <input type="text" id="note-h9-sculpte-2" placeholder="Ce que tu veux garder ou changer" aria-label="Note sur Volumes resculptés, suite">
+      </fieldset>
+    </div>
+  </article>
+</section>
+<section id="synthese">
+  <h2>Têtes de synthèse</h2>
+  <p class="lead">Deux sous-agents, un par modèle, sont repartis de la tête classée première par les juges (h4) avec la même recette : oreilles en triangle, masque en triangle, menton sombre, crâne roux.</p>
+  
+  <article class="card" id="h11-synthese">
+    <div class="shots">
+      <button class="main" aria-label="Agrandir l'image"><img src="img/h11-synthese-head.jpg" alt="Rendu de la variante Synthèse A"></button>
+      <div class="thumbs"><button class="thumb on" data-src="img/h11-synthese-head.jpg" aria-label="Tête de face"><img src="img/h11-synthese-head.jpg" alt="" loading="lazy"><span>Tête de face</span></button><button class="thumb" data-src="img/h11-synthese-head-iso.jpg" aria-label="Tête de trois quarts"><img src="img/h11-synthese-head-iso.jpg" alt="" loading="lazy"><span>Tête de trois quarts</span></button><button class="thumb" data-src="img/h11-synthese-front.jpg" aria-label="Face"><img src="img/h11-synthese-front.jpg" alt="" loading="lazy"><span>Face</span></button><button class="thumb" data-src="img/h11-synthese-iso.jpg" aria-label="Trois quarts"><img src="img/h11-synthese-iso.jpg" alt="" loading="lazy"><span>Trois quarts</span></button><button class="thumb" data-src="img/h11-synthese-left.jpg" aria-label="Profil"><img src="img/h11-synthese-left.jpg" alt="" loading="lazy"><span>Profil</span></button></div>
+    </div>
+    <div class="txt">
+      <p class="eyebrow">h11-synthese · sous-agent Opus, à partir de h4</p>
+      <h3>Synthèse A <span class="pill mid">Masque en triangle</span></h3>
+      <p class="intent">Appliquer la recette des juges à la tête classée première.</p>
+      <h4>Ce qui change</h4><ul><li>Masque en triangle : large au museau, il prend le coin intérieur des yeux, pointe brun-rouge sur le front.</li><li>Un rang brun-rouge tout autour ; menton et mâchoire du bas brun foncé.</li><li>Oreilles descendues d'un rang et écartées : une brique fauve et une pente sombre, pointe vers le dehors.</li><li>Plus de liseré clair au-dessus des yeux ; collerette fauve, caramel seulement sur les mèches basses.</li></ul>
+      <h4>Ce qui marche</h4><ul class="ok"><li>Le triangle sombre se lit bien de face, et le menton est le point le plus sombre, comme sur la photo.</li><li>Plus de lunettes claires.</li></ul>
+      <h4>Ce qui ne va pas encore</h4><ul class="ko"><li>Les oreilles sont devenues trop petites et posées à plat, presque cachées de trois quarts.</li><li>Le bas du visage est très chargé en brun : le museau paraît plus gros.</li><li>Le haut du crâne n'a pas été traité.</li><li>Le sous-agent s'est arrêté au bout de 4 minutes sur les 14 accordées.</li></ul>
+      <p class="verdict"><b>Mon avis.</b> Le masque en triangle est la bonne idée à retenir. Le reste est en dessous de h10 et h8.</p>
+      <p class="stats">698 pièces · 32×12 tenons × 76 plates · 25,6 × 9,6 × 24,5 cm · modèle valide</p>
+      <fieldset class="fb" data-id="h11-synthese" data-title="Synthèse A">
+        <legend>Ton retour</legend>
+        <div class="choices">
+          <label><input type="radio" name="fb-h11-synthese" value="Je garde"><span>Je garde</span></label>
+          <label><input type="radio" name="fb-h11-synthese" value="À mélanger"><span>À mélanger</span></label>
+          <label><input type="radio" name="fb-h11-synthese" value="Non"><span>Non</span></label>
+        </div>
+        <input type="text" id="note-h11-synthese" placeholder="Ce que tu veux garder ou changer" aria-label="Note sur Synthèse A">
+      </fieldset>
+    </div>
+  </article>
+  <article class="card" id="h12-synthese-b">
+    <div class="shots">
+      <button class="main" aria-label="Agrandir l'image"><img src="img/h12-synthese-b-head.jpg" alt="Rendu de la variante Synthèse B"></button>
+      <div class="thumbs"><button class="thumb on" data-src="img/h12-synthese-b-head.jpg" aria-label="Tête de face"><img src="img/h12-synthese-b-head.jpg" alt="" loading="lazy"><span>Tête de face</span></button><button class="thumb" data-src="img/h12-synthese-b-head-iso.jpg" aria-label="Tête de trois quarts"><img src="img/h12-synthese-b-head-iso.jpg" alt="" loading="lazy"><span>Tête de trois quarts</span></button><button class="thumb" data-src="img/h12-synthese-b-front.jpg" aria-label="Face"><img src="img/h12-synthese-b-front.jpg" alt="" loading="lazy"><span>Face</span></button><button class="thumb" data-src="img/h12-synthese-b-iso.jpg" aria-label="Trois quarts"><img src="img/h12-synthese-b-iso.jpg" alt="" loading="lazy"><span>Trois quarts</span></button><button class="thumb" data-src="img/h12-synthese-b-left.jpg" aria-label="Profil"><img src="img/h12-synthese-b-left.jpg" alt="" loading="lazy"><span>Profil</span></button></div>
+    </div>
+    <div class="txt">
+      <p class="eyebrow">h12-synthese-b · sous-agent du modèle de la session, à partir de h4</p>
+      <h3>Synthèse B <span class="pill mid">Même recette</span></h3>
+      <p class="intent">La même recette, confiée à l'autre modèle.</p>
+      
+      
+      
+      
+      <p class="stats"></p>
+      <fieldset class="fb" data-id="h12-synthese-b" data-title="Synthèse B">
+        <legend>Ton retour</legend>
+        <div class="choices">
+          <label><input type="radio" name="fb-h12-synthese-b" value="Je garde"><span>Je garde</span></label>
+          <label><input type="radio" name="fb-h12-synthese-b" value="À mélanger"><span>À mélanger</span></label>
+          <label><input type="radio" name="fb-h12-synthese-b" value="Non"><span>Non</span></label>
+        </div>
+        <input type="text" id="note-h12-synthese-b" placeholder="Ce que tu veux garder ou changer" aria-label="Note sur Synthèse B">
+      </fieldset>
+    </div>
+  </article>
+</section>
+<section id="corps">
+  <h2>Corps, première vague</h2>
+  <p class="lead">Trois variantes du corps, tête inchangée. Elles répondent aux remarques restées ouvertes : la patte dressée en cheminée, la hanche encombrée, le ventre moucheté.</p>
+  
+  <article class="card" id="b1-pattes-arriere">
+    <div class="shots">
+      <button class="main" aria-label="Agrandir l'image"><img src="img/b1-pattes-arriere-front.jpg" alt="Rendu de la variante Pattes arrière refaites"></button>
+      <div class="thumbs"><button class="thumb" data-src="img/b1-pattes-arriere-head.jpg" aria-label="Tête de face"><img src="img/b1-pattes-arriere-head.jpg" alt="" loading="lazy"><span>Tête de face</span></button><button class="thumb" data-src="img/b1-pattes-arriere-head-iso.jpg" aria-label="Tête de trois quarts"><img src="img/b1-pattes-arriere-head-iso.jpg" alt="" loading="lazy"><span>Tête de trois quarts</span></button><button class="thumb on" data-src="img/b1-pattes-arriere-front.jpg" aria-label="Face"><img src="img/b1-pattes-arriere-front.jpg" alt="" loading="lazy"><span>Face</span></button><button class="thumb" data-src="img/b1-pattes-arriere-iso.jpg" aria-label="Trois quarts"><img src="img/b1-pattes-arriere-iso.jpg" alt="" loading="lazy"><span>Trois quarts</span></button><button class="thumb" data-src="img/b1-pattes-arriere-left.jpg" aria-label="Profil"><img src="img/b1-pattes-arriere-left.jpg" alt="" loading="lazy"><span>Profil</span></button></div>
+    </div>
+    <div class="txt">
+      <p class="eyebrow">b1-pattes-arriere · sous-agent Opus</p>
+      <h3>Pattes arrière refaites <span class="pill top">À garder</span></h3>
+      <p class="intent">La patte dressée faisait une cheminée : en faire une vraie patte, et nettoyer la hanche.</p>
+      <h4>Ce qui change</h4><ul><li>Patte dressée construite à la main : cuisse large et bombée, jarret, canon fin qui repart vers la tête, pied compact.</li><li>Patte du premier plan : cuisse plus épaisse qui sort de la hanche, pied arrondi sur le dessus.</li><li>Aine et croupe nettoyées : plus de petites briques claires entre les cuisses.</li></ul>
+      <h4>Ce qui marche</h4><ul class="ok"><li>La corne droite du croissant est maintenant courbe : on lit cuisse, jarret, pied.</li><li>La zone de la hanche est beaucoup plus propre.</li></ul>
+      <h4>Ce qui ne va pas encore</h4><ul class="ko"><li>Le canon reste en escalier sur son bord gauche.</li><li>Le bord droit de la croupe est encore presque vertical.</li><li>De trois quarts, la patte du premier plan fait encore un peu poutre.</li></ul>
+      <p class="verdict"><b>Mon avis.</b> Répond à la question que je t'avais posée sur la « cheminée ». Je la prendrais telle quelle.</p>
+      <p class="stats">678 pièces · 31×12 tenons × 78 plates · 24,8 × 9,6 × 25,1 cm · modèle valide</p>
+      <fieldset class="fb" data-id="b1-pattes-arriere" data-title="Pattes arrière refaites">
+        <legend>Ton retour</legend>
+        <div class="choices">
+          <label><input type="radio" name="fb-b1-pattes-arriere" value="Je garde"><span>Je garde</span></label>
+          <label><input type="radio" name="fb-b1-pattes-arriere" value="À mélanger"><span>À mélanger</span></label>
+          <label><input type="radio" name="fb-b1-pattes-arriere" value="Non"><span>Non</span></label>
+        </div>
+        <input type="text" id="note-b1-pattes-arriere" placeholder="Ce que tu veux garder ou changer" aria-label="Note sur Pattes arrière refaites">
+      </fieldset>
+    </div>
+  </article>
+  <article class="card" id="b3-silhouette">
+    <div class="shots">
+      <button class="main" aria-label="Agrandir l'image"><img src="img/b3-silhouette-front.jpg" alt="Rendu de la variante Croissant redessiné"></button>
+      <div class="thumbs"><button class="thumb" data-src="img/b3-silhouette-head.jpg" aria-label="Tête de face"><img src="img/b3-silhouette-head.jpg" alt="" loading="lazy"><span>Tête de face</span></button><button class="thumb" data-src="img/b3-silhouette-head-iso.jpg" aria-label="Tête de trois quarts"><img src="img/b3-silhouette-head-iso.jpg" alt="" loading="lazy"><span>Tête de trois quarts</span></button><button class="thumb on" data-src="img/b3-silhouette-front.jpg" aria-label="Face"><img src="img/b3-silhouette-front.jpg" alt="" loading="lazy"><span>Face</span></button><button class="thumb" data-src="img/b3-silhouette-iso.jpg" aria-label="Trois quarts"><img src="img/b3-silhouette-iso.jpg" alt="" loading="lazy"><span>Trois quarts</span></button><button class="thumb" data-src="img/b3-silhouette-left.jpg" aria-label="Profil"><img src="img/b3-silhouette-left.jpg" alt="" loading="lazy"><span>Profil</span></button></div>
+    </div>
+    <div class="txt">
+      <p class="eyebrow">b3-silhouette · sous-agent du modèle de la session</p>
+      <h3>Croissant redessiné <span class="pill top">À garder</span></h3>
+      <p class="intent">Reprendre le contour du corps : un dos en arc régulier, des pattes avant nettes, un panache qui suit le dos.</p>
+      <h4>Ce qui change</h4><ul><li>Le dos suit un vrai cercle ; le tronc s'amincit vers les deux cornes, poitrail bombé, taille creusée.</li><li>Panache refait en bande qui longe le dos et s'effile.</li><li>Pattes avant sur 4 à 5 tenons de large, bord supérieur en diagonale nette.</li><li>Quille renforcée sous le point le plus bas, là où pend l'aileron.</li></ul>
+      <h4>Ce qui marche</h4><ul class="ok"><li>Le dos file sans encoche de la joue à la croupe.</li><li>Les pattes avant sont plus fortes à l'épaule et plus propres.</li><li>Le panache se lit comme une bande claire, plus comme un bloc.</li></ul>
+      <h4>Ce qui ne va pas encore</h4><ul class="ko"><li>Le dessous gauche du dos reste en escalier.</li><li>La patte dressée n'a pas été touchée : elle reste verticale.</li><li>Le corps plus fin fait paraître la tête plus grosse.</li><li>57 pièces de moins que la base.</li></ul>
+      <p class="verdict"><b>Mon avis.</b> Le meilleur contour. À marier avec les pattes de b1 : c'est le corps combiné b4.</p>
+      <p class="stats">617 pièces · 30×12 tenons × 78 plates · 24 × 9,6 × 25,1 cm · modèle valide</p>
+      <fieldset class="fb" data-id="b3-silhouette" data-title="Croissant redessiné">
+        <legend>Ton retour</legend>
+        <div class="choices">
+          <label><input type="radio" name="fb-b3-silhouette" value="Je garde"><span>Je garde</span></label>
+          <label><input type="radio" name="fb-b3-silhouette" value="À mélanger"><span>À mélanger</span></label>
+          <label><input type="radio" name="fb-b3-silhouette" value="Non"><span>Non</span></label>
+        </div>
+        <input type="text" id="note-b3-silhouette" placeholder="Ce que tu veux garder ou changer" aria-label="Note sur Croissant redessiné">
+      </fieldset>
+    </div>
+  </article>
+  <article class="card" id="b2-robe">
+    <div class="shots">
+      <button class="main" aria-label="Agrandir l'image"><img src="img/b2-robe-iso.jpg" alt="Rendu de la variante Robe et ventre"></button>
+      <div class="thumbs"><button class="thumb" data-src="img/b2-robe-head.jpg" aria-label="Tête de face"><img src="img/b2-robe-head.jpg" alt="" loading="lazy"><span>Tête de face</span></button><button class="thumb" data-src="img/b2-robe-head-iso.jpg" aria-label="Tête de trois quarts"><img src="img/b2-robe-head-iso.jpg" alt="" loading="lazy"><span>Tête de trois quarts</span></button><button class="thumb" data-src="img/b2-robe-front.jpg" aria-label="Face"><img src="img/b2-robe-front.jpg" alt="" loading="lazy"><span>Face</span></button><button class="thumb on" data-src="img/b2-robe-iso.jpg" aria-label="Trois quarts"><img src="img/b2-robe-iso.jpg" alt="" loading="lazy"><span>Trois quarts</span></button><button class="thumb" data-src="img/b2-robe-left.jpg" aria-label="Profil"><img src="img/b2-robe-left.jpg" alt="" loading="lazy"><span>Profil</span></button></div>
+    </div>
+    <div class="txt">
+      <p class="eyebrow">b2-robe · sous-agent Opus</p>
+      <h3>Robe et ventre <span class="pill mid">À mélanger</span></h3>
+      <p class="intent">Ne toucher à aucune forme : remettre de l'ordre dans les couleurs du ventre, du flanc et de la queue.</p>
+      <h4>Ce qui change</h4><ul><li>Ventre en trois bandes nettes : fauve au poitrail, caramel clair, sable vers l'aine.</li><li>Passe de nettoyage : plus aucune brique isolée d'une autre couleur.</li><li>Un seul trait clair continu sur le flanc.</li><li>Panache bicolore : fauve dessus, caramel dessous, pointe sable.</li><li>Bande brun-rouge le long de l'échine.</li></ul>
+      <h4>Ce qui marche</h4><ul class="ok"><li>Le ventre n'est plus moucheté.</li><li>Le trait du flanc est continu.</li><li>La queue n'est plus un bloc blanc.</li></ul>
+      <h4>Ce qui ne va pas encore</h4><ul class="ko"><li>La bande brun-rouge sous le dos se lit comme une ombre ou un bandeau.</li><li>Le pied clair de la patte avant touche le trait du flanc et dessine un L.</li></ul>
+      <p class="verdict"><b>Mon avis.</b> Je garde le ventre, le nettoyage et la queue ; je laisse la bande brun-rouge.</p>
+      <p class="stats">660 pièces · 31×12 tenons × 78 plates · 24,8 × 9,6 × 25,1 cm · modèle valide</p>
+      <fieldset class="fb" data-id="b2-robe" data-title="Robe et ventre">
+        <legend>Ton retour</legend>
+        <div class="choices">
+          <label><input type="radio" name="fb-b2-robe" value="Je garde"><span>Je garde</span></label>
+          <label><input type="radio" name="fb-b2-robe" value="À mélanger"><span>À mélanger</span></label>
+          <label><input type="radio" name="fb-b2-robe" value="Non"><span>Non</span></label>
+        </div>
+        <input type="text" id="note-b2-robe" placeholder="Ce que tu veux garder ou changer" aria-label="Note sur Robe et ventre">
+      </fieldset>
+    </div>
+  </article>
+</section>
+<section id="corps2">
+  <h2>Corps, deuxième vague</h2>
+  <p class="lead">Deux suites : la réunion des trois corps, et une reprise des pattes arrière d'après l'avis du juge.</p>
+  
+  <article class="card" id="b4-corps-complet">
+    <div class="shots">
+      <button class="main" aria-label="Agrandir l'image"><img src="img/b4-corps-complet-front.jpg" alt="Rendu de la variante Corps combiné"></button>
+      <div class="thumbs"><button class="thumb" data-src="img/b4-corps-complet-head.jpg" aria-label="Tête de face"><img src="img/b4-corps-complet-head.jpg" alt="" loading="lazy"><span>Tête de face</span></button><button class="thumb" data-src="img/b4-corps-complet-head-iso.jpg" aria-label="Tête de trois quarts"><img src="img/b4-corps-complet-head-iso.jpg" alt="" loading="lazy"><span>Tête de trois quarts</span></button><button class="thumb on" data-src="img/b4-corps-complet-front.jpg" aria-label="Face"><img src="img/b4-corps-complet-front.jpg" alt="" loading="lazy"><span>Face</span></button><button class="thumb" data-src="img/b4-corps-complet-iso.jpg" aria-label="Trois quarts"><img src="img/b4-corps-complet-iso.jpg" alt="" loading="lazy"><span>Trois quarts</span></button><button class="thumb" data-src="img/b4-corps-complet-left.jpg" aria-label="Profil"><img src="img/b4-corps-complet-left.jpg" alt="" loading="lazy"><span>Profil</span></button></div>
+    </div>
+    <div class="txt">
+      <p class="eyebrow">b4-corps-complet · sous-agent du modèle de la session, 2ᵉ passe sur b3</p>
+      <h3>Corps combiné <span class="pill top">Le plus net</span></h3>
+      <p class="intent">Réunir les trois corps : le contour de b3, les pattes arrière de b1 recalées sur le nouveau cercle, la robe de b2 sans sa bande brun-rouge.</p>
+      <h4>Ce qui change</h4><ul><li>Patte dressée de b1 reposée rang par rang sur le cercle du dos : elle prolonge le croissant.</li><li>Patte du premier plan de b1, cuisse de six tenons, aine fauve.</li><li>Ventre en trois bandes, trait de flanc continu, nettoyage des cases isolées.</li><li>Panache bicolore le long du dos, pointe sable réduite.</li></ul>
+      <h4>Ce qui marche</h4><ul class="ok"><li>De face, le croissant se lit d'un trait, de la joue au bout de la patte dressée.</li><li>Pattes avant lisses, ventre sans moucheture.</li><li>44 pièces de moins que la base.</li></ul>
+      <h4>Ce qui ne va pas encore</h4><ul class="ko"><li>La patte dressée est redevenue épaisse : moins cheminée qu'avant, mais moins fine que celle de b1.</li><li>Le panache fauve et caramel se détache moins du corps.</li><li>La colonne claire du trait de flanc, sous la patte avant, est large.</li><li>Le dessous gauche du dos reste en escalier.</li></ul>
+      <p class="verdict"><b>Mon avis.</b> Le corps le plus cohérent. C'est celui des candidats complets plus bas.</p>
+      <p class="stats">636 pièces · 30×12 tenons × 79 plates · 24 × 9,6 × 25,5 cm · modèle valide</p>
+      <fieldset class="fb" data-id="b4-corps-complet" data-title="Corps combiné">
+        <legend>Ton retour</legend>
+        <div class="choices">
+          <label><input type="radio" name="fb-b4-corps-complet" value="Je garde"><span>Je garde</span></label>
+          <label><input type="radio" name="fb-b4-corps-complet" value="À mélanger"><span>À mélanger</span></label>
+          <label><input type="radio" name="fb-b4-corps-complet" value="Non"><span>Non</span></label>
+        </div>
+        <input type="text" id="note-b4-corps-complet" placeholder="Ce que tu veux garder ou changer" aria-label="Note sur Corps combiné">
+      </fieldset>
+    </div>
+  </article>
+  <article class="card" id="b5-pattes-2">
+    <div class="shots">
+      <button class="main" aria-label="Agrandir l'image"><img src="img/b5-pattes-2-iso.jpg" alt="Rendu de la variante Pattes arrière, suite"></button>
+      <div class="thumbs"><button class="thumb" data-src="img/b5-pattes-2-head.jpg" aria-label="Tête de face"><img src="img/b5-pattes-2-head.jpg" alt="" loading="lazy"><span>Tête de face</span></button><button class="thumb" data-src="img/b5-pattes-2-head-iso.jpg" aria-label="Tête de trois quarts"><img src="img/b5-pattes-2-head-iso.jpg" alt="" loading="lazy"><span>Tête de trois quarts</span></button><button class="thumb" data-src="img/b5-pattes-2-front.jpg" aria-label="Face"><img src="img/b5-pattes-2-front.jpg" alt="" loading="lazy"><span>Face</span></button><button class="thumb on" data-src="img/b5-pattes-2-iso.jpg" aria-label="Trois quarts"><img src="img/b5-pattes-2-iso.jpg" alt="" loading="lazy"><span>Trois quarts</span></button><button class="thumb" data-src="img/b5-pattes-2-left.jpg" aria-label="Profil"><img src="img/b5-pattes-2-left.jpg" alt="" loading="lazy"><span>Profil</span></button></div>
+    </div>
+    <div class="txt">
+      <p class="eyebrow">b5-pattes-2 · sous-agent Opus, 2ᵉ passe sur b1</p>
+      <h3>Pattes arrière, suite <span class="pill mid">Cuisse et volute</span></h3>
+      <p class="intent">Répondre au juge : une vraie cuisse à la patte dressée, une patte proche pliée, une croupe ronde, un panache en volume.</p>
+      <h4>Ce qui change</h4><ul><li>Patte dressée épaissie : cuisse de 6 à 7 tenons, jarret de 5, canon de 3 à 4, moins de marches.</li><li>Patte du premier plan en trois parties : cuisse, canon qui avance, pied clair qui pend un peu.</li><li>Croupe bombée d'un tenon à droite.</li><li>Le panache remonte en volute à droite de la croupe.</li></ul>
+      <h4>Ce qui marche</h4><ul class="ok"><li>La patte dressée ne peut plus passer pour une queue.</li><li>De profil, la patte proche se lit cuisse, jarret, pied.</li><li>La volute crème donne enfin du volume à la queue.</li></ul>
+      <h4>Ce qui ne va pas encore</h4><ul class="ko"><li>La patte dressée redevient massive de face.</li><li>La patte proche reste un peu cubique de face.</li><li>La sculpture passe à 33 tenons de large (26,4 cm).</li></ul>
+      <p class="verdict"><b>Mon avis.</b> À comparer à b1 : fine et courbe (b1) ou épaisse et lisible (b5) ? C'est une question de goût, donc pour toi.</p>
+      <p class="stats">695 pièces · 33×12 tenons × 78 plates · 26,4 × 9,6 × 25,1 cm · modèle valide</p>
+      <fieldset class="fb" data-id="b5-pattes-2" data-title="Pattes arrière, suite">
+        <legend>Ton retour</legend>
+        <div class="choices">
+          <label><input type="radio" name="fb-b5-pattes-2" value="Je garde"><span>Je garde</span></label>
+          <label><input type="radio" name="fb-b5-pattes-2" value="À mélanger"><span>À mélanger</span></label>
+          <label><input type="radio" name="fb-b5-pattes-2" value="Non"><span>Non</span></label>
+        </div>
+        <input type="text" id="note-b5-pattes-2" placeholder="Ce que tu veux garder ou changer" aria-label="Note sur Pattes arrière, suite">
+      </fieldset>
+    </div>
+  </article>
+</section>
+<section id="juges">
+  <h2>Trois juges à l’aveugle</h2>
+  <p class="lead">Un avis extérieur sur la première vague, pour ne pas me fier qu'à mon œil.</p>
+  
+<div class="prose">
+<p>Les rendus de la première vague ont été montrés à trois juges sans leur dire qui avait fait quoi ni laquelle était la
+tête actuelle : des lettres à la place des noms, la photo comme seule cible. Deux juges pour les têtes (un par modèle), un pour les corps.</p>
+</div>
+<div class="tablewrap"><table><caption>Têtes, juge Opus</caption><thead><tr><th scope="col">Tête</th><th scope="col">Rang</th><th scope="col">Masque</th><th scope="col">Silhouette</th><th scope="col">Oreilles</th><th scope="col">Yeux</th><th scope="col">Propreté</th><th scope="col">Volume</th><th scope="col">Total /60</th></tr></thead><tbody><tr class="best"><th scope="row">h4 carte blanche A</th><td>1</td><td>7</td><td>6</td><td>7</td><td>7</td><td>6</td><td>8</td><td>41</td></tr><tr><th scope="row">h1 masque fidèle</th><td>2</td><td>8</td><td>4</td><td>5</td><td>7</td><td>6</td><td>6</td><td>36</td></tr><tr><th scope="row">h6 carte blanche A, suite</th><td>3</td><td>6</td><td>7</td><td>3</td><td>6</td><td>5</td><td>6</td><td>33</td></tr><tr><th scope="row">h5 carte blanche B</th><td>4</td><td>5</td><td>5</td><td>5</td><td>4</td><td>7</td><td>6</td><td>32</td></tr><tr><th scope="row">h2 crinière large</th><td>5</td><td>3</td><td>6</td><td>3</td><td>5</td><td>5</td><td>5</td><td>27</td></tr><tr><th scope="row">h3 volumes resculptés</th><td>6</td><td>4</td><td>3</td><td>4</td><td>5</td><td>3</td><td>5</td><td>24</td></tr><tr><th scope="row">base (v13)</th><td>7</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>6</td><td>31</td></tr></tbody></table></div>
+<div class="tablewrap"><table><caption>Têtes, juge du modèle de la session</caption><thead><tr><th scope="col">Tête</th><th scope="col">Rang</th><th scope="col">Masque</th><th scope="col">Silhouette</th><th scope="col">Oreilles</th><th scope="col">Yeux</th><th scope="col">Propreté</th><th scope="col">Volume</th><th scope="col">Total /60</th></tr></thead><tbody><tr class="best"><th scope="row">h4 carte blanche A</th><td>1</td><td>7</td><td>7</td><td>5</td><td>6</td><td>7</td><td>7</td><td>39</td></tr><tr><th scope="row">h5 carte blanche B</th><td>2</td><td>6</td><td>6</td><td>6</td><td>5</td><td>6</td><td>7</td><td>36</td></tr><tr><th scope="row">h1 masque fidèle</th><td>3</td><td>5</td><td>4</td><td>5</td><td>6</td><td>6</td><td>6</td><td>32</td></tr><tr><th scope="row">h6 carte blanche A, suite</th><td>4</td><td>5</td><td>6</td><td>2</td><td>6</td><td>4</td><td>4</td><td>27</td></tr><tr><th scope="row">base (v13)</th><td>5</td><td>3</td><td>4</td><td>5</td><td>5</td><td>7</td><td>6</td><td>30</td></tr><tr><th scope="row">h3 volumes resculptés</th><td>6</td><td>3</td><td>3</td><td>4</td><td>2</td><td>5</td><td>4</td><td>21</td></tr><tr><th scope="row">h2 crinière large</th><td>7</td><td>2</td><td>4</td><td>3</td><td>5</td><td>3</td><td>4</td><td>18</td></tr></tbody></table></div>
+<div class="prose">
+<p><b>Ce sur quoi ils sont d'accord.</b></p>
+<ul>
+<li>h4 d'abord, pour la raie sombre du front, les joues larges et le volume de trois quarts. Ses oreilles en tours sont son gros défaut.</li>
+<li>La tête actuelle est « générique » : masque limité au museau, pas de raie, pas de crinière.</li>
+<li>Le menton doit rester sombre (c'est la zone la plus sombre de la photo) : pas de lèvre crème, pas de barbe, pas de plastron.</li>
+<li>Pas de « lunettes » claires sous les yeux : de l'orange, au plus du caramel.</li>
+<li>Le dessus du crâne est roux soutenu sur la photo ; la calotte claire est fausse partout.</li>
+</ul>
+<p><b>Ce qu'aucune tête ne faisait encore, d'après eux.</b> Un masque en triangle (large au museau, il englobe le coin interne
+des yeux et finit en pointe sur le front), un fin halo clair autour de la truffe, des oreilles en triangle plus larges que hautes,
+à demi enfouies. C'est le cahier des charges des deux têtes de synthèse.</p>
+<p><b>Là où je ne les suis pas.</b> Ils classent h2 (crinière large) dans les dernières : le sable trop blanc et le masque
+absent la plombaient. Sa suite h8, sans le blanc et avec le masque, me paraît au contraire l'une des deux meilleures. Les juges
+n'ont vu que la première vague.</p>
+</div>
+<div class="tablewrap"><table><caption>Corps, juge Opus</caption><thead><tr><th scope="col">Corps</th><th scope="col">Rang</th><th scope="col">Croissant</th><th scope="col">Pattes arrière</th><th scope="col">Pattes avant</th><th scope="col">Ventre et robe</th><th scope="col">Queue</th><th scope="col">Propreté</th><th scope="col">Total /60</th></tr></thead><tbody><tr class="best"><th scope="row">b1 pattes arrière</th><td>1</td><td>8</td><td>6</td><td>6</td><td>7</td><td>5</td><td>5</td><td>37</td></tr><tr><th scope="row">base (v13)</th><td>2</td><td>5</td><td>3</td><td>6</td><td>7</td><td>5</td><td>6</td><td>32</td></tr><tr><th scope="row">b3 croissant redessiné</th><td>3</td><td>5</td><td>3</td><td>7</td><td>6</td><td>6</td><td>5</td><td>32</td></tr><tr><th scope="row">b2 robe et ventre</th><td>4</td><td>5</td><td>3</td><td>6</td><td>4</td><td>4</td><td>6</td><td>28</td></tr></tbody></table></div>
+<div class="prose">
+<ul>
+<li>b1 est « la seule dont le croissant se lit vraiment » : la patte levée ferme la lune. Reproche : patte en escalier fin, sans vraie cuisse, qui peut passer pour une deuxième queue.</li>
+<li>Le ventre de la base est jugé le plus naturel ; celui de b2 trop réduit, et sa bande brun-rouge « fait couture ».</li>
+<li>b3 a les meilleures pattes avant, mais le juge les trouve massives.</li>
+<li>Manque partout : une patte arrière vraiment pliée (cuisse, genou, jarret) et un panache qui s'enroule en volume.</li>
+</ul>
+</div>
+</section>
 <section id="journal">
   <h2>Ce qui s'est passé pendant l'heure</h2>
-  <ul class="timeline"><li><b>12:00</b> x</li></ul>
+  <ul class="timeline"><li><b>Départ</b> Recadrage de ta photo, brief commun pour les sous-agents, outil qui construit une variante et rend cinq vues.</li><li><b>+ 5 min</b> Neuf sous-agents lancés d'un coup : cinq têtes (masque, crinière, volumes, deux cartes blanches), trois corps (pattes arrière, robe, silhouette), et un pour les étapes de notice.</li><li><b>+ 10 min</b> Première tête rendue (h4). Je la renvoie aussitôt en deuxième passe (h6).</li><li><b>+ 13 min</b> Les huit variantes de la première vague sont rendues et valides. Je regarde chaque rendu à côté de la photo.</li><li><b>+ 15 min</b> Deuxième vague : chaque sous-agent reprend sa variante avec mes remarques (h7 à h10) ; un autre réunit les trois corps (b4). Trois juges à l'aveugle notent la première vague.</li><li><b>+ 18 min</b> Les juges rendent leurs tableaux. Deux têtes de synthèse partent de leur recette (h11, h12). Le travail sur les étapes de notice est vérifié, testé et poussé.</li><li><b>+ 20 min</b> Deux candidats complets assemblés (c1, c2). Reprise des pattes arrière d'après le juge (b5). Deux essais de tête agrandie d'un quart (h13, h14).</li><li><b>Ensuite</b> Rédaction de cette page, derniers rendus, publication.</li></ul>
 </section>
 <section id="retour">
   <h2>Ton retour</h2>
   <p class="lead">Tes choix sur les fiches et tes réponses ci-dessous se rassemblent dans le texte du bas. Copie-le et colle-le dans la conversation : je repars de là.</p>
-  <ol class="qs"><li><label for="q0">Quelle tête ?</label><input type="text" id="q0" class="q" data-q="Quelle tête ?" placeholder="Ta réponse"></li></ol>
+  <ol class="qs"><li><label for="q0">Quelle tête sert de point de départ pour la suite ? Une seule.</label><input type="text" id="q0" class="q" data-q="Quelle tête sert de point de départ pour la suite ? Une seule." placeholder="Ta réponse"></li><li><label for="q1">Tu regardes la sculpture surtout de face, ou aussi de côté ? (h10 et h8 gagnent de face, h9 de trois quarts.)</label><input type="text" id="q1" class="q" data-q="Tu regardes la sculpture surtout de face, ou aussi de côté ? (h10 et h8 gagnent de face, h9 de trois quarts.)" placeholder="Ta réponse"></li><li><label for="q2">Crinière : toute fauve, ou avec des touffes claires sur les côtés comme sur h8 ?</label><input type="text" id="q2" class="q" data-q="Crinière : toute fauve, ou avec des touffes claires sur les côtés comme sur h8 ?" placeholder="Ta réponse"></li><li><label for="q3">Le liseré gris clair sous la truffe (h7) : oui ou non ?</label><input type="text" id="q3" class="q" data-q="Le liseré gris clair sous la truffe (h7) : oui ou non ?" placeholder="Ta réponse"></li><li><label for="q4">Quelles oreilles préfères-tu, toutes variantes confondues ?</label><input type="text" id="q4" class="q" data-q="Quelles oreilles préfères-tu, toutes variantes confondues ?" placeholder="Ta réponse"></li><li><label for="q5">Patte dressée : fine et courbe (b1), épaisse (b4, b5), ou celle d'avant ?</label><input type="text" id="q5" class="q" data-q="Patte dressée : fine et courbe (b1), épaisse (b4, b5), ou celle d&#x27;avant ?" placeholder="Ta réponse"></li><li><label for="q6">Ventre : en bandes nettes (b2, b4) ou large et crème comme avant ?</label><input type="text" id="q6" class="q" data-q="Ventre : en bandes nettes (b2, b4) ou large et crème comme avant ?" placeholder="Ta réponse"></li><li><label for="q7">La tête peut-elle élargir la sculpture d'un tenon ou deux (jusqu'à 26,4 cm) ? Et une tête franchement plus grosse que le corps ?</label><input type="text" id="q7" class="q" data-q="La tête peut-elle élargir la sculpture d&#x27;un tenon ou deux (jusqu&#x27;à 26,4 cm) ? Et une tête franchement plus grosse que le corps ?" placeholder="Ta réponse"></li><li><label for="q8">Y a-t-il une variante qui te plaît sans que tu saches dire pourquoi ? Dis laquelle, je chercherai.</label><input type="text" id="q8" class="q" data-q="Y a-t-il une variante qui te plaît sans que tu saches dire pourquoi ? Dis laquelle, je chercherai." placeholder="Ta réponse"></li></ol>
   <div class="bar"><button class="act" id="copy">Copier mon retour</button><button class="act ghost" id="reset">Tout effacer</button><span id="copied" role="status"></span></div>
   <textarea id="out" aria-label="Texte de ton retour, à coller dans la conversation" readonly></textarea>
 </section>
