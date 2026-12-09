@@ -573,21 +573,37 @@ b.place('tile_1x3', 'black', [HEAD[0] - 1, NOSE_Y, (NOSE_C + 1) * 3])
 
 // Les griffes s'accrochent sous le bout de la patte, par leurs deux tenons.
 for (const k of claws) b.place('plate_1x2_teeth', CLAW, k.at, k.rot)
-// Jambe et pied de la patte arrière du premier plan, en pièces arrondies : une échine d'une plate qui
-// s'accroche sur la cuisse, une jambe épaisse d'une brique dont le dessus tombe en courbe vers le
-// spectateur (la cheville est fine), puis le pied, plus clair, dont les deux doigts tombent vers l'avant.
+// Les deux pattes arrière partagent le même vocabulaire : une cuisse ovale prise dans la grille, une jambe
+// fine de 2 tenons, un pied clair en « haricot » (une plaque, deux courbes qui tombent en sens opposés).
+// Patte du premier plan : une échine d'une plate court de la cuisse au bout du pied ; dessus, le haut de la
+// cuisse tombe en courbe vers le genou, la jambe s'amincit, puis le pied, à peine plus haut.
 {
-  const z = (HIND_C + 1) * 3 // sur le dessous de la cuisse
-  b.place('plate_2x6', COAT, [HIND_X, -11, z], 90) // l'échine : 4 tenons sur la cuisse, 4 en porte-à-faux
-  b.place('plate_1x2', COAT, [HIND_X, -5, z])
-  b.place('brick_2x4', COAT, [HIND_X, -8, z + 1], 90) // la jambe, qui verrouille l'échine
-  b.place('plate_2x2', COAT, [HIND_X, -6, z + 4])
-  b.place('tile_2x2', COAT, [HIND_X, -6, z + 5]) // le haut de la jambe, lisse
-  b.place('curved_2x2', COAT, [HIND_X, -8, z + 4], 0) // le dessus tombe vers la cheville
-  b.place('plate_2x3', LIGHT, [HIND_X, -11, z + 1], 90) // le pied
-  for (const dx of [0, 1]) b.place('curved_2x1', LIGHT, [HIND_X + dx, -11, z + 2], 0) // les deux doigts
-  b.place('plate_1x2', LIGHT, [HIND_X, -9, z + 2])
-  b.place('tile_1x2', LIGHT, [HIND_X, -9, z + 3]) // le dessus du pied
+  const z = (HIND_C + 1) * 3 // sur le dessus de la hanche
+  const X = HIND_X
+  b.place('plate_2x8', COAT, [X, -11, z], 90) // l'échine : 4 tenons sur la hanche, 4 en porte-à-faux
+  b.place('plate_2x4', COAT, [X, -7, z + 1], 90) // la cuisse
+  b.place('plate_1x2', COAT, [X, -8, z + 1]) // la jambe
+  b.place('plate_2x4', COAT, [X, -8, z + 2], 90) // verrouille jambe et cuisse
+  b.place('plate_1x2', COAT, [X, -4, z + 2])
+  b.place('curved_2x2', COAT, [X, -7, z + 3], 0) // le haut de la cuisse tombe vers le genou
+  b.place('plate_2x3', LIGHT, [X, -11, z + 1], 90) // le pied
+  for (const dx of [0, 1]) {
+    b.place('curved_2x1', LIGHT, [X + dx, -11, z + 2], 0) // les doigts tombent vers le spectateur
+    b.place('curved_1x1', LIGHT, [X + dx, -9, z + 2], 180) // le talon tombe vers la jambe
+  }
+}
+// Patte dressée : au-dessus du genou, une jambe ronde et fine, en plates rondes 2 × 2 empilées. Elle penche
+// d'un tenon vers la croupe (la jambe), revient d'un tenon vers la tête (le jarret puis le canon), et finit
+// par le pied en haricot, couché vers la tête : la corne droite du croissant.
+{
+  const LEG: [number, number][] = [[27, 3], [28, 3], [27, 3]] // [x, nombre de plates], du genou au pied
+  let z = cut * 3
+  for (const [x, n] of LEG) for (let k = 0; k < n; k++) b.place('round_plate_2x2', COAT, [x, LEG_Y, z++])
+  b.place('plate_2x4', LIGHT, [25, LEG_Y, z]) // la plante
+  for (const dy of [0, 1]) {
+    b.place('curved_2x1', LIGHT, [25, LEG_Y + dy, z + 1], 270) // les doigts tombent vers la tête
+    b.place('curved_2x1', LIGHT, [27, LEG_Y + dy, z + 1], 90) // le talon tombe vers la croupe
+  }
 }
 
 // Finition : des tuiles lisses sur les tenons restés nus (le ventre, le crâne, les bouts de pattes).
