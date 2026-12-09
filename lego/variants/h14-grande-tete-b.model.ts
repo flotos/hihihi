@@ -87,9 +87,9 @@ shapes.push({ region: 'head', inside: ([x, y, u]) => ((x - HEAD[0]) / 7.2) ** 2 
 const MANE: [number, number, number, number, number, number] = [6, 19.6, 8.6, 8.0, -0.6, 4.4] // cx, cu, rx, ru, cy, ry
 const MANE_TOP = 6.8 // le haut est plus court : le crâne s'arrondit au lieu de faire un toit plat
 const MANE_P = 1.5 // superellipse un peu pointue : la largeur change à chaque rang, les flancs s'arrondissent en pentes
-const maneD = (x: number, u: number) => { const p = u > MANE[1] ? 2 : MANE_P; return (Math.abs((x - MANE[0]) / MANE[2]) ** p + Math.abs((u - MANE[1]) / (u > MANE[1] ? MANE_TOP : MANE[3])) ** p) ** (1 / p) } // dôme rond au-dessus, pointu dessous
+const maneD = (x: number, u: number) => { const p = u > MANE[1] || x < MANE[0] ? 2 : MANE_P; return (Math.abs((x - MANE[0]) / MANE[2]) ** p + Math.abs((u - MANE[1]) / (u > MANE[1] ? MANE_TOP : MANE[3])) ** p) ** (1 / p) } // dôme rond au-dessus, pointu dessous
 /** Sous l'épaule, la crinière s'arrête un tenon avant les pattes avant ; le côté gauche est taillé en miroir. */
-const maneClip = (x: number, u: number) => u < MANE[1] && Math.abs(x - MANE[0]) > 5.0 + (u - 14) * 0.9
+const maneClip = (x: number, u: number) => u < MANE[1] && x > MANE[0] && Math.abs(x - MANE[0]) > 5.0 + (u - 14) * 0.9
 shapes.push({ region: 'mane', inside: ([x, y, u]) => !maneClip(x, u) && maneD(x, u) ** 2 + ((y - MANE[4]) / MANE[5]) ** 2 <= 1 })
 // Les pattes avant et la patte arrière du premier plan sont posées à la main plus bas.
 // L'autre patte arrière, dressée : c'est la corne droite du croissant. La cuisse ici ; le jarret et
@@ -319,13 +319,12 @@ for (const x of [HEAD[0] - 1, HEAD[0], HEAD[0] + 1]) {
 /** [dx depuis l'axe, rang, couleur] : la façade (cellule de face et celle derrière) prend la couleur. */
 const FACE_MAP: [number, number, string][] = [
   // Triangle du masque : large au museau, il prend le coin interne des yeux puis file en trait sur le front.
-  [-1, EYE_C, MASK], [0, EYE_C, MASK], [1, EYE_C, MASK],
+  [-1, EYE_C, SHADE], [0, EYE_C, MASK], [1, EYE_C, SHADE],
   [-1, EYE_C + 1, SHADE], [0, EYE_C + 1, MASK], [1, EYE_C + 1, SHADE],
   [0, EYE_C + 2, MASK], [0, EYE_C + 3, SHADE],
-  [-2, NOSE_C + 2, SHADE], [2, NOSE_C + 2, SHADE],
   [-2, NOSE_C + 1, MASK], [2, NOSE_C + 1, MASK], [-3, NOSE_C + 1, SHADE], [3, NOSE_C + 1, SHADE],
   [-2, NOSE_C, MASK], [2, NOSE_C, MASK], [-3, NOSE_C, SHADE], [3, NOSE_C, SHADE],
-  [-2, NOSE_C - 1, MASK], [2, NOSE_C - 1, MASK], [-3, NOSE_C - 1, SHADE], [3, NOSE_C - 1, SHADE],
+  [-2, NOSE_C - 1, SHADE], [2, NOSE_C - 1, SHADE],
   [-1, NOSE_C - 2, SHADE], [0, NOSE_C - 2, SHADE], [1, NOSE_C - 2, SHADE], [-2, NOSE_C - 2, SHADE], [2, NOSE_C - 2, SHADE],
 ]
 for (const [dx, c, k] of FACE_MAP) {
@@ -336,10 +335,15 @@ for (const [dx, c, k] of FACE_MAP) {
 // Yeux mi-clos : deux plates noires sous une paupière fauve, à fleur de la tête.
 const plateColors = new Map<string, string>() // "x,y,z" -> couleur, prioritaire
 const eyeCourse = EYE_C
-const eyes = [HEAD[0] - 3, HEAD[0] - 2, HEAD[0] + 2, HEAD[0] + 3].map((x) => ({ x, y: front(x, eyeCourse) }))
-for (const e of eyes) if (e.y !== null) for (const k of [0, 1]) plateColors.set(`${e.x},${e.y},${eyeCourse * 3 + k}`, 'black')
-// Paupière : la plate du dessus, d'un fauve plus clair — un trait fin.
-for (const e of eyes) if (e.y !== null) plateColors.set(`${e.x},${e.y},${eyeCourse * 3 + 2}`, BROW)
+const eyes = [HEAD[0] - 2, HEAD[0] + 2].map((x) => ({ x, y: front(x, eyeCourse) }))
+// Œil rond : la grande tête permet un rang entier de noir (trois plates) au coin du masque, sous une
+// paupière claire d'une plate qui déborde d'un tenon vers la tempe (le coin externe tombe).
+for (const e of eyes) if (e.y !== null) {
+  const out = e.x + Math.sign(e.x - HEAD[0])
+  for (const k of [0, 1, 2]) plateColors.set(`${e.x},${e.y},${eyeCourse * 3 + k}`, 'black')
+  plateColors.set(`${e.x},${e.y},${eyeCourse * 3 + 3}`, BROW)
+  plateColors.set(`${out},${e.y},${eyeCourse * 3 + 2}`, BROW)
+}
 
 // Langue bleu-violacé : une plate fine pincée entre les deux mâchoires, qui dépasse d'un tenon devant
 // la truffe. Rien de plus épais : la mâchoire du bas reste entière dessous.

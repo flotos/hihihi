@@ -347,9 +347,9 @@ const MASK_ROWS: [number, number[], number[], number[]][] = [ // [rang, dx brun 
   [EYE_C + 2, [0], [], []],
   [EYE_C + 1, [0], [1], []],
   [EYE_C, [0, 1], [2], []],
-  [EYE_C - 1, [2], [3], [4]],
-  [EYE_C - 2, [2, 3], [4], [5]],
-  [NOSE_C, [2, 3], [4], []],
+  [EYE_C - 1, [2], [], [3, 4]],
+  [EYE_C - 2, [2], [3], []],
+  [NOSE_C, [2], [3], []],
   [NOSE_C - 1, [2], [3], []],
   [NOSE_C - 2, [0, 1], [2], []],
 ]
@@ -374,6 +374,8 @@ for (const e of eyes) if (e.y !== null) {
 // Langue bleu-violacé : une plate fine pincée entre les deux mâchoires, qui dépasse d'un tenon devant
 // la truffe. Rien de plus épais : la mâchoire du bas reste entière dessous.
 for (let y = NOSE_Y - 1; y <= NOSE_Y + 2; y++) plateColors.set(`${HEAD[0]},${y},${NOSE_C * 3}`, 'medium_lavender')
+// Liseré gris clair de la lèvre, de chaque côté de la langue, sous la truffe.
+for (const x of [HEAD[0] - 1, HEAD[0] + 1]) for (const y of [NOSE_Y, NOSE_Y + 1]) plateColors.set(`${x},${y},${NOSE_C * 3}`, 'light_gray')
 
 // Suspension : deux briques à trou noyées dans le dos de la sculpture, derrière
 // la tête et derrière la cuisse. Le trou est parallèle au mur ; une encoche d'un
@@ -429,7 +431,7 @@ const b = new Builder({
 })
 
 // Les joues dépassent d'un tenon de chaque côté de la tête : leurs pentes tombent sur le côté, jamais vers le spectateur.
-const cheek = (x: number, y: number, z: number, dy: number) => dy !== 0 && Math.abs(x - HEAD[0]) >= 5 && get(x, y, Math.floor(z / 3)) === 'head'
+const cheek = (x: number, y: number, z: number, dy: number) => dy !== 0 && Math.abs(x - HEAD[0]) >= 7 && get(x, y, Math.floor(z / 3)) === 'head'
 
 b.sculpt({
   prune: true, // pas de brique pendue sous une autre
