@@ -14,9 +14,9 @@ python3 - "$O" "$V" <<'PY'
 import sys
 from PIL import Image, ImageChops
 O,views=sys.argv[1:3]
-names={'front':'render-front.png','iso':'render.png','left':'render-left.png','back':'render-back.png','top':'render-top.png'}
+names={'front':'render-front.png','iso':'render.png','left':'render-left.png','back':'render-back.png','top':'render-top.png','side':'render-side.png'}
 for v in views.split(','):
-    im=Image.open(f'{O}/raw/{names[v]}').convert('RGB')
+    im=Image.open(f'{O}/raw/'+names.get(v, f'render-{v}.png')).convert('RGB')
     b=ImageChops.difference(im, Image.new('RGB', im.size, (255,255,255))).getbbox()
     c=im.crop(b); w,h=c.size
     if v=='front': c.crop((0,0,int(w*0.42),int(h*0.5))).save(f'{O}/head.png')

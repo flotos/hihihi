@@ -44,8 +44,10 @@ let shownStep = 1
 
 const VIEWS = { iso: [35, 28], back: [215, 28], left: [-55, 28], top: [0.01, 89.9], front: [0, 8], side: [90, 8] }
 function setView(name) {
-  viewName = VIEWS[name] ? name : 'iso'
-  const [az, el] = VIEWS[viewName]
+  // Un nom de vue, ou un angle libre « azimut_élévation » en degrés (ex. 130_20) pour inspecter un détail.
+  const free = /^(-?\d+(?:\.\d+)?)_(-?\d+(?:\.\d+)?)$/.exec(name)
+  viewName = free || VIEWS[name] ? name : 'iso'
+  const [az, el] = free ? [Number(free[1]), Number(free[2])] : VIEWS[viewName]
   const a = THREE.MathUtils.degToRad(az)
   const e = THREE.MathUtils.degToRad(el)
   const dist = (radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.08
