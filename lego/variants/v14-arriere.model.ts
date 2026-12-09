@@ -157,17 +157,25 @@ for (const { leg, paw, y0, ys, rows } of LEGS) {
 }
 
 // Patte arrière du premier plan, posée à la main : la chienne est sur le dos, la patte part de la
-// hanche droit vers le spectateur, comme le museau. Elle avance de deux tenons par rang (chaque rang
-// recouvre le précédent de deux tenons) : la cuisse, large de quatre, le canon, de trois, puis le pied,
-// long de quatre tenons et large de deux.
-const HIND_C = 8 // rang de la hanche
-const HIND: [number, number, number, number][] = [[0, 22, 25, -6], [1, 23, 24, -8], [2, 23, 24, -10]] // [rang, x min, x max, y de face]
-for (const [k, xa, xb, yf] of HIND)
-  for (let x = xa; x <= xb; x++) for (let y = yf; y <= yf + 3; y++) put(k === HIND.length - 1 ? 'pawHind' : 'hind', x, y, HIND_C + k)
+// hanche, basse, et file à l'horizontale vers le spectateur. La cuisse (4 de large) sort du flanc sur deux
+// rangs et enveloppe la racine du canon ; le canon (2 de large) et le pied, dans son axe, sont posés pièce à
+// pièce après la sculpture (voir plus bas, après les griffes) : la grille ne porte ici que la cuisse.
+const HIND_C = 6 // rang de la hanche ; le canon est au rang suivant
+const HIND_X = 23 // le canon occupe HIND_X et HIND_X + 1
+const HIND: [number, number, number, number, number][] = [
+  [0, 22, 25, -7, -3], // le dessous de la cuisse, qui porte le canon
+  [1, 22, 22, -6, -4], [1, 25, 25, -6, -5], // les deux joues de la cuisse, de part et d'autre du canon
+  [1, HIND_X, HIND_X + 1, -4, -4], // le raccord du canon au flanc
+] // [rang, x min, x max, y de face, y du fond]
+for (const [k, xa, xb, ya, yb] of HIND)
+  for (let x = xa; x <= xb; x++) for (let y = ya; y <= yb; y++) {
+    put('hind', x, y, HIND_C + k)
+    if (x === HIND_X || x === HIND_X + 1) flat.add(`${x},${y},${HIND_C + k}`) // sous le canon : des tenons, pas de pente
+  }
 
-// Croupe, posée à la main : un volume lisse et bas, plein jusqu'au mur (il porte l'accroche), d'où sort la
-// patte arrière du fond. [rang, x min, x max, y de face]
-const THIGH: [number, number, number, number][] = [[9, 24, 30, -4], [10, 24, 29, -4]]
+// Croupe et cuisse de la patte dressée, posées à la main : un seul volume lisse, bombé d'un tenon vers le
+// spectateur au milieu, plein jusqu'au mur (il porte l'accroche). [rang, x min, x max, y de face]
+const THIGH: [number, number, number, number][] = [[9, 24, 30, -4], [10, 24, 29, -4], [11, 26, 29, -3]]
 for (let c = 9; c < COURSES; c++)
   for (let y = Y0; y <= YB; y++) for (let x = 24; x <= X1; x++) if (get(x, y, c) === 'trunk') put(null, x, y, c)
 for (const [c, xa, xb, yf] of THIGH)
@@ -202,21 +210,22 @@ for (let c = 0; c <= 9; c++)
     if (!inPlume(x, c) && (inPlume(x - 1, c) || inPlume(x + 1, c) || inPlume(x, c - 1) || inPlume(x, c + 1)))
       for (let y = Y0; y < -4; y++) if (get(x, y, c) === 'trunk') put(null, x, y, c)
 
-// Patte arrière du fond, posée à la main : elle ne se dresse plus, elle part de la croupe vers le
-// spectateur en montant d'un rang à chaque pas, plus relevée que celle du premier plan. La cuisse (3 tenons
-// de large) sort de la face de la croupe ; le jarret, sur un seul rang, a le talon qui pointe vers
-// l'extérieur ; le canon et le pied font 2 tenons de large, le pied un peu plus clair, tourné vers le
-// spectateur. Chaque rang recouvre le précédent d'au moins 2 tenons en profondeur.
-// [rang, x min, x max, y de face, y du fond, région]
-const HIND_FAR: [number, number, number, number, number, Region][] = [
-  [10, 27, 29, -6, -2, 'hind'], // la cuisse
-  [11, 28, 29, -8, -5, 'hind'], [11, 30, 30, -5, -5, 'hind'], // le jarret : le talon, un petit bloc à l'arrière, pointe vers l'extérieur
-  [12, 28, 29, -9, -6, 'hind'], // le canon
-  [13, 28, 29, -10, -8, 'pawHind'], // le pied
+// Bas de la patte dressée, posé à la main : au-dessus de la cuisse touffue, la patte devient mince. La jambe
+// (3 tenons), le jarret sur un seul rang, dont le talon pointe vers l'extérieur, puis un canon de 2 × 2 qui
+// penche d'un tenon vers la tête (la corne droite du croissant), et le pied, de 2 de large, à peine plus
+// épais, qui tombe en pente vers l'avant. [rang, x min, x max, y de face, y du fond, région]
+const cut = courseAt(16.4)
+for (let c = cut; c < COURSES; c++)
+  for (let y = Y0; y <= YB; y++) for (let x = 20; x <= X1; x++) if (get(x, y, c) === 'hindFar') put(null, x, y, c)
+const HOCK: [number, number, number, number, number, Region][] = [
+  [cut, 27, 29, -2, 0, 'hindFar'], // la jambe
+  [cut + 1, 28, 30, -1, 0, 'hindFar'], // le jarret : le talon pointe vers l'extérieur
+  [cut + 2, 28, 29, -1, 0, 'hindFar'], [cut + 3, 28, 29, -1, 0, 'hindFar'], [cut + 4, 27, 28, -1, 0, 'hindFar'], // le canon : briques pleines
+  [cut + 5, 27, 28, -2, 0, 'pawHindFar'], [cut + 6, 27, 28, -1, 0, 'pawHindFar'], // le pied
 ]
-for (const [c, xa, xb, ya, yb, r] of HIND_FAR) for (let x = xa; x <= xb; x++) for (let y = ya; y <= yb; y++) {
+for (const [c, xa, xb, ya, yb, r] of HOCK) for (let x = xa; x <= xb; x++) for (let y = ya; y <= yb; y++) {
   put(r, x, y, c)
-  if (c >= 12) flat.add(`${x},${y},${c}`) // canon et pied en briques pleines, qui se recouvrent : pas de pente
+  if (c >= cut + 2 && r === 'hindFar') flat.add(`${x},${y},${c}`) // pas de pente sur le canon : il garde ses 2 tenons de large
 }
 
 // Pas de créneaux sur le corps : une cellule seule sur son rang (ni voisine à gauche ni à droite) et
@@ -572,6 +581,16 @@ b.place('tile_1x3', 'black', [HEAD[0] - 1, NOSE_Y, (NOSE_C + 1) * 3])
 
 // Les griffes s'accrochent sous le bout de la patte, par leurs deux tenons.
 for (const k of claws) b.place('plate_1x2_teeth', CLAW, k.at, k.rot)
+// Canon et pied de la patte arrière du premier plan : une plate sous le pied qui s'accroche sur la cuisse, une
+// brique de 2 × 4 qui la verrouille, et le bout du pied en pente vers le spectateur.
+{
+  const z = (HIND_C + 1) * 3 // sur le dessous de la cuisse
+  b.place('plate_2x4', LIGHT, [HIND_X, -10, z], 90)
+  b.place('plate_2x2', COAT, [HIND_X, -6, z])
+  b.place('brick_2x4', COAT, [HIND_X, -8, z + 1], 90)
+  b.place('slope_45_2x2', LIGHT, [HIND_X, -10, z + 1], 0)
+  b.place('tile_1x2', LIGHT, [HIND_X, -9, z + 4]) // le dessus du pied, à fleur du canon
+}
 
 // Finition : des tuiles lisses sur les tenons restés nus (le ventre, le crâne, les bouts de pattes).
 b.tileStuds((x, y, z) => !(x === HEAD[0] && y === NOSE_Y - 1 && z === NOSE_C * 3 + 1)) // pas sur le bout de la langue, qui reste fine
