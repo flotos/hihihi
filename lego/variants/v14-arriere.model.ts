@@ -174,20 +174,19 @@ for (const [c, xa, xb, yf] of THIGH)
   for (let x = xa; x <= xb; x++)
     for (let y = yf + (x === xa || x === xb ? 1 : 0); y <= YB; y++) put('hindFar', x, y, c)
 
-// Queue d'Eurasier, posée à la main : elle sort de la croupe, à droite, et se recourbe en volute sous le dos.
-// La racine est étroite ; le panache est une grosse boule ronde, plus grosse qu'une patte, qui s'évase en
-// éventail vers la droite et avance d'un à deux tenons de plus que le flanc ; sa pointe claire revient sous
-// le dos puis remonte en crochet sur le flanc : c'est elle qui fait la volute. Deux tons francs : le dessus
-// (côté racine) est fauve, dans le prolongement de la croupe ; le dessous et la pointe sont crème.
+// Queue d'Eurasier, posée à la main : elle sort de la croupe, à droite, et se recourbe sous le dos, vers la
+// tête. La racine est étroite ; le panache est un gros éventail touffu, bien plus gros qu'une patte, rond et
+// large à droite, qui s'effile en une pointe claire recourbée vers la quille. Il avance d'un à deux tenons
+// de plus que le flanc. Deux tons francs : le dessus (côté racine) est fauve, dans le prolongement de la
+// croupe ; le dessous et la pointe sont crème.
 // [rang, x min, x max, région]
 const PLUME_ROWS: [number, number, number, Region][] = [
   [8, 29, 31, 'tail'], [7, 28, 31, 'tail'], // la racine
-  [6, 28, 31, 'plume'], [5, 26, 32, 'plume'], [4, 25, 32, 'plume'], [3, 22, 31, 'plume'], // la boule
-  // Le dessous, arrondi : il descend jusqu'au rang 0, au niveau de la quille, car chaque rang doit reposer sur le précédent.
-  [2, 24, 30, 'plume'], [1, 25, 29, 'plume'], [0, 26, 27, 'plume'],
-  [4, 22, 23, 'plume'], [5, 23, 23, 'plume'], // la pointe, qui remonte en crochet
+  [6, 28, 31, 'plume'], [5, 26, 32, 'plume'], [4, 25, 32, 'plume'], [3, 24, 31, 'plume'], // l'éventail
+  // La pointe : elle descend jusqu'au rang 0, au niveau de la quille, car chaque rang doit reposer sur le précédent.
+  [2, 23, 30, 'plume'], [1, 22, 27, 'plume'], [0, 22, 23, 'plume'],
 ]
-const PLUME_FAWN: [number, number, number][] = [[6, 28, 31], [5, 27, 30]] // le dessus fauve : [rang, x min, x max]
+const PLUME_FAWN: [number, number, number][] = [[6, 28, 31]] // le dessus fauve : [rang, x min, x max]
 const inPlume = (x: number, c: number) => PLUME_ROWS.some(([cc, xa, xb]) => cc === c && x >= xa && x <= xb)
 for (const [c, xa, xb, r] of PLUME_ROWS)
   for (let x = xa; x <= xb; x++) {
