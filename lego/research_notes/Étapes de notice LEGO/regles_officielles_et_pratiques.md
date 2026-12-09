@@ -3,7 +3,7 @@
 Research date: 2026-12-09. Scope: stud-based System models. Access notes that affect reliability:
 
 - "Direct" = I opened the page/PDF and read the text. "Snippet" = the page refused automated fetch (HTTP 402/403/405) and the wording comes from search-engine extracts of that page; treat quoted wording as near-verbatim, not checked character by character.
-- The most concrete rule set found is the **BrickLink Designer Program (BDP) Guidelines**. BrickLink is owned by the LEGO Group and BDP sets are produced by LEGO, so this is the closest thing to a published LEGO rulebook for step design. It was only readable via snippets.
+- The most concrete rule set found is the **BrickLink Designer Program (BDP) Guidelines**. BrickLink is a LEGO Group company and the programme's sets are produced by LEGO (background knowledge, not checked in this research), so this is the closest thing found to a published LEGO rulebook for step design. It was only readable via snippets.
 - I found **no** published LEGO statement giving target parts-per-step by age mark (4+, 6+, 9+, 18+), and **no** interview with a LEGO building-instruction developer on New Elementary / Brickset / Blocks that gives numeric rules. See Gaps.
 
 ---
