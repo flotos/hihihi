@@ -238,6 +238,16 @@ for (let pass = 0; pass < 2; pass++)
         if ((r === 'trunk' || r === 'ruff' || r === 'tail' || r === 'plume') && !get(x - 1, y, c) && !get(x + 1, y, c) && !get(x, y, c + 1)) put(null, x, y, c)
       }
 
+// Ventre entre les pattes avant et la cuisse : la sculpture y alternait pentes et briques, ce qui faisait des dents
+// et deux trous. Le dessus de cette poche est plein et plat ; son bord de face est un seul pan en pente, posé à
+// la main plus bas (BELLY).
+const BELLY = { c: 6, x0: 17, x1: 21, y: -3 }
+flat.add(`${BELLY.x0 - 1},${BELLY.y + 1},${BELLY.c}`) // la cellule voisine, contre l'épaule : pleine elle aussi
+for (let x = BELLY.x0; x <= BELLY.x1; x++) {
+  for (const y of [BELLY.y, BELLY.y + 1]) put(null, x, y, BELLY.c)
+  for (let y = BELLY.y + 2; y <= YB; y++) if (!get(x, y, BELLY.c + 1)) { put('trunk', x, y, BELLY.c); flat.add(`${x},${y},${BELLY.c}`) }
+}
+
 // Contour bas-gauche du dos : pour qu'une pente inversée puisse porter chaque marche, le rang du dessous
 // ne doit être en retrait que d'un tenon. Là où il l'est de deux, on le prolonge d'une cellule : la
 // silhouette de face ne change pas, la coque devient seulement un peu plus pleine vers le spectateur.
@@ -521,16 +531,15 @@ for (const k of claws) {
 }
 
 // Petite croix sous la queue (gag de dessin animé) : un motif brun, à fleur, sur le flanc droit du modèle (le
-// derrière de la chienne), juste au-dessus de la racine de la queue. 'A' : un « + » (barre de 3 tenons sur
+// derrière de la chienne), sur la racine de la queue, contre le panache. 'A' : un « + » (barre de 3 tenons sur
 // 1 plate, 1 plate dessus et dessous) ; 'B' : un « × » en pixels d'1 tenon × 1 plate ; 'C' : un « × » en
 // pixels d'1 tenon × 2 plates ; null : pas de croix.
 const BUTT_CROSS = 'C' as 'A' | 'B' | 'C' | null
-const BUTT = { x: 30, y: -1, z: 27 } // face droite de la croupe, centre en y, plate du bas du motif
+const BUTT = { x: 31, y: -1, z: 21 } // face droite, sur la racine de la queue, juste au-dessus du panache ; centre en y, plate du bas du motif
 if (BUTT_CROSS) {
   const u = BUTT_CROSS === 'C' ? 2 : 1 // hauteur d'un pixel, en plates
   const pixels: [number, number][] = BUTT_CROSS === 'A' ? [[-1, 1], [0, 1], [1, 1], [0, 0], [0, 2]] : [[-1, 0], [1, 0], [0, 1], [-1, 2], [1, 2]] // [dy, ligne]
   for (const [dy, row] of pixels) for (let k = 0; k < u; k++) plateColors.set(`${BUTT.x},${BUTT.y + dy},${BUTT.z + row * u + k}`, MASK)
-  for (let dy = -1; dy <= 1; dy++) plateColors.set(`${BUTT.x},${BUTT.y + dy},${BUTT.z + 3 * u}`, COAT) // la tuile du dessus reste fauve
   // Le motif tient sur un petit pan vertical : aucune pente sur ces cellules, et la surface doit bien être là.
   for (let dy = -1; dy <= 1; dy++) for (let c = BUTT.z / 3; c < (BUTT.z + 3 * u) / 3; c++) {
     if (!get(BUTT.x, BUTT.y + dy, c) || get(BUTT.x + 1, BUTT.y + dy, c)) throw new Error(`croix hors de la surface en ${BUTT.y + dy},${c}`)
@@ -624,6 +633,14 @@ for (const k of claws) b.place('plate_1x2_teeth', CLAW, k.at, k.rot)
 }
 
 // Finition : des tuiles lisses sur les tenons restés nus (le ventre, le crâne, les bouts de pattes).
+// Bord du ventre entre les pattes : un pan en pente continu, coiffé de tuiles à fleur du dessus.
+b.place('slope_45_2x2', CREAM, [BELLY.x0, BELLY.y, BELLY.c * 3], 0)
+b.place('slope_45_2x2', CREAM, [BELLY.x0 + 2, BELLY.y, BELLY.c * 3], 0)
+b.place('slope_45_2x1', CREAM, [BELLY.x1, BELLY.y, BELLY.c * 3], 0)
+b.place('tile_1x2', CREAM, [BELLY.x0, BELLY.y + 1, BELLY.c * 3 + 3])
+b.place('tile_1x3', CREAM, [BELLY.x0 + 2, BELLY.y + 1, BELLY.c * 3 + 3])
+// Au-dessus de la croix, une seule tuile fauve : posée avant les autres, sinon chaque tuile prendrait le brun du motif.
+if (BUTT_CROSS && !get(BUTT.x, BUTT.y, (BUTT.z + 6) / 3)) b.place('tile_1x3', COAT, [BUTT.x, BUTT.y - 1, BUTT.z + (BUTT_CROSS === 'C' ? 6 : 3)], 90)
 b.tileStuds((x, y, z) => !(x === HEAD[0] && y === NOSE_Y - 1 && z === NOSE_C * 3 + 1)) // pas sur le bout de la langue, qui reste fine
 
 // Bonus « requin » : un aileron dorsal gris sous le dos, pointe vers la queue. Il se clipse sous le

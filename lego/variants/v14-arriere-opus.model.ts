@@ -157,37 +157,42 @@ for (const { leg, paw, y0, ys, rows } of LEGS) {
 }
 
 // Patte arrière du premier plan : la chienne est sur le dos, la patte part de la hanche, basse, et file
-// vers le spectateur. La cuisse est un ovale dessiné rang par rang dans la grille (elle sort du flanc sans
-// marche de plus d'un tenon) ; son cœur (x = HIND_X, HIND_X + 1) est laissé vide au rang HIND_C + 1 : la
-// jambe, le jarret et le pied y sont posés à la main, sur une échine qui court de la cuisse au bout du pied.
-const HIND_C = 6 // rang de la hanche ; l'échine de la jambe est posée sur son dessus
-const HIND_X = 23 // la jambe occupe HIND_X et HIND_X + 1
+// vers le spectateur. La grille ne porte ici que le flanc qui l'encadre ; la cuisse (4 tenons de large), la
+// jambe et le pied sont posés à la main (voir plus bas), calés sur les rangs du corps, sur une échine
+// d'une plate qui court de la hanche au bout du pied.
+const HIND_C = 5 // rang de la hanche
+const HIND_X = 23 // la jambe occupe HIND_X et HIND_X + 1 ; la cuisse, de HIND_X - 1 à HIND_X + 2
 const HIND: [number, number, number, number, number][] = [
-  [-1, 22, 25, -6, -3], // le dessous de la cuisse, qui sort du flanc
-  [0, 22, 25, -7, -3], [0, 21, 21, -5, -3], [0, 26, 26, -5, -3], // la hanche : l'ovale le plus large
-  [1, 22, 22, -6, -3], [1, 25, 25, -6, -3], [1, 21, 21, -4, -3], [1, 26, 26, -4, -3], [1, HIND_X, HIND_X + 1, -3, -3], // les joues
-  [2, HIND_X, HIND_X + 1, -5, -3], [2, 22, 22, -4, -3], [2, 25, 25, -4, -3], // le haut de la cuisse, qui se fond dans la croupe
+  [-1, 22, 23, -6, -3], [-1, 24, 25, -5, -3], // le dessous de la cuisse, qui sort du flanc et la porte
+  [0, 21, 21, -4, -3], [0, 26, 27, -4, -3], [0, 22, 25, -3, -3], // le flanc autour de la hanche
+  [1, 21, 21, -3, -3], [1, 26, 26, -4, -3], [1, 22, 25, -3, -3],
+  [2, 22, 25, -3, -3],
 ] // [rang relatif, x min, x max, y de face, y du fond]
-for (const x of [HIND_X, HIND_X + 1]) for (let y = Y0; y <= -4; y++) put(null, x, y, HIND_C + 1) // la place de la jambe
+for (let x = HIND_X - 1; x <= HIND_X + 2; x++) for (let y = Y0; y <= -4; y++) for (const k of [0, 1, 2]) put(null, x, y, HIND_C + k) // la place de la cuisse
 for (const [k, xa, xb, ya, yb] of HIND)
   for (let x = xa; x <= xb; x++) for (let y = ya; y <= yb; y++) {
     put('hind', x, y, HIND_C + k)
-    if (k === 0 && (x === HIND_X || x === HIND_X + 1) && y <= -4) flat.add(`${x},${y},${HIND_C + k}`) // sous l'échine : des tenons
+    if (k === -1 && y <= -4) flat.add(`${x},${y},${HIND_C + k}`) // sous la cuisse : des tenons
   }
 
 // Croupe et cuisse de la patte dressée : un ovale touffu qui monte de la croupe et s'effile jusqu'au genou,
 // sans marche de plus d'un tenon par rang ; bombé vers le spectateur au milieu (un tenon de moins à deux
-// tenons du bord, deux de moins au bord), plein jusqu'au mur (il porte l'accroche). [rang, x min, x max, y de face au milieu]
-const THIGH: [number, number, number, number][] = [[9, 23, 30, -5], [10, 23, 30, -5], [11, 24, 30, -4], [12, 25, 29, -3]]
+// tenons du bord, deux de moins au bord), penché d'un tenon vers la tête en montant, plein jusqu'au mur (il porte l'accroche). [rang, x min, x max, y de face au milieu]
+const THIGH: [number, number, number, number][] = [[9, 23, 30, -4], [10, 23, 30, -4], [11, 23, 29, -4], [12, 24, 28, -3]]
 for (let c = 9; c < COURSES; c++)
   for (let y = Y0; y <= YB; y++) for (let x = 23; x <= X1; x++) if (get(x, y, c) === 'trunk') put(null, x, y, c)
 for (const [c, xa, xb, yf] of THIGH)
   for (let x = xa; x <= xb; x++) {
     const e = Math.min(x - xa, xb - x) // distance au bord
-    for (let y = yf + Math.max(0, 2 - e); y <= YB; y++) put('hindFar', x, y, c)
+    // Au premier rang, au-dessus de la cuisse de l'autre patte, rien en avant du flanc.
+    const y0 = c === 9 && x <= HIND_X + 2 ? -3 : yf + Math.max(0, 2 - e)
+    for (let y = y0; y <= YB; y++) {
+      put('hindFar', x, y, c)
+      if (y === YB) flat.add(`${x},${y},${c}`) // contre le mur, des briques pleines : pas de pente qui creuse une encoche
+    }
   }
 // La jambe, fine, est posée à la main sur le genou (voir plus bas) : le genou garde ses tenons.
-const KNEE_X = 27, LEG_Y = -2
+const KNEE_X = 26, LEG_Y = -2
 const cut = THIGH[THIGH.length - 1][0] + 1 // premier rang au-dessus du genou
 for (const x of [KNEE_X, KNEE_X + 1]) for (const y of [LEG_Y, LEG_Y + 1]) flat.add(`${x},${y},${cut - 1}`)
 
@@ -574,37 +579,62 @@ b.place('tile_1x3', 'black', [HEAD[0] - 1, NOSE_Y, (NOSE_C + 1) * 3])
 
 // Les griffes s'accrochent sous le bout de la patte, par leurs deux tenons.
 for (const k of claws) b.place('plate_1x2_teeth', CLAW, k.at, k.rot)
-// Les deux pattes arrière partagent le même vocabulaire : une cuisse ovale prise dans la grille, une jambe
-// fine de 2 tenons, un pied clair en « haricot » (une plaque, deux courbes qui tombent en sens opposés).
-// Patte du premier plan : une échine d'une plate court de la cuisse au bout du pied ; dessus, le haut de la
-// cuisse tombe en courbe vers le genou, la jambe s'amincit, puis le pied, à peine plus haut.
-{
-  const z = (HIND_C + 1) * 3 // sur le dessus de la hanche
-  const X = HIND_X
-  b.place('plate_2x8', COAT, [X, -11, z], 90) // l'échine : 4 tenons sur la hanche, 4 en porte-à-faux
-  b.place('plate_2x4', COAT, [X, -7, z + 1], 90) // la cuisse
-  b.place('plate_1x2', COAT, [X, -8, z + 1]) // la jambe
-  b.place('plate_2x4', COAT, [X, -8, z + 2], 90) // verrouille jambe et cuisse
-  b.place('plate_1x2', COAT, [X, -4, z + 2])
-  b.place('curved_2x2', COAT, [X, -7, z + 3], 0) // le haut de la cuisse tombe vers le genou
-  b.place('plate_2x3', LIGHT, [X, -11, z + 1], 90) // le pied
-  for (const dx of [0, 1]) {
-    b.place('curved_2x1', LIGHT, [X + dx, -11, z + 2], 0) // les doigts tombent vers le spectateur
-    b.place('curved_1x1', LIGHT, [X + dx, -9, z + 2], 180) // le talon tombe vers la jambe
-  }
+// Les deux pattes arrière partagent le même vocabulaire : une cuisse ovale qui sort de la croupe, une jambe
+// fine de 2 tenons, des petites pentes 31° qui arrondissent les articulations, et un pied clair en haricot :
+// deux plates de 2 × 3 coiffées d'une petite pente à chaque bout, bombé au milieu.
+const paw = (x: number, y: number, z: number, along: 'x' | 'y') => {
+  const r = along === 'x' ? 0 : 90
+  const at = (k: number): [number, number] => (along === 'x' ? [x + k, y] : [x, y + k])
+  for (let k = 0; k < 2; k++) b.place('plate_2x3', LIGHT, [x, y, z + k], r)
+  b.place('cheese_1x2', LIGHT, [...at(0), z + 2], along === 'x' ? 270 : 0) // le bout des doigts
+  b.place('plate_1x2', LIGHT, [...at(1), z + 2], along === 'x' ? 90 : 0)
+  b.place('tile_1x2', LIGHT, [...at(1), z + 3], along === 'x' ? 90 : 0)
+  b.place('cheese_1x2', LIGHT, [...at(2), z + 2], along === 'x' ? 90 : 180) // le talon
 }
-// Patte dressée : au-dessus du genou, une jambe ronde et fine, en plates rondes 2 × 2 empilées. Elle penche
-// d'un tenon vers la croupe (la jambe), revient d'un tenon vers la tête (le jarret puis le canon), et finit
-// par le pied en haricot, couché vers la tête : la corne droite du croissant.
+// Patte du premier plan : la cuisse, 4 tenons de large, a les coins coupés (un octogone vu de dessus) et
+// un dessus en dôme : une pente vers le genou au milieu, des petites pentes vers les côtés. Une échine
+// d'une plate la traverse et porte la jambe, mince, puis le pied.
 {
-  const LEG: [number, number][] = [[27, 3], [28, 3], [27, 3]] // [x, nombre de plates], du genou au pied
+  const z = HIND_C * 3 // le bas de la hanche
+  const X = HIND_X
+  const sides = (part: string, zz: number) => { for (const x of [X - 1, X + 2]) b.place(part, COAT, [x, -6, zz], 90) }
+  b.place('plate_2x4', COAT, [X, -7, z], 90) // la hanche, sur le flanc
+  sides('plate_1x3', z)
+  b.place('plate_1x2', COAT, [X, -7, z + 1]) // croisées
+  b.place('plate_1x4', COAT, [X - 1, -6, z + 1])
+  b.place('plate_2x4', COAT, [X - 1, -5, z + 1])
+  b.place('plate_2x6', COAT, [X, -11, z + 2], 90) // l'échine, jusqu'au bout du pied
+  b.place('plate_2x2', COAT, [X, -5, z + 2])
+  sides('plate_1x3', z + 2)
+  b.place('brick_2x4', COAT, [X, -7, z + 3], 90) // la cuisse, qui verrouille l'échine
+  sides('brick_1x3', z + 3)
+  b.place('slope_45_2x2', COAT, [X, -7, z + 6], 0) // le dôme tombe vers le genou
+  b.place('tile_1x2', COAT, [X, -6, z + 9]) // lisse le haut de la pente
+  b.place('brick_2x2', COAT, [X, -5, z + 6])
+  for (const [x, r] of [[X - 1, 270], [X + 2, 90]] as const) b.place('cheese_1x1', COAT, [x, -6, z + 6], r) // et sur les côtés
+  b.place('cheese_1x2', COAT, [X - 1, -5, z + 6], 270) // côté ventre ; côté croupe, la cuisse se fond dans la croupe
+  b.place('brick_1x2', COAT, [X + 2, -5, z + 6], 90)
+  b.place('plate_1x2', COAT, [X, -8, z + 3]) // la jambe, un peu plus basse que le pied
+  b.place('plate_1x2', COAT, [X, -8, z + 4])
+  b.place('tile_1x2', COAT, [X, -8, z + 5])
+  paw(X, -11, z + 3, 'y')
+}
+// Patte dressée : au-dessus du genou, une jambe de 2 × 2 en briques lisses ; le jarret pointe d'un tenon vers
+// la croupe, le canon revient, et le pied clair, plus large, déborde vers la tête : la corne droite du croissant.
+{
+  const y = LEG_Y
   let z = cut * 3
-  for (const [x, n] of LEG) for (let k = 0; k < n; k++) b.place('round_plate_2x2', COAT, [x, LEG_Y, z++])
-  b.place('plate_2x4', LIGHT, [25, LEG_Y, z]) // la plante
-  for (const dy of [0, 1]) {
-    b.place('curved_2x1', LIGHT, [25, LEG_Y + dy, z + 1], 270) // les doigts tombent vers la tête
-    b.place('curved_2x1', LIGHT, [27, LEG_Y + dy, z + 1], 90) // le talon tombe vers la croupe
-  }
+  b.place('brick_2x3', COAT, [KNEE_X - 1, y, z]) // le haut de la jambe, sur le genou
+  z += 3
+  b.place('brick_2x2', COAT, [KNEE_X, y, z]) // la jambe
+  for (const dy of [0, 1]) b.place('cheese_1x1', COAT, [KNEE_X - 1, y + dy, z], 270) // l'épaule du genou s'arrondit
+  z += 3
+  b.place('brick_2x3', COAT, [KNEE_X, y, z]) // le jarret, talon vers la croupe
+  z += 3
+  b.place('brick_2x2', COAT, [KNEE_X, y, z]) // le canon
+  for (const dy of [0, 1]) b.place('cheese_1x1', COAT, [KNEE_X + 2, y + dy, z], 90) // le talon s'arrondit
+  z += 3
+  paw(KNEE_X - 1, y, z, 'x')
 }
 
 // Finition : des tuiles lisses sur les tenons restés nus (le ventre, le crâne, les bouts de pattes).
