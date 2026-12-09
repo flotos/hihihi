@@ -435,8 +435,10 @@ for (const s of [-1, 1]) for (const [d, c] of [[3, NOSE_C], [3, NOSE_C + 1], [3,
 // Losange du front, à fleur : un motif de couleur sur la surface, en escalier symétrique. Trois tenons
 // sur tout le rang au-dessus des yeux, un tenon sur le rang du dessus (la pointe, qui suit le recul du
 // crâne), un tenon entre les yeux.
-for (const d of [-1, 0, 1]) paint(HEAD[0] + d, EYE_C + 1, MASK)
-paint(HEAD[0], EYE_C + 2, MASK)
+// Un ton plus clair que le masque du museau : le losange est du poil brun, pas le noir du museau.
+const DIAMOND = 'reddish_brown'
+for (const d of [-1, 0, 1]) paint(HEAD[0] + d, EYE_C + 1, DIAMOND)
+paint(HEAD[0], EYE_C + 2, DIAMOND)
 
 // Yeux mi-clos : deux plates noires sous une paupière fauve, à fleur de la tête.
 const plateColors = new Map<string, string>() // "x,y,z" -> couleur, prioritaire
@@ -447,7 +449,7 @@ for (const e of eyes) if (e.y !== null) for (const k of [0, 1]) plateColors.set(
 // Pointes latérales du losange : une seule plate sombre de plus de chaque côté, au milieu du rang large
 // (largeurs 1, 3, 5, 3, 1 : un losange en escalier). À false, il reste une croix de largeurs 1, 3, 1.
 const DIAMOND_SIDE_POINTS = true
-if (DIAMOND_SIDE_POINTS) for (const s of [-2, 2]) { const y = front(HEAD[0] + s, EYE_C + 1); if (y !== null) plateColors.set(`${HEAD[0] + s},${y},${(EYE_C + 1) * 3 + 1}`, MASK) }
+if (DIAMOND_SIDE_POINTS) for (const s of [-2, 2]) { const y = front(HEAD[0] + s, EYE_C + 1); if (y !== null) plateColors.set(`${HEAD[0] + s},${y},${(EYE_C + 1) * 3 + 1}`, DIAMOND) }
 // Houppe du crâne : une plate de plus dans l'axe, entre les oreilles, deux plates sous leurs pointes.
 for (let y = EAR_Y + 1; y <= 0; y++) plateColors.set(`${HEAD[0]},${y},${(CROWN_C + 1) * 3}`, COAT)
 
@@ -559,7 +561,7 @@ for (const e of ears) {
 // Truffe lisse : une tuile noire en travers du bout du museau.
 b.place('tile_1x3', 'black', [HEAD[0] - 1, NOSE_Y, (NOSE_C + 1) * 3])
 // Rebord du front, au pied de la pointe du losange : une tuile sombre dans l'axe, une fauve de chaque côté.
-b.place('tile_1x1', MASK, [HEAD[0], FACE_Y, (EYE_C + 2) * 3])
+b.place('tile_1x1', DIAMOND, [HEAD[0], FACE_Y, (EYE_C + 2) * 3])
 for (const d of [-1, 1]) b.place('tile_1x1', COAT, [HEAD[0] + d, FACE_Y, (EYE_C + 2) * 3])
 
 // Les griffes s'accrochent sous le bout de la patte, par leurs deux tenons.
