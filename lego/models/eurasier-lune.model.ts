@@ -76,10 +76,10 @@ const polar = (x: number, u: number) => ({
 // L'ordre compte : la première forme qui contient un point lui donne sa région.
 // Tête, corne gauche : sur le dos, elle tourne la tête vers le spectateur. On
 // la voit donc de face, droite, le museau en avant du mur.
-const HEAD: P = [7, -1.8, 22.6]
+const HEAD: P = [7, -1.8, 21.4]
 shapes.push({ region: 'head', inside: ([x, y, u]) => ((x - HEAD[0]) / 4.4) ** 2 + ((y - HEAD[1]) / 4.0) ** 2 + ((u - HEAD[2]) / 3.7) ** 2 <= 1 })
 // Joues : le poil des bajoues élargit le bas de la face et la fond dans la collerette.
-shapes.push({ region: 'head', inside: ([x, y, u]) => ((x - HEAD[0]) / 5.4) ** 2 + ((y + 1.6) / 3.4) ** 2 + ((u - 19.2) / 3.0) ** 2 <= 1 })
+shapes.push({ region: 'head', inside: ([x, y, u]) => ((x - HEAD[0]) / 5.4) ** 2 + ((y + 1.6) / 3.4) ** 2 + ((u - (HEAD[2] - 3.4)) / 3.0) ** 2 <= 1 })
 // Les pattes avant et la patte arrière du premier plan sont posées à la main plus bas.
 // L'autre patte arrière, dressée : c'est la corne droite du croissant. La cuisse ici ; le jarret et
 // le pied sont posés à la main plus bas.
@@ -148,13 +148,14 @@ for (const { leg, paw, y0, ys, rows } of LEGS) {
   claws.push({ at: [xb, y0, c * 3 - 1], rot: 90 }) // sous le bout des doigts, pointes en avant
 }
 
-// Patte arrière du premier plan, posée à la main : tendue vers le spectateur, elle monte d'un tenon
-// par rang (encorbellement à 45°) et découvre le ventre. Chaque rang recouvre le précédent de trois
-// tenons : la cuisse, large de quatre, puis le canon et le pied, larges de deux.
+// Patte arrière du premier plan, posée à la main : la chienne est sur le dos, la patte part de la
+// hanche droit vers le spectateur, comme le museau. Elle avance de deux tenons par rang (chaque rang
+// recouvre le précédent de deux tenons) : la cuisse, large de quatre, le canon, de trois, puis le pied,
+// long de quatre tenons et large de deux.
 const HIND_C = 8 // rang de la hanche
-const HIND: [number, number, number, number][] = [[0, 22, 25, -6], [1, 23, 24, -7], [2, 23, 24, -8], [3, 23, 24, -8]] // [rang, x min, x max, y de face]
+const HIND: [number, number, number, number][] = [[0, 22, 25, -6], [1, 23, 25, -8], [2, 23, 24, -10]] // [rang, x min, x max, y de face]
 for (const [k, xa, xb, yf] of HIND)
-  for (let x = xa; x <= xb; x++) for (let y = yf; y <= yf + (k === 3 ? 2 : 3); y++) put(k >= 3 || (k === 2 && y <= yf + 1) ? 'pawHind' : 'hind', x, y, HIND_C + k)
+  for (let x = xa; x <= xb; x++) for (let y = yf; y <= yf + 3; y++) put(k === HIND.length - 1 ? 'pawHind' : 'hind', x, y, HIND_C + k)
 
 // Jarret et pied de la patte dressée, posés à la main : [rang, x min, x max]. Le canon repart vers
 // l'intérieur au-dessus du talon, qui pointe à droite.
@@ -319,7 +320,7 @@ for (let y = NOSE_Y - 1; y <= NOSE_Y + 2; y++) plateColors.set(`${HEAD[0]},${y},
 // par-dessus sont poussées vers le haut par la cordelette : la charge passe en
 // compression dans toute la masse au lieu de tirer sur deux tenons.
 const HOOK = 'reddish_brown' // couleur à part : la brique à trou ne doit fusionner avec aucune voisine
-const hooks = [{ x: HEAD[0], c: courseAt(20.9) }, { x: Math.round(25 * S), c: courseAt(12.0) }]
+const hooks = [{ x: HEAD[0], c: courseAt(HEAD[2] - 1.7) }, { x: Math.round(25 * S), c: courseAt(12.0) }]
 for (const h of hooks) {
   for (const y of [YB - 1, YB]) {
     if (!get(h.x, y, h.c) || !get(h.x, y, h.c + 1) || !get(h.x, y, h.c - 1)) throw new Error(`accroche hors de la masse en ${h.x},${y},${h.c}`)
