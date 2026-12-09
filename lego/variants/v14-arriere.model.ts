@@ -165,9 +165,9 @@ const HIND: [number, number, number, number][] = [[0, 22, 25, -6], [1, 23, 24, -
 for (const [k, xa, xb, yf] of HIND)
   for (let x = xa; x <= xb; x++) for (let y = yf; y <= yf + 3; y++) put(k === HIND.length - 1 ? 'pawHind' : 'hind', x, y, HIND_C + k)
 
-// Croupe et cuisse de la patte dressée, posées à la main : un seul volume lisse, bombé d'un tenon vers le
-// spectateur au milieu, plein jusqu'au mur (il porte l'accroche). [rang, x min, x max, y de face]
-const THIGH: [number, number, number, number][] = [[9, 24, 30, -4], [10, 24, 29, -4], [11, 26, 29, -3]]
+// Croupe, posée à la main : un volume lisse et bas, plein jusqu'au mur (il porte l'accroche), d'où sort la
+// patte arrière du fond. [rang, x min, x max, y de face]
+const THIGH: [number, number, number, number][] = [[9, 24, 30, -4], [10, 24, 29, -4]]
 for (let c = 9; c < COURSES; c++)
   for (let y = Y0; y <= YB; y++) for (let x = 24; x <= X1; x++) if (get(x, y, c) === 'trunk') put(null, x, y, c)
 for (const [c, xa, xb, yf] of THIGH)
@@ -202,25 +202,22 @@ for (let c = 0; c <= 9; c++)
     if (!inPlume(x, c) && (inPlume(x - 1, c) || inPlume(x + 1, c) || inPlume(x, c - 1) || inPlume(x, c + 1)))
       for (let y = Y0; y < -4; y++) if (get(x, y, c) === 'trunk') put(null, x, y, c)
 
-// Bas de la patte dressée, posé à la main : au-dessus de la cuisse touffue, la patte devient mince et reste
-// droite, d'un seul axe. La jambe (3 tenons), le jarret sur un seul rang, dont le talon pointe vers
-// l'extérieur, puis un canon de 2 × 2 et, dans son prolongement, le pied, de même largeur, un peu plus clair.
-// Le bout arrondi (une pente 2×2 qui tombe vers l'extérieur) est posé après le sculpt, en HIND_TIP.
+// Patte arrière du fond, posée à la main : elle ne se dresse plus, elle part de la croupe vers le
+// spectateur en montant d'un rang à chaque pas, plus relevée que celle du premier plan. La cuisse (3 tenons
+// de large) sort de la face de la croupe ; le jarret, sur un seul rang, a le talon qui pointe vers
+// l'extérieur ; le canon et le pied font 2 tenons de large, le pied un peu plus clair, tourné vers le
+// spectateur. Chaque rang recouvre le précédent d'au moins 2 tenons en profondeur.
 // [rang, x min, x max, y de face, y du fond, région]
-const cut = courseAt(16.4)
-for (let c = cut; c < COURSES; c++)
-  for (let y = Y0; y <= YB; y++) for (let x = 20; x <= X1; x++) if (get(x, y, c) === 'hindFar') put(null, x, y, c)
-const HOCK: [number, number, number, number, number, Region][] = [
-  [cut, 27, 29, -2, 0, 'hindFar'], // la jambe
-  [cut + 1, 28, 30, -1, 0, 'hindFar'], // le jarret : le talon pointe vers l'extérieur
-  [cut + 2, 28, 29, -1, 0, 'hindFar'], [cut + 3, 28, 29, -1, 0, 'hindFar'], [cut + 4, 28, 29, -1, 0, 'hindFar'], // le canon : briques pleines
-  [cut + 5, 28, 29, -1, 0, 'pawHindFar'], // le pied
+const HIND_FAR: [number, number, number, number, number, Region][] = [
+  [10, 27, 29, -6, -2, 'hind'], // la cuisse
+  [11, 28, 29, -8, -5, 'hind'], [11, 30, 30, -5, -5, 'hind'], // le jarret : le talon, un petit bloc à l'arrière, pointe vers l'extérieur
+  [12, 28, 29, -9, -6, 'hind'], // le canon
+  [13, 28, 29, -10, -8, 'pawHind'], // le pied
 ]
-for (const [c, xa, xb, ya, yb, r] of HOCK) for (let x = xa; x <= xb; x++) for (let y = ya; y <= yb; y++) {
+for (const [c, xa, xb, ya, yb, r] of HIND_FAR) for (let x = xa; x <= xb; x++) for (let y = ya; y <= yb; y++) {
   put(r, x, y, c)
-  if (c >= cut + 2) flat.add(`${x},${y},${c}`) // pas de pente sur le canon ni le pied : ils gardent leurs 2 tenons de large
+  if (c >= 12) flat.add(`${x},${y},${c}`) // canon et pied en briques pleines, qui se recouvrent : pas de pente
 }
-const HIND_TIP: [number, number, number] = [28, -1, (cut + 6) * 3] // le bout du pied : [x, y, z] de la pente 2×2
 
 // Pas de créneaux sur le corps : une cellule seule sur son rang (ni voisine à gauche ni à droite) et
 // sans rien dessus ferait une dent d'un tenon sur la ligne du ventre ou du dos.
@@ -503,7 +500,7 @@ for (const k of claws) {
 // Petite croix sous la queue (gag de dessin animé) : un motif brun, à fleur de la croupe, juste au-dessus de
 // la racine de la queue. 'A' : un « + » (barre de 3 tenons sur 1 plate, 1 plate dessus et dessous) ;
 // 'B' : un « × » en pixels d'1 tenon × 1 plate ; 'C' : un « × » en pixels d'1 tenon × 2 plates ; null : pas de croix.
-const BUTT_CROSS: 'A' | 'B' | 'C' | null = 'A'
+const BUTT_CROSS: 'A' | 'B' | 'C' | null = 'C'
 const BUTT = { x: 27, y: -4, z: BUTT_CROSS === 'C' ? 24 : 27 } // centre en x, rangée de face, plate du bas du motif
 if (BUTT_CROSS) {
   const u = BUTT_CROSS === 'C' ? 2 : 1 // hauteur d'un pixel, en plates
@@ -575,9 +572,6 @@ b.place('tile_1x3', 'black', [HEAD[0] - 1, NOSE_Y, (NOSE_C + 1) * 3])
 
 // Les griffes s'accrochent sous le bout de la patte, par leurs deux tenons.
 for (const k of claws) b.place('plate_1x2_teeth', CLAW, k.at, k.rot)
-
-// Bout arrondi de la patte arrière dressée : une pente 2×2 sable qui tombe vers l'extérieur du croissant.
-b.place('slope_45_2x2', LIGHT, HIND_TIP, 90)
 
 // Finition : des tuiles lisses sur les tenons restés nus (le ventre, le crâne, les bouts de pattes).
 b.tileStuds((x, y, z) => !(x === HEAD[0] && y === NOSE_Y - 1 && z === NOSE_C * 3 + 1)) // pas sur le bout de la langue, qui reste fine
