@@ -169,7 +169,7 @@ const HIND: [number, number, number, number, number][] = [
   [0, HIND_X, HIND_X + 1, -7, -3], [0, 22, 22, -6, -3], [0, 25, 25, -6, -3], // le dessous, qui porte le canon
   [1, 22, 22, -6, -3], [1, 25, 25, -6, -4], [1, 21, 21, -5, -4], [1, 26, 26, -5, -5],
   [2, 22, 22, -6, -3], [2, 25, 25, -6, -4], [2, 21, 21, -5, -4], [2, 26, 26, -5, -5], // pleins jusqu'au flanc : rien ne pend au rang du dessus
-  [3, HIND_X, HIND_X + 1, -4, -3], [3, 22, 22, -5, -3], [3, 25, 25, -5, -3], // le dessus ; au milieu, une pente posée à la main retombe sur le canon
+  [3, HIND_X, HIND_X + 1, -3, -3], [3, 22, 22, -5, -3], [3, 25, 25, -5, -3], // le dessus ; au milieu, une pente posée à la main retombe sur la jambe
   [1, HIND_X, HIND_X + 1, -4, -4], [2, HIND_X, HIND_X + 1, -4, -4], // le raccord du canon au flanc
 ] // [rang, x min, x max, y de face, y du fond]
 for (const [k, xa, xb, ya, yb] of HIND)
@@ -590,51 +590,54 @@ b.place('tile_1x3', 'black', [HEAD[0] - 1, NOSE_Y, (NOSE_C + 1) * 3])
 
 // Les griffes s'accrochent sous le bout de la patte, par leurs deux tenons.
 for (const k of claws) b.place('plate_1x2_teeth', CLAW, k.at, k.rot)
-// Jambe et pied de la patte arrière du premier plan, en pièces arrondies : une échine d'une plate qui
-// s'accroche sur la cuisse, une jambe épaisse d'une brique dont le dessus tombe en courbe vers le
-// spectateur (la cheville est fine), puis le pied, plus clair, dont les deux doigts tombent vers l'avant.
+// Jambe et pied de la patte arrière du premier plan : elle sort du milieu de la cuisse et monte en biais vers
+// le spectateur, d'un tenon en avant par rang (environ 50°). Chaque rang est une pente inversée qui porte le
+// suivant en porte-à-faux, et une pente, derrière, qui la lie au rang du dessous : le dessous et le dessus de
+// la jambe sont lisses. Le pied, plus clair, est dans son axe, les deux doigts tombant vers l'avant.
 {
-  const z = (HIND_C + 1) * 3 // sur le dessous de la cuisse
-  b.place('plate_2x6', COAT, [HIND_X, -11, z], 90) // l'échine : 4 tenons sur la cuisse, 4 en porte-à-faux
-  b.place('plate_1x2', COAT, [HIND_X, -5, z])
-  b.place('brick_2x4', COAT, [HIND_X, -8, z + 1], 90) // la jambe, qui verrouille l'échine
-  b.place('plate_2x2', COAT, [HIND_X, -6, z + 4])
-  b.place('slope_45_2x2', COAT, [HIND_X, -6, z + 5], 0) // le poil de la cuisse retombe sur la jambe
-  b.place('curved_2x2', COAT, [HIND_X, -8, z + 4], 0) // le dessus tombe vers la cheville
-  b.place('plate_2x3', LIGHT, [HIND_X, -11, z + 1], 90) // le pied
-  for (const dx of [0, 1]) b.place('curved_2x1', LIGHT, [HIND_X + dx, -11, z + 2], 0) // les deux doigts
-  b.place('plate_1x2', LIGHT, [HIND_X, -9, z + 2])
-  b.place('tile_1x2', LIGHT, [HIND_X, -9, z + 3]) // le dessus du pied
+  const X = HIND_X
+  let z = (HIND_C + 1) * 3 // sur le dessous de la cuisse
+  b.place('brick_2x3', COAT, [X, -7, z], 90) // la racine, noyée dans la cuisse
+  z += 3
+  b.place('slope_45_2x2_inv', COAT, [X, -8, z], 0)
+  b.place('brick_2x2', COAT, [X, -6, z])
+  z += 3
+  b.place('slope_45_2x2_inv', COAT, [X, -9, z], 0)
+  b.place('slope_45_2x2', COAT, [X, -7, z], 180)
+  b.place('slope_45_2x2', COAT, [X, -5, z], 0) // le poil de la cuisse retombe vers la jambe
+  z += 3
+  b.place('slope_45_2x2_inv', COAT, [X, -10, z], 0)
+  b.place('slope_45_2x2', COAT, [X, -8, z], 180)
+  z += 3
+  b.place('plate_2x3', LIGHT, [X, -11, z], 90) // le pied
+  for (const dx of [0, 1]) b.place('curved_2x1', LIGHT, [X + dx, -11, z + 1], 0) // les deux doigts
+  b.place('plate_1x2', LIGHT, [X, -9, z + 1])
+  b.place('tile_1x2', LIGHT, [X, -9, z + 2]) // le dessus du pied
 }
 
 // Finition : des tuiles lisses sur les tenons restés nus (le ventre, le crâne, les bouts de pattes).
-// Pied clair en haricot de la patte dressée : deux plates de 2 × 3 coiffées d'une petite pente à chaque bout,
-// bombé au milieu.
-const paw = (x: number, y: number, z: number, along: 'x' | 'y') => {
-  const r = along === 'x' ? 0 : 90
-  const at = (k: number): [number, number] => (along === 'x' ? [x + k, y] : [x, y + k])
-  for (let k = 0; k < 2; k++) b.place('plate_2x3', LIGHT, [x, y, z + k], r)
-  b.place('cheese_1x2', LIGHT, [...at(0), z + 2], along === 'x' ? 270 : 0) // le bout des doigts
-  b.place('plate_1x2', LIGHT, [...at(1), z + 2], along === 'x' ? 90 : 0)
-  b.place('tile_1x2', LIGHT, [...at(1), z + 3], along === 'x' ? 90 : 0)
-  b.place('cheese_1x2', LIGHT, [...at(2), z + 2], along === 'x' ? 90 : 180) // le talon
-}
-// Patte dressée : au-dessus du genou, une jambe de 2 × 2 en briques lisses ; le jarret pointe d'un tenon vers
-// la croupe, le canon revient, et le pied clair, plus large, déborde vers la tête : la corne droite du croissant.
+// Patte dressée : au-dessus du genou, une jambe de 2 × 2 en briques lisses. Elle est cambrée vers la tête : le
+// genou déborde d'un tenon vers la croupe, le jarret bombe d'un tenon vers la tête, et le pied clair, plus
+// large, déborde vers la croupe, les doigts vers l'extérieur du croissant.
 {
   const y = LEG_Y
   let z = cut * 3
-  b.place('brick_2x3', COAT, [KNEE_X - 1, y, z]) // le haut de la jambe, sur le genou
+  b.place('brick_2x3', COAT, [KNEE_X, y, z]) // le haut de la jambe, sur le genou
   z += 3
   b.place('brick_2x2', COAT, [KNEE_X, y, z]) // la jambe
-  for (const dy of [0, 1]) b.place('cheese_1x1', COAT, [KNEE_X - 1, y + dy, z], 270) // l'épaule du genou s'arrondit
+  for (const dy of [0, 1]) b.place('cheese_1x1', COAT, [KNEE_X + 2, y + dy, z], 90) // l'épaule du genou s'arrondit
   z += 3
-  b.place('brick_2x3', COAT, [KNEE_X, y, z]) // le jarret, talon vers la croupe
+  b.place('brick_2x3', COAT, [KNEE_X - 1, y, z]) // le jarret, bombé vers la tête
   z += 3
   b.place('brick_2x2', COAT, [KNEE_X, y, z]) // le canon
-  for (const dy of [0, 1]) b.place('cheese_1x1', COAT, [KNEE_X + 2, y + dy, z], 90) // le talon s'arrondit
+  for (const dy of [0, 1]) b.place('cheese_1x1', COAT, [KNEE_X - 1, y + dy, z], 270) // le jarret s'arrondit
   z += 3
-  paw(KNEE_X - 1, y, z, 'x')
+  // Le pied, en haricot : deux plates de 2 × 3 coiffées d'une petite pente à chaque bout, bombé au milieu.
+  for (const k of [0, 1]) b.place('plate_2x3', LIGHT, [KNEE_X, y, z + k])
+  b.place('cheese_1x2', LIGHT, [KNEE_X, y, z + 2], 270) // le talon
+  b.place('plate_1x2', LIGHT, [KNEE_X + 1, y, z + 2], 90)
+  b.place('tile_1x2', LIGHT, [KNEE_X + 1, y, z + 3], 90)
+  b.place('cheese_1x2', LIGHT, [KNEE_X + 2, y, z + 2], 90) // le bout des doigts
 }
 // Bord du ventre entre les pattes : un pan en pente continu, coiffé de tuiles à fleur du dessus.
 b.place('slope_45_2x2', CREAM, [BELLY.x0, BELLY.y, BELLY.c * 3], 0)
