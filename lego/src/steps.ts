@@ -1,0 +1,350 @@
+// Étapes de notice : une croissance gloutonne sur le graphe des tenons.
+// Une étape n'est pas une couche : c'est un petit lot de pièces voisines, chacune pressée sur ce
+// qui est déjà monté. Synthèse et sources : reports/Étapes de notice LEGO.md.
+import { findPart, footprint, studCells, underCells } from './catalog.ts'
+import type { Model, Placement } from './model.ts'
+
+export interface StepOptions {
+  /** Nombre maximal de pièces par étape (défaut 10). La première étape n'en prend jamais plus de 3. */
+  maxParts?: number
+  /** Nombre maximal de références différentes (pièce + couleur) par étape (défaut 5). */
+  maxKinds?: number
+  /** Écart maximal, en tenons, entre une pièce et le reste de son étape (défaut 3). */
+  maxGap?: number
+}
+
+/** Emprise au sol : [x min, y min, x max, y max], bornes comprises. */
+type Box = readonly [number, number, number, number]
+const gap = (a: Box, b: Box) => Math.max(a[0] - b[2], b[0] - a[2], a[1] - b[3], b[1] - a[3], 0)
+const union = (a: Box, b: Box): Box => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]
+const key = (x: number, y: number, z: number) => `${x},${y},${z}`
+
+interface Graph {
+  P: Placement[]
+  /** Pièces sur lesquelles la pièce s'emboîte (dessous) et pièces emboîtées sur elle (dessus). */
+  lower: number[][]
+  upper: number[][]
+  /** Nombre de paires tenon/creux engagées avec chaque voisine, dans les deux sens. */
+  pairs: Map<number, number>[]
+  /** Voisines par les tenons, dessous et dessus confondus. */
+  adj: number[][]
+  /** Pièces plus basses dans la colonne de l'emprise, hors pièces accrochées par-dessous. */
+  cover: number[][]
+  box: Box[]
+  /** Surface de l'emprise, en tenons. */
+  area: number[]
+  /** Niveau du sol : le z le plus bas, hors pièces suspendues sous le modèle (z < 0). */
+  ground: number
+  /** Sans étape imposée. */
+  free: boolean[]
+  /** Accrochée par-dessous : aucune chaîne de tenons ne la fait reposer sur le sol. */
+  hangs: boolean[]
+}
+
+function studGraph(model: Model): Graph {
+  const P = model.placements
+  const parts = P.map((p) => findPart(p.part))
+  const studs = new Map<string, number>()
+  P.forEach((p, i) => {
+    const part = parts[i]
+    if (part) for (const [a, b] of studCells(part, p.rot)) studs.set(key(p.x + a, p.y + b, p.z + part.h), i)
+  })
+  const lower = P.map(() => new Set<number>())
+  const upper = P.map(() => new Set<number>())
+  const pairs = P.map(() => new Map<number, number>())
+  P.forEach((p, i) => {
+    const part = parts[i]
+    if (!part) return
+    for (const [dx, dy] of underCells(part, p.rot)) {
+      const u = studs.get(key(p.x + dx, p.y + dy, p.z))
+      if (u === undefined || u === i) continue
+      lower[i].add(u)
+      upper[u].add(i)
+      pairs[i].set(u, (pairs[i].get(u) ?? 0) + 1)
+      pairs[u].set(i, (pairs[u].get(i) ?? 0) + 1)
+    }
+  })
+  const box = P.map((p, i): Box => {
+    const fp = parts[i] ? footprint(parts[i]!, p.rot) : { w: 1, d: 1 }
+    return [p.x, p.y, p.x + fp.w - 1, p.y + fp.d - 1]
+  })
+  const free = P.map((p) => p.step === undefined)
+  const levels = (keep: (p: Placement, i: number) => boolean) => P.filter(keep).map((p) => p.z)
+  const candidates = [levels((p, i) => free[i] && p.z >= 0), levels((p) => p.z >= 0), levels(() => true)]
+  const ground = Math.min(...(candidates.find((l) => l.length) ?? [0]))
+
+  // Repose sur le sol : atteinte depuis une pièce au sol en ne montant que de tenon en creux.
+  const rooted = P.map((p, i) => free[i] && p.z === ground)
+  const stack = rooted.flatMap((r, i) => (r ? [i] : []))
+  while (stack.length)
+    for (const n of upper[stack.pop()!]) if (free[n] && !rooted[n]) { rooted[n] = true; stack.push(n) }
+  const hangs = P.map((_, i) => free[i] && !rooted[i])
+
+  const columns = new Map<string, number[]>()
+  const cells = (i: number, visit: (k: string) => void) => {
+    for (let x = box[i][0]; x <= box[i][2]; x++) for (let y = box[i][1]; y <= box[i][3]; y++) visit(`${x},${y}`)
+  }
+  P.forEach((_, i) => {
+    if (free[i] && !hangs[i]) cells(i, (k) => (columns.get(k) ?? columns.set(k, []).get(k)!).push(i))
+  })
+  const cover = P.map((p, i) => {
+    const below = new Set<number>()
+    if (free[i]) cells(i, (k) => { for (const c of columns.get(k) ?? []) if (P[c].z < p.z) below.add(c) })
+    return [...below]
+  })
+  return {
+    P, pairs, cover, box, ground, free, hangs,
+    lower: lower.map((s) => [...s]),
+    upper: upper.map((s) => [...s]),
+    adj: pairs.map((m) => [...m.keys()]),
+    area: box.map((b) => (b[2] - b[0] + 1) * (b[3] - b[1] + 1)),
+  }
+}
+
+/** Rang d'une pièce candidate : 0 = pas encore posable, puis par ordre de préférence. */
+const HANGING = 1 // accrochée sous une pièce posée : avec elle, ou juste après
+const LINKED = 2 // tenue par un tenon de ce qui est déjà monté
+const LOOSE = 3 // posée au sol, encore reliée à rien
+type Rule = { rank: (i: number, step: Set<number>) => number; live: (i: number) => boolean }
+
+function plan(g: Graph, opts: StepOptions): { steps: number[][]; forced: Set<number> } {
+  const { maxParts = 10, maxKinds = 5, maxGap = 3 } = opts
+  const { P, box } = g
+  const kind = (i: number) => `${P[i].part}|${P[i].color}`
+  /** Posé avant l'étape en cours. */
+  const placed = new Set<number>()
+  const steps: number[][] = []
+  let last: Box | null = null
+  /** Pièces plus basses dans la colonne et pas encore posées : tant qu'il en reste, la pièce attend. */
+  const blockers = g.cover.map((list) => list.length)
+  const above: number[][] = P.map(() => [])
+  g.cover.forEach((list, i) => { for (const c of list) above[c].push(i) })
+  // À égalité : la plus à gauche, puis la plus au fond (la façade des rendus est du côté y min).
+  const leftmost = (a: number, b: number) => P[a].x - P[b].x || P[b].y - P[a].y || P[a].z - P[b].z || a - b
+
+  /** Compose une étape parmi `pending` : une première pièce, puis ses voisines, sous les plafonds. */
+  const compose = (pending: Set<number>, rule: Rule): boolean => {
+    const step = new Set<number>()
+    const ranks = new Map<number, number>()
+    for (const i of pending) {
+      const r = rule.rank(i, step)
+      if (r) ranks.set(i, r)
+    }
+    if (!ranks.size) return false
+    // Première pièce : près de l'étape précédente et bas, deux tenons d'écart valant un rang de hauteur.
+    const lowest = Math.min(...[...ranks.keys()].map((i) => P[i].z))
+    const cost = (i: number) => (ranks.get(i) === HANGING ? -1 : (last ? gap(box[i], last) : 0) + (2 * (P[i].z - lowest)) / 3)
+    const seed = [...ranks.keys()].reduce((a, b) => (cost(b) - cost(a) || leftmost(b, a)) < 0 ? b : a)
+    let around = box[seed]
+    const kinds = new Set<string>()
+    const add = (i: number) => {
+      step.add(i)
+      ranks.delete(i)
+      kinds.add(kind(i))
+      around = union(around, box[i])
+    }
+    add(seed)
+    const cap = steps.length ? maxParts : Math.min(3, maxParts) // fondation : trois pièces au plus
+    while (step.size < cap) {
+      for (const i of pending) {
+        if (step.has(i) || ranks.has(i) || !rule.live(i)) continue
+        const r = rule.rank(i, step)
+        if (r) ranks.set(i, r)
+      }
+      let next = -1
+      let best = [0, 0]
+      for (const [i, r] of ranks) {
+        if (!kinds.has(kind(i)) && kinds.size >= maxKinds) continue
+        const d = gap(box[i], around)
+        if (d > maxGap) continue
+        if (next < 0 || (r - best[0] || d - best[1] || P[i].z - P[next].z || leftmost(i, next)) < 0) { next = i; best = [r, d] }
+      }
+      if (next < 0) break
+      add(next)
+    }
+    for (const i of step) {
+      placed.add(i)
+      pending.delete(i)
+      for (const a of above[i]) blockers[a]--
+    }
+    steps.push([...step])
+    last = around
+    return true
+  }
+
+  // Pièces sans étape imposée : rien ne s'empile dans une même étape, rien ne se glisse sous du posé.
+  const strict: Rule = {
+    live: (i) => g.hangs[i],
+    rank: (i, step) => {
+      if (blockers[i]) return 0
+      if (g.hangs[i]) return g.adj[i].some((n) => placed.has(n) || step.has(n)) ? HANGING : 0
+      if (g.lower[i].some((n) => placed.has(n))) return LINKED
+      return P[i].z === g.ground ? LOOSE : 0
+    },
+  }
+  // Repli (modèle à corriger) : une accroche dans n'importe quel sens, sans regarder ce qui couvre.
+  const anyLink: Rule = { live: () => false, rank: (i) => (g.adj[i].some((n) => placed.has(n)) ? LINKED : 0) }
+  // Étapes imposées (accessoire suspendu) : un sous-ensemble qui se monte de proche en proche.
+  const chained: Rule = { live: () => true, rank: (i, step) => (g.adj[i].some((n) => placed.has(n) || step.has(n)) ? LINKED : 0) }
+
+  const forced = new Set<number>()
+  const pending = new Set(P.flatMap((_, i) => (g.free[i] ? [i] : [])))
+  while (pending.size) {
+    if (compose(pending, strict)) continue
+    if (!compose(pending, anyLink)) break
+    for (const i of steps[steps.length - 1]) forced.add(i)
+  }
+  const imposed = new Map<number, number[]>()
+  P.forEach((p, i) => {
+    if (p.step !== undefined) (imposed.get(p.step) ?? imposed.set(p.step, []).get(p.step)!).push(i)
+  })
+  for (const [, list] of [...imposed].sort((a, b) => a[0] - b[0])) {
+    for (const i of list) pending.add(i)
+    while (compose(pending, chained)) for (const i of steps[steps.length - 1]) if (g.free[i]) forced.add(i)
+  }
+  // Ce qui n'est relié à rien (modèle invalide) part dans une dernière étape.
+  if (pending.size) {
+    for (const i of pending) forced.add(i)
+    steps.push([...pending])
+  }
+  return { steps, forced }
+}
+
+const inOrder = (a: Placement, b: Placement) => a.z - b.z || a.y - b.y || a.x - b.x
+
+/**
+ * Découpe le montage en étapes de notice. Une étape n'est pas une couche : c'est une poignée de
+ * pièces voisines (dix au plus, de cinq références au plus, trois pour la première) que l'on presse
+ * sur ce qui est déjà monté.
+ *
+ * - Une pièce entre dans une étape si elle est au sol ou si une pièce posée AVANT l'étape la porte
+ *   par un tenon, et si tout ce qui se trouve plus bas dans sa colonne est déjà posé : une étape
+ *   n'empile jamais deux de ses pièces, et rien ne se glisse sous une pièce déjà posée.
+ * - Une pièce accrochée par-dessous (une griffe sous une patte) entre avec la pièce qui la tient,
+ *   ou juste après.
+ * - Chaque étape commence près de la précédente, au plus bas, puis grossit de proche en proche en
+ *   préférant les pièces tenues par un tenon aux pièces simplement posées au sol.
+ * - Les pièces à étape imposée (`step`, un accessoire suspendu) viennent après toutes les autres.
+ */
+export function buildSteps(model: Model, opts: StepOptions = {}): Placement[][] {
+  const g = studGraph(model)
+  return plan(g, opts).steps.map((step) => step.map((i) => g.P[i]).sort(inOrder))
+}
+
+export interface StepNote {
+  /** Numéro de l'étape, à partir de 1. */
+  step: number
+  placement: Placement
+}
+
+export interface StepReport {
+  steps: number
+  parts: number
+  /** Pièces par étape : moyenne, maximum, et taille de la première étape (la fondation). */
+  mean: number
+  max: number
+  first: number
+  /** Pièces qu'aucun tenon ne reliait à ce qui était posé à la fin de leur étape. */
+  loose: number
+  /** Pièces de plus d'un tenon tenues par un seul tenon à la fin de leur étape. */
+  singleStud: number
+  /** Pièces accrochées par-dessous : elles ne reposent sur rien et se clipsent sous une autre. */
+  hanging: Placement[]
+  /** Pièces qu'aucun ordre propre n'a pu placer (accroche forcée ou dernière étape fourre-tout). */
+  forced: number
+  /** Niveau du sol (z) : une pièce libre n'est attendue qu'à ce niveau. */
+  ground: number
+  looseParts: StepNote[]
+  singleStudParts: StepNote[]
+}
+
+function measure(g: Graph, steps: number[][], forced = 0): StepReport {
+  const placed = new Set<number>()
+  const looseParts: StepNote[] = []
+  const singleStudParts: StepNote[] = []
+  steps.forEach((step, s) => {
+    for (const i of step) placed.add(i)
+    for (const i of [...step].sort((a, b) => inOrder(g.P[a], g.P[b]))) {
+      // Tenons engagés avec ce qui est posé ; une pièce pendue sous elle ne la tient pas.
+      let engaged = 0
+      for (const [n, count] of g.pairs[i]) if (placed.has(n) && (g.hangs[i] || !g.hangs[n])) engaged += count
+      if (engaged === 0) looseParts.push({ step: s + 1, placement: g.P[i] })
+      else if (engaged === 1 && g.area[i] > 1) singleStudParts.push({ step: s + 1, placement: g.P[i] })
+    }
+  })
+  const parts = g.P.length
+  return {
+    steps: steps.length,
+    parts,
+    mean: steps.length ? Math.round((parts / steps.length) * 10) / 10 : 0,
+    max: Math.max(0, ...steps.map((s) => s.length)),
+    first: steps[0]?.length ?? 0,
+    loose: looseParts.length,
+    singleStud: singleStudParts.length,
+    hanging: g.P.filter((_, i) => g.hangs[i]),
+    forced,
+    ground: g.ground,
+    looseParts,
+    singleStudParts,
+  }
+}
+
+/** Bilan des étapes produites par `buildSteps` : taille des étapes et qualité des accroches. */
+export function stepReport(model: Model, opts: StepOptions = {}): StepReport {
+  const g = studGraph(model)
+  const { steps, forced } = plan(g, opts)
+  return measure(g, steps, forced.size)
+}
+
+/** Même bilan pour un découpage fourni (les pièces sont celles de `model.placements`). */
+export function measureSteps(model: Model, steps: Placement[][]): StepReport {
+  const g = studGraph(model)
+  const index = new Map(g.P.map((p, i) => [p, i]))
+  return measure(g, steps.map((step) => step.flatMap((p) => index.get(p) ?? [])))
+}
+
+const where = (p: Placement) => `${p.part} ${p.color} en [${p.x},${p.y},${p.z}]`
+const sample = (notes: StepNote[], max = 4) =>
+  notes.slice(0, max).map((n) => `étape ${n.step}, ${where(n.placement)}`).join(' ; ') + (notes.length > max ? ` … (+${notes.length - max})` : '')
+
+/** Bilan lisible, dans le style de `brick check`. */
+export function formatStepReport(r: StepReport): string {
+  const lines = [
+    `ÉTAPES — ${r.parts} pièces en ${r.steps} étapes : ${r.mean} pièces par étape en moyenne, ${r.max} au plus, ${r.first} pour la première`,
+  ]
+  if (r.forced)
+    lines.push(
+      `ERREUR [no-order] ${r.forced} pièce(s) sans ordre de montage propre : il a fallu les glisser sous une pièce déjà posée, ou rien ne les relie au reste. C'est le modèle qu'il faut corriger (voir \`brick check\`).`,
+    )
+  const high = r.looseParts.filter((n) => n.placement.z !== r.ground)
+  if (high.length)
+    lines.push(`ATTENTION [loose] ${high.length} pièce(s) posée(s) sans aucun tenon engagé, ailleurs qu'au premier niveau : ${sample(high)}.`)
+  if (r.singleStud)
+    lines.push(
+      `ATTENTION [single-stud] ${r.singleStud} pièce(s) de plus d'un tenon tenue(s) par un seul tenon à la pose (elles pivotent sous le doigt) : ${sample(r.singleStudParts)}. Décalez-les, allongez-les ou ajoutez une pièce de liaison.`,
+    )
+  if (r.hanging.length)
+    lines.push(
+      `ATTENTION [hanging] ${r.hanging.length} pièce(s) accrochée(s) par-dessous, posée(s) avec la pièce qui les tient ou juste après : ${r.hanging.slice(0, 4).map(where).join(' ; ')}${r.hanging.length > 4 ? ` … (+${r.hanging.length - 4})` : ''}.`,
+    )
+  // La toute première pièce est toujours posée libre : on ne le signale qu'au-delà.
+  const low = r.loose - high.length
+  if (low > 1)
+    lines.push(
+      `NOTE ${low} pièces du premier niveau (z = ${r.ground}) sont posées libres, sans tenon engagé à leur étape : le rang suivant les relie. Une plaque de base les tiendrait dès la pose.`,
+    )
+  return lines.join('\n')
+}
+
+/** Une ligne par étape : nombre de pièces, niveaux touchés, références. */
+export function formatSteps(steps: Placement[][]): string {
+  return steps
+    .map((step, s) => {
+      const kinds = new Map<string, number>()
+      for (const p of step) kinds.set(`${p.part} ${p.color}`, (kinds.get(`${p.part} ${p.color}`) ?? 0) + 1)
+      const zs = step.map((p) => p.z)
+      const [lo, hi] = [Math.min(...zs), Math.max(...zs)]
+      return `${String(s + 1).padStart(4)}  ${String(step.length).padStart(2)} pièce(s)  ${`z ${lo === hi ? lo : `${lo} à ${hi}`}`.padEnd(10)}  ${[...kinds].map(([k, n]) => `${n} × ${k}`).join(', ')}`
+    })
+    .join('\n')
+}

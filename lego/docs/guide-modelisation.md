@@ -110,11 +110,32 @@ Pentes inversées (`slope_45_2x1_inv`, `slope_45_2x2_inv`) : tenons sur tout le 
 
 `brick build` **refuse d'exporter** tant qu'il reste une erreur.
 
+## Étapes de montage
+
+Les étapes sont calculées, jamais écrites à la main : l'export LDraw ferme chacune par `0 STEP`, la visionneuse et `brick build --steps` les rejouent. **Une étape n'est pas une couche** : c'est un petit lot de pièces voisines que l'on presse sur ce qui est déjà monté.
+
+- Une pièce entre dans une étape si elle est au sol, ou si une pièce posée *avant* cette étape la porte par un tenon, et si tout ce qui se trouve plus bas dans sa colonne est déjà posé. Une étape n'empile donc jamais deux de ses pièces (chaque pièce nouvelle reste visible) et rien ne se glisse sous une pièce déjà posée.
+- Une pièce accrochée par-dessous (`hanging`) arrive avec la pièce qui la tient, ou juste après. Les pièces à étape imposée (`step`) viennent après toutes les autres, par valeur croissante, comme un sous-ensemble que l'on clipse.
+- Plafonds : 10 pièces et 5 références (pièce + couleur) par étape, 3 tenons d'écart au plus entre une pièce et le reste de son étape, 3 pièces pour la première étape (la fondation). En script : `buildSteps(model, { maxParts, maxKinds, maxGap })`.
+- Chaque étape commence près de la précédente et au plus bas, puis grossit de proche en proche en préférant les pièces tenues par un tenon aux pièces simplement posées au sol.
+
+`brick steps <modèle>` donne le bilan ; `--list` ajoute une ligne par étape (pièces, niveaux touchés, références).
+
+| Ligne du bilan | Lecture | Que corriger dans le modèle |
+|---|---|---|
+| `ÉTAPES — …` | nombre d'étapes, pièces par étape (moyenne, maximum), taille de la première | une suite d'étapes d'une ou deux pièces trahit une colonne étroite qui monte seule : la relier plus tôt à ses voisines |
+| `NOTE … posées libres` | pièces du premier niveau qu'aucun tenon ne tient à leur étape | normal sans socle ; seule une plaque de base d'un seul tenant les tiendrait dès la pose |
+| `[loose]` | pièce libre ailleurs qu'au premier niveau | modèle invalide : voir `floating` dans `brick check` |
+| `[single-stud]` | pièce de plus d'un tenon tenue par un seul au moment de la pose : elle pivote | la décaler d'un tenon, la remplacer par une pièce plus longue à cheval sur deux appuis, ou ajouter une pièce de liaison dessous |
+| `[hanging]` | pièces accrochées par-dessous | voulu pour un détail (langue, griffe) ; sinon lui donner un appui, ou `prune` |
+| `[no-order]` | aucun ordre de montage propre n'existe | corriger le modèle (pièce de liaison, pièce flottante à rattacher), pas la notice |
+
 ## Méthode de travail
 
 1. `brick parts` et `brick parts <id>` pour choisir des pièces et des couleurs **qui existent**.
 2. Écrire le modèle par volumes (`fill`, `roof`, ou `sculpt` pour une forme organique) puis les détails (`place`).
 3. `brick check <modèle> --layers` : lire le rapport et la vue niveau par niveau ; corriger.
+   Puis `brick steps <modèle>` : le montage doit rester bien accroché à chaque étape.
 4. `brick build <modèle>` puis **regarder** `render.png`, `render-back.png`, `render-top.png` ; corriger ce qui ne ressemble pas à l'intention.
 5. Livrer le dossier `out/<nom>/` : `ACHETER.md` explique comment commander.
 

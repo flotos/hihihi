@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import { Builder, BuildError, validate, toLDraw, bom, toBrickLinkXml, toPickABrickCsv, toRebrickableCsv } from '../src/index.ts'
 import { loadModel } from '../src/load.ts'
 import { buildSteps, placementLine } from '../src/ldraw/export.ts'
-import { findPart, studCells, underCells } from '../src/catalog.ts'
+import { stepReport, type StepOptions } from '../src/steps.ts'
+import { findPart, footprint, studCells, underCells } from '../src/catalog.ts'
+import type { Model } from '../src/model.ts'
 
 const codes = (issues: { code: string }[]) => issues.map((i) => i.code)
 
@@ -199,35 +201,75 @@ test('étapes : une pièce accrochée par-dessous attend la pièce qui la tient'
     .place('plate_1x2', 'blue', [2, 0, 2])
     .place('brick_1x4', 'red', [0, 0, 3])
     .build()
-  const steps = buildSteps(m)
+  const steps = checkSteps(m)
   assert.deepEqual(steps.map((s) => s.map((p) => p.part)), [['brick_1x1'], ['plate_1x2', 'brick_1x4']])
   const r = validate(m)
   assert.equal(r.stats.steps, 2)
   assert.deepEqual(codes(r.warnings).filter((c) => c === 'hanging'), ['hanging'])
 })
 
-test('étapes : un niveau se découpe en petites étapes groupées, pas en une couche', () => {
+test('étapes : une étape n\'est pas une couche, mais une poignée de pièces voisines bien tenues', () => {
   // Deux rangs de 24 briques 1×1 : 48 pièces, toutes tenues par le rang du dessous.
   const b = new Builder({ name: 't' }).place('plate_8x16', 'green', [0, 0, 0], 90)
   for (let x = 0; x < 8; x++) for (let y = 0; y < 3; y++) b.place('brick_1x1', x % 2 ? 'red' : 'blue', [x, y, 1])
   for (let x = 0; x < 8; x++) for (let y = 0; y < 3; y++) b.place('brick_1x1', 'red', [x, y, 4])
   const m = b.build()
-  const steps = buildSteps(m)
+  const steps = checkSteps(m) // plafonds, accroche, rien d'empilé dans une même étape
   assert.ok(steps.length > 3, `${steps.length} étapes`)
+  assert.ok(steps.some((step) => new Set(step.map((p) => p.z)).size > 1), 'une étape peut toucher deux niveaux')
   for (const step of steps) {
-    assert.ok(step.length <= 10)
-    assert.ok(new Set(step.map((p) => `${p.part}|${p.color}`)).size <= 5)
-    assert.equal(new Set(step.map((p) => p.z)).size, 1) // une étape ne mélange pas deux niveaux
     const xs = step.map((p) => p.x)
     assert.ok(Math.max(...xs) - Math.min(...xs) <= 6, 'étape groupée') // pas d'un bout à l'autre du modèle
   }
-  assert.equal(unheld(m), 0)
-  // Sans limite, on retrouve une étape par niveau.
-  assert.equal(buildSteps(m, { maxParts: Infinity, maxKinds: Infinity, maxGap: Infinity }).length, 3)
+  // Sans plafond, chaque étape prend tout ce que l'étape précédente a rendu posable.
+  const open = { maxParts: Infinity, maxKinds: Infinity, maxGap: Infinity }
+  assert.deepEqual(checkSteps(m, open).map((s) => s.length), [1, 24, 24])
+  // Les plafonds sont des paramètres.
+  assert.ok(checkSteps(m, { maxParts: 4, maxKinds: 1 }).every((s) => s.length <= 4))
 })
 
-/** Pièces qu'aucune pièce déjà posée ne tient par un tenon, étape par étape. */
-function unheld(m: ReturnType<Builder['build']>): number {
+test('étapes : rien ne s\'empile dans une même étape, la première pose trois pièces au plus', () => {
+  // Un mur sans plaque de base : le premier rang est posé libre, le second le verrouille.
+  const wall = new Builder({ name: 't' }).fill({ color: 'red', from: [0, 0, 0], size: [16, 2, 3], maxLength: 4 }).build()
+  const steps = checkSteps(wall)
+  assert.ok(steps[0].length <= 3 && steps[0].every((p) => p.z === 0), 'fondation : trois pièces basses au plus')
+  assert.ok(wall.placements.filter((p) => p.z === 0).length > 3)
+  // Une colonne monte d'une pièce par étape : chaque brique est pressée sur la précédente, déjà posée.
+  const tower = new Builder({ name: 't' })
+  for (let k = 0; k < 5; k++) tower.place('brick_2x2', 'blue', [0, 0, 3 * k])
+  assert.deepEqual(checkSteps(tower.build()).map((s) => s.map((p) => p.z)), [[0], [3], [6], [9], [12]])
+})
+
+test('stepReport : taille des étapes, pièces libres, tenues par un seul tenon, accrochées par-dessous', () => {
+  const m = new Builder({ name: 't' })
+    .place('brick_2x4', 'red', [0, 0, 0])
+    .place('brick_2x4', 'red', [4, 0, 0]) // au sol, à côté : libre tant que rien ne la relie
+    .place('brick_2x4', 'blue', [2, 0, 3]) // à cheval sur les deux : quatre tenons de chaque côté
+    .place('brick_1x4', 'blue', [7, 0, 3]) // ne mord que sur un tenon de la seconde
+    .place('plate_1x2', 'black', [9, 0, 2]) // pendue sous le porte-à-faux de la 1×4
+    .build()
+  assert.deepEqual(checkSteps(m).map((s) => s.map((p) => p.part)), [['brick_2x4', 'brick_2x4'], ['plate_1x2', 'brick_2x4', 'brick_1x4']])
+  const r = stepReport(m)
+  assert.deepEqual([r.steps, r.parts, r.mean, r.max, r.first], [2, 5, 2.5, 3, 2])
+  assert.deepEqual([r.loose, r.singleStud, r.forced], [2, 1, 0])
+  assert.ok(r.looseParts.every((n) => n.step === 1 && n.placement.z === r.ground))
+  assert.deepEqual(r.singleStudParts.map((n) => [n.step, n.placement.part]), [[2, 'brick_1x4']])
+  assert.deepEqual(r.hanging.map((p) => p.part), ['plate_1x2'])
+  // Un modèle invalide (pièce en l'air) donne quand même des étapes : la pièce part à la fin, signalée.
+  const floating = new Builder({ name: 't' }).place('brick_2x4', 'red', [0, 0, 0]).place('brick_2x4', 'red', [0, 0, 6]).build()
+  assert.deepEqual(buildSteps(floating).map((s) => s.map((p) => p.z)), [[0], [6]])
+  assert.equal(stepReport(floating).forced, 1)
+})
+
+/**
+ * Rejoue la notice et vérifie ses règles, sur un graphe des tenons recalculé ici :
+ * chaque pièce posée une fois, plafonds tenus, première étape de trois pièces au plus, étape groupée ;
+ * une pièce est tenue par une pièce d'une étape ANTÉRIEURE (ou repose au sol), une pièce accrochée
+ * par-dessous n'arrive jamais avant celle qui la tient ; rien ne se pose avec, ni avant, une pièce
+ * située plus bas dans sa colonne ; les pièces à étape imposée viennent après toutes les autres.
+ */
+function checkSteps(m: Model, opts: StepOptions = {}) {
+  const { maxParts = 10, maxKinds = 5, maxGap = 3 } = opts
   const P = m.placements
   const key = (x: number, y: number, z: number) => `${x},${y},${z}`
   const studs = new Map<string, number>()
@@ -235,27 +277,59 @@ function unheld(m: ReturnType<Builder['build']>): number {
     const part = findPart(p.part)!
     for (const [a, b] of studCells(part, p.rot)) studs.set(key(p.x + a, p.y + b, p.z + part.h), i)
   })
+  const lower: Set<number>[] = P.map(() => new Set())
   const adj: Set<number>[] = P.map(() => new Set())
   P.forEach((p, i) => {
     for (const [dx, dy] of underCells(findPart(p.part)!, p.rot)) {
       const u = studs.get(key(p.x + dx, p.y + dy, p.z))
-      if (u !== undefined && u !== i) { adj[u].add(i); adj[i].add(u) }
+      if (u !== undefined && u !== i) { lower[i].add(u); adj[u].add(i); adj[i].add(u) }
     }
   })
-  const index = new Map(P.map((p, i) => [p, i]))
+  const box = P.map((p) => {
+    const fp = footprint(findPart(p.part)!, p.rot)
+    return [p.x, p.y, p.x + fp.w - 1, p.y + fp.d - 1]
+  })
+  const overlap = (a: number[], b: number[]) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3]
+  const gap = (a: number[], b: number[]) => Math.max(a[0] - b[2], b[0] - a[2], a[1] - b[3], b[1] - a[3], 0)
   const ground = Math.min(...P.filter((p) => p.z >= 0).map((p) => p.z)) // hors pièces suspendues (z < 0)
-  const held = new Set<number>()
-  let bad = 0
-  for (const step of buildSteps(m)) {
-    const pending = new Set(step.map((p) => index.get(p)!))
-    for (let changed = true; changed; ) {
-      changed = false
-      for (const i of pending) if (P[i].z === ground || [...adj[i]].some((n) => held.has(n))) { held.add(i); pending.delete(i); changed = true }
+  const free = (i: number) => P[i].step === undefined
+  const hangs = (i: number) => free(i) && P[i].z !== ground && lower[i].size === 0
+  const name = (i: number) => `${P[i].part} en [${P[i].x},${P[i].y},${P[i].z}]`
+
+  const steps = buildSteps(m, opts)
+  const index = new Map(P.map((p, i) => [p, i]))
+  const at = P.map(() => -1)
+  steps.forEach((step, s) => {
+    for (const p of step) {
+      assert.equal(at[index.get(p)!], -1, `${name(index.get(p)!)} posée deux fois`)
+      at[index.get(p)!] = s
     }
-    bad += pending.size
-    for (const i of pending) held.add(i)
-  }
-  return bad
+    assert.ok(step.length <= (s ? maxParts : Math.min(3, maxParts)), `étape ${s + 1} : ${step.length} pièces`)
+    assert.ok(new Set(step.map((p) => `${p.part}|${p.color}`)).size <= maxKinds, `étape ${s + 1} : trop de références`)
+    for (const p of step) {
+      const rest = step.filter((q) => q !== p).map((q) => box[index.get(q)!])
+      if (!rest.length) continue
+      const around = [Math.min(...rest.map((r) => r[0])), Math.min(...rest.map((r) => r[1])), Math.max(...rest.map((r) => r[2])), Math.max(...rest.map((r) => r[3]))]
+      assert.ok(gap(box[index.get(p)!], around) <= maxGap, `étape ${s + 1} : ${name(index.get(p)!)} à l'écart`)
+    }
+  })
+  assert.ok(at.every((s) => s >= 0), 'pièce oubliée')
+  const lastFree = Math.max(-1, ...P.flatMap((_, i) => (free(i) ? [at[i]] : [])))
+  P.forEach((p, i) => {
+    const where = `étape ${at[i] + 1}, ${name(i)}`
+    if (!free(i)) {
+      assert.ok(at[i] > lastFree, `${where} : étape imposée, mais posée avant la fin du reste`)
+      assert.ok([...adj[i]].some((n) => at[n] <= at[i]), `${where} : rien ne la tient`)
+      return
+    }
+    if (hangs(i)) assert.ok([...adj[i]].some((n) => at[n] <= at[i]), `${where} : accrochée par-dessous, posée avant la pièce qui la tient`)
+    else assert.ok(p.z === ground || [...lower[i]].some((n) => at[n] < at[i]), `${where} : aucune pièce déjà posée ne la tient`)
+    P.forEach((q, j) => {
+      if (free(j) && !hangs(j) && q.z < p.z && overlap(box[i], box[j]))
+        assert.ok(at[j] < at[i], `${where} : posée avec ou avant ${name(j)}, qui est dessous`)
+    })
+  })
+  return steps
 }
 
 test('pente inversée : seule la rangée pleine s\'accroche, un tenon sous le porte-à-faux est une collision', () => {
@@ -277,13 +351,18 @@ test('pièces suspendues sous le sol : étape imposée, posées en dernier, sign
     .place('brick_2x4', 'red', [0, 0, 0])
     .place('brick_2x4', 'red', [0, 0, 3])
     .place('brick_2x2', 'dark_gray', [1, 0, -3], 0, 99)
+    .place('brick_2x2', 'dark_gray', [1, 0, -6], 0, 99)
     .build()
   const r = validate(m)
   assert.equal(r.ok, true, JSON.stringify(r.errors))
   assert.deepEqual(codes(r.warnings), ['suspended'])
-  assert.deepEqual(buildSteps(m).map((s) => s.map((p) => p.z)), [[0], [3], [-3]])
+  // L'accessoire vient après tout le reste, d'un bloc : c'est un sous-ensemble que l'on clipse dessous.
+  const steps = checkSteps(m)
+  assert.deepEqual(steps.map((s) => s.map((p) => p.z)), [[0], [3], [-6, -3]])
+  assert.ok(steps.at(-1)!.every((p) => p.step === 99))
+  assert.equal(stepReport(m).loose, 1)
   const noStep = { ...m, placements: m.placements.map(({ step: _s, ...p }) => p) }
-  assert.deepEqual(codes(validate(noStep).errors), ['below-ground'])
+  assert.deepEqual(codes(validate(noStep).errors), ['below-ground', 'below-ground'])
 })
 
 test('les modèles d\'exemple sont valides', async () => {
@@ -291,7 +370,8 @@ test('les modèles d\'exemple sont valides', async () => {
     const r = validate(await loadModel(new URL(`../${file}`, import.meta.url).pathname))
     assert.equal(r.ok, true, `${file}: ${JSON.stringify(r.errors)}`)
     const m = await loadModel(new URL(`../${file}`, import.meta.url).pathname)
-    assert.equal(unheld(m), 0, `${file} : une étape pose une pièce que rien ne tient`)
+    checkSteps(m) // une étape ne pose rien que le montage ne tienne déjà
+    assert.equal(stepReport(m).forced, 0, `${file} : aucun ordre de montage propre`)
     // Seuls de petits détails s'accrochent par-dessous (une langue, des griffes) : des plates, trois au plus.
     const hanging = (r.warnings.find((w) => w.code === 'hanging')?.parts ?? []).map((i) => m.placements[i].part)
     assert.ok(hanging.length <= 3 && hanging.every((part) => part.startsWith('plate_')), `${file} : pièces accrochées par-dessous : ${hanging.join(', ')}`)

@@ -77,17 +77,19 @@ const polar = (x: number, u: number) => ({
 // Tête, corne gauche : sur le dos, elle tourne la tête vers le spectateur. On
 // la voit donc de face, droite, le museau en avant du mur.
 const HEAD: P = [7, -1.8, 21.4]
-shapes.push({ region: 'head', inside: ([x, y, u]) => ((x - HEAD[0]) / 4.4) ** 2 + ((y - HEAD[1]) / 4.0) ** 2 + ((u - HEAD[2]) / 3.7) ** 2 <= 1 })
+shapes.push({ region: 'head', inside: ([x, y, u]) => ((x - HEAD[0]) / 5.6) ** 2 + ((y - HEAD[1]) / 4.0) ** 2 + ((u - HEAD[2]) / 3.7) ** 2 <= 1 })
 // Joues : le poil des bajoues élargit la face dès les yeux et la fond dans la collerette. L'ellipsoïde
 // est assez haut et assez profond pour s'évaser sur quatre rangs : plus court, il ne dépassait que d'un
 // tenon sur deux rangs et faisait deux « boulons » de chaque côté du museau.
-shapes.push({ region: 'head', inside: ([x, y, u]) => ((x - HEAD[0]) / 5.6) ** 2 + ((y + 1.6) / 4.4) ** 2 + ((u - (HEAD[2] - 3.2)) / 4.4) ** 2 <= 1 })
+shapes.push({ region: 'head', inside: ([x, y, u]) => ((x - HEAD[0]) / 6.9) ** 2 + ((y + 1.6) / 4.4) ** 2 + ((u - (HEAD[2] - 4.0)) / 5.0) ** 2 <= 1 })
 // Les pattes avant et la patte arrière du premier plan sont posées à la main plus bas.
 // L'autre patte arrière, dressée : c'est la corne droite du croissant. La cuisse ici ; le jarret et
 // le pied sont posés à la main plus bas.
 limb('hindFar', [[25.8, 13.0, 2.9], [26.8, 15.4, 2.1]], -0.6)
 // Corps : collerette fournie, tronc en berceau, queue repliée et panache couché le long du dos.
 ball('ruff', [7.4, 17.0], 4.3, YM, 4.2)
+// Crinière : un large col de poil sous les joues, plus large que le crâne, qui noie le cou.
+shapes.push({ region: 'ruff', inside: ([x, y, u]) => ((x - 7.2) / 6.2) ** 2 + ((y + 1.2) / 4.4) ** 2 + ((u - 15.4) / 3.4) ** 2 <= 1 })
 // Panache en goutte : racine étroite sur la croupe, ventre large, pointe effilée vers l'avant.
 limb('tail', [[30.0, 10.6, 1.7], [30.2, 8.6, 2.2]], YM, 0.9)
 limb('plume', [[29.8, 6.8, 2.9], [27.2, 3.9, 2.3], [23.6, 2.4, 1.1]], YM, 0.95)
@@ -208,6 +210,21 @@ for (let c = NOSE_C - 1; c <= EYE_C + 1; c++)
   for (let x = HEAD[0] - 2; x <= HEAD[0] + 2; x++)
     for (let y = FACE_Y; y <= -3; y++) grid[idx(x, y, c)] ??= 'head'
 
+// Sommet du crâne : une houppe de trois tenons entre les oreilles ; les oreilles, larges de trois
+// tenons, sortent des épaules du crâne, un rang plus bas, et dépassent la houppe d'un rang.
+const CROWN_C = HEAD_C + 3
+const EAR_Y = Math.round(HEAD[1])
+for (let y = Y0; y <= YB; y++)
+  for (let x = X0; x <= X1; x++) {
+    for (let c = CROWN_C; c < COURSES; c++) if (get(x, y, c) === 'head') put(null, x, y, c)
+    if (Math.abs(x - HEAD[0]) <= 1 && y >= -4 && y <= 0) put('head', x, y, CROWN_C)
+  }
+const EAR_DX = [4, 3, 2] // du bord extérieur vers l'intérieur
+// Épaule du crâne : un tenon de plus de chaque côté, un rang sous l'oreille (une pente y tombe vers la joue).
+for (const side of [-1, 1]) for (const y of [-3, -2, -1]) for (const c of [CROWN_C - 2]) put('head', HEAD[0] + side * 5, y, c)
+for (const side of [-1, 1]) for (const d of EAR_DX) for (const y of [EAR_Y, EAR_Y + 1])
+  for (let c = CROWN_C - 1; c >= 0 && !get(HEAD[0] + side * d, y, c); c--) put('head', HEAD[0] + side * d, y, c)
+
 /** Visible : un des 26 voisins est vide. Le mur (y > YB) compte comme plein. */
 const isSurface = (x: number, y: number, c: number) => {
   for (let dc = -1; dc <= 1; dc++)
@@ -248,8 +265,14 @@ const stripe = (x: number, u: number) => STRIPE[courseAt(u)]?.includes(Math.roun
 function coat(r: Region, [x, y, u]: P): string {
   switch (r) {
     case 'muzzle': return 'black'
-    case 'head': return COAT
-    case 'ruff': return COAT
+    case 'head': case 'ruff': {
+      // Un croissant plus clair épouse le masque : sous les yeux, le long des babines, puis sous le menton.
+      const dx = Math.abs(x - HEAD[0]), c = courseAt(u)
+      if (c >= NOSE_C && c <= EYE_C - 1 && dx >= 2 && dx <= (c === EYE_C - 1 ? 3 : 4)) return LIGHT
+      if (c === NOSE_C - 1 && dx >= 2 && dx <= 3) return LIGHT
+      if (c <= NOSE_C - 2 && c >= NOSE_C - 3 && dx <= 2) return LIGHT
+      return COAT
+    }
     case 'trunk':
       if (stripe(x, u)) return CREAM
       if (bellyDepth(x, u) > 0.15) {
@@ -306,11 +329,23 @@ for (const [x, c] of maskCells) {
   if (y !== null) for (const yy of [y, y + 1]) if (get(x, yy, c) === 'head' || get(x, yy, c) === 'ruff') colors.set(`${x},${yy},${c}`, MASK)
 }
 
+// Le masque remonte entre les yeux puis en liste sur le front ; une tache crème sous chaque œil.
+const paint = (x: number, c: number, k: string) => {
+  const y = front(x, c)
+  if (y !== null) for (const yy of [y, y + 1]) if (get(x, yy, c) === 'head') colors.set(`${x},${yy},${c}`, k)
+}
+paint(HEAD[0], EYE_C, MASK)
+paint(HEAD[0], EYE_C + 1, MASK)
+for (const s of [-1, 1]) paint(HEAD[0] + s * 2, EYE_C - 1, CREAM)
+
 // Yeux mi-clos : deux plates noires sous une paupière fauve, à fleur de la tête.
 const plateColors = new Map<string, string>() // "x,y,z" -> couleur, prioritaire
 const eyeCourse = EYE_C
 const eyes = [HEAD[0] - 2, HEAD[0] + 2].map((x) => ({ x, y: front(x, eyeCourse) }))
 for (const e of eyes) if (e.y !== null) for (const k of [0, 1]) plateColors.set(`${e.x},${e.y},${eyeCourse * 3 + k}`, 'black')
+
+// Le masque s'élargit en coin sous la liste : une plate sombre relie le bas des yeux au chanfrein.
+for (const s of [-1, 1]) { const y = front(HEAD[0] + s, EYE_C); if (y !== null) plateColors.set(`${HEAD[0] + s},${y},${EYE_C * 3}`, MASK) }
 
 // Langue bleu-violacé : une plate fine pincée entre les deux mâchoires, qui dépasse d'un tenon devant
 // la truffe. Rien de plus épais : la mâchoire du bas reste entière dessous.
@@ -342,12 +377,8 @@ const top = (x: number, y: number) => {
   for (let c = COURSES - 1; c >= 0; c--) if (get(x, y, c)) return (c + 1) * 3
   return 0
 }
-const ears = [-1, 1].map((side) => {
-  const cellsX = [HEAD[0] + 2 * side, HEAD[0] + 3 * side]
-  const y = Math.round(HEAD[1])
-  return { side, x: Math.min(...cellsX), y, z: Math.max(...cellsX.map((x) => top(x, y))) }
-})
-const underEar = (x: number, y: number, z: number) => ears.some((e) => (y === e.y || y === e.y + 1) && (x === e.x || x === e.x + 1) && z === e.z - 3)
+const ears = [-1, 1].map((side) => ({ side, xs: EAR_DX.map((d) => HEAD[0] + side * d), y: EAR_Y, z: CROWN_C * 3 }))
+const underEar = (x: number, y: number, z: number) => ears.some((e) => (y === e.y || y === e.y + 1) && e.xs.includes(x) && z === e.z - 3)
 
 // Griffes : une plate 1×2 à trois dents sous le bout des deux pattes avant, les dents dans l'axe de
 // la patte (vers la droite). Les pattes arrière restent nues.
@@ -391,10 +422,16 @@ b.sculpt({
 for (const h of hooks) b.retype([h.x, YB, h.c * 3], 'technic_brick_1x2')
 
 // Oreilles dressées : une brique et une pente à pointe sombre, bord extérieur vertical.
+// Oreilles en triangle : bord extérieur vertical, bord intérieur en deux pentes ; l'intérieur du
+// pavillon (rangée de face) est sombre, le dos et le bord extérieur sont fauves.
 for (const e of ears)
   for (const y of [e.y, e.y + 1]) {
-    b.place('brick_1x2', COAT, [e.x, y, e.z])
-    b.place('slope_45_2x1', MASK, [e.x, y, e.z + 3], e.side === 1 ? 270 : 90)
+    const [xo, xm, xi] = e.xs
+    const k = y === e.y ? MASK : COAT
+    const rot = e.side === 1 ? 270 : 90
+    b.place('brick_1x1', COAT, [xo, y, e.z])
+    b.place('slope_45_2x1', k, [Math.min(xm, xi), y, e.z], rot)
+    b.place('slope_45_2x1', k, [Math.min(xo, xm), y, e.z + 3], rot)
   }
 
 // Truffe lisse : une tuile noire en travers du bout du museau.

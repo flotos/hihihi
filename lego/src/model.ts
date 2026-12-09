@@ -11,7 +11,7 @@ export interface Placement {
   y: number
   z: number
   rot: Rot
-  /** Étape de montage imposée (sinon : une étape par niveau z). */
+  /** Étape de montage imposée : la pièce vient après toutes celles qui n'en ont pas, par valeur croissante (accessoire suspendu). */
   step?: number
 }
 

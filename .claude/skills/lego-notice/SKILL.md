@@ -1,0 +1,75 @@
+---
+name: lego-notice
+description: Produire, vérifier ou améliorer les étapes de montage (la notice) d'un modèle brickforge du dossier lego/ - découpage en étapes, pièces mal accrochées à la pose, ordre de montage, export LDraw avec étapes. À utiliser dès que l'utilisateur parle de notice, d'instructions, d'étapes ou d'ordre de montage d'un set ou d'un modèle LEGO, ou trouve qu'une étape est trop grosse, flotte ou ne tient pas.
+---
+
+# Notice de montage LEGO
+
+Les étapes ne s'écrivent pas : `brick` les calcule à partir du modèle (`lego/src/steps.ts`). Le travail consiste à lire le bilan, puis à corriger **le modèle**.
+
+## La règle
+
+> Une étape n'est pas une couche : c'est un petit lot de pièces voisines, deux à cinq en général. Chaque pièce doit tenir par des tenons à ce qui est déjà posé au moment où on la pose, et rien ne reste libre entre deux étapes. Si l'outil ne trouve pas d'ordre de montage, c'est le modèle qu'il faut corriger, par une pièce de liaison, un sous-modèle ou un retournement, et non la notice qu'il faut forcer.
+
+## Commandes
+
+```bash
+cd lego
+node bin/brick.mjs steps models/<nom>.model.ts          # bilan des étapes
+node bin/brick.mjs steps models/<nom>.model.ts --list   # + une ligne par étape (pièces, niveaux z, références)
+node bin/brick.mjs build models/<nom>.model.ts --steps  # model.ldr, viewer.html (curseur d'étapes), step-01.png…
+```
+
+`--json` donne le bilan brut. Les PNG demandent `brick setup`, Playwright et Chromium ; sans eux, `viewer.html` suffit pour rejouer le montage. En script : `buildSteps(model, { maxParts, maxKinds, maxGap })` et `stepReport(model)`.
+
+## Règles appliquées
+
+| Règle | Seuil | Appliquée par l'outil | Origine |
+|---|---|---|---|
+| Fondation | 1re étape : 1 à 3 pièces basses | oui (3 au plus) | BrickLink Designer Program |
+| Plafond | 10 pièces et 5 références (forme + couleur) par étape | oui (`maxParts`, `maxKinds`) | BrickLink Designer Program |
+| Accroche | chaque pièce tient par un tenon à une pièce déjà posée, ou repose au sol | oui, en plus strict : posée *avant* l'étape | sources ; durcissement = choix de l'outil |
+| Rien d'empilé dans une étape | chaque pièce nouvelle reste visible et se presse sur du solide | oui | choix de l'outil |
+| Insertion libre | tout ce qui est plus bas dans la colonne est déjà posé | oui | sources (trajet d'insertion) ; test par colonne = choix de l'outil |
+| Voisinage | 3 tenons d'écart au plus avec le reste de l'étape | oui (`maxGap`) | choix de l'outil (les sources disent « proches ») |
+| Enchaînement | l'étape démarre près de la précédente, au plus bas (2 tenons d'écart = 1 rang de hauteur) | oui | choix de l'outil |
+| Par-dessous | pièce pendue : dans l'étape de la pièce qui la tient, ou juste après | oui | choix de l'outil, d'après le rapport |
+| Étape imposée | `step` : après toutes les autres pièces, par valeur croissante | oui | choix de l'outil |
+| Accroche ferme | 2 tenons engagés, ou 1 seul pour une 1×1 | avertissement `single-stud` | proposition du rapport, non validée par un montage |
+| Taille visée | 2 à 5 pièces ; jusqu'à 8 si une ou deux références | non : à relire | comptages de notices, forum Rebrickable |
+| Symétrie, priorités | jumelles en miroir ensemble ; structure d'abord, détails fragiles à la fin | non : à relire | sources |
+
+Les seuls seuils chiffrés qui viennent d'une source sont ceux du BrickLink Designer Program (10 pièces, 5 références, première étape de 1 à 3 pièces), et ils n'ont été lus que par extraits de recherche : à relire sur la page avant de les citer mot pour mot. Tout le reste est un choix de l'outil, réglable.
+
+## Lire le bilan
+
+- `ÉTAPES — N pièces en E étapes : moyenne, maximum, première`. Une moyenne de 5 à 8 est courante ; une suite d'étapes d'une ou deux pièces signale une colonne étroite qui monte seule (une étape n'empile jamais deux de ses pièces).
+- `NOTE … posées libres` : pièces du premier niveau qu'aucun tenon ne tient à leur étape. Normal sans socle ; la toute première pièce l'est toujours.
+- `ATTENTION [single-stud]` : pièce de plus d'un tenon tenue par un seul à la pose, elle pivote sous le doigt.
+- `ATTENTION [hanging]` : pièces accrochées par-dessous, avec leur étape dans `--list`.
+- `ATTENTION [loose]` (pièce libre au-dessus du premier niveau) et `ERREUR [no-order]` : aucun ordre propre, le modèle est en cause. La commande sort alors en code 1.
+
+Avec `--list`, vérifier aussi : la première étape est une vraie fondation, les éléments hauts, étroits ou décoratifs arrivent tard, deux moitiés symétriques ne sont pas séparées de dix étapes.
+
+## Corriger le modèle
+
+| Constat | Correction |
+|---|---|
+| Beaucoup de pièces libres au premier niveau | une plaque de base d'un seul tenant sous le modèle ; sinon l'accepter et le dire (le rang suivant les relie) |
+| `single-stud` | décaler la pièce d'un tenon ; la remplacer par une plus longue à cheval sur deux appuis ; ou ajouter une pièce de liaison dessous. Avec `sculpt`, garder une peau de deux tenons dans la même couleur |
+| Colonne étroite, étapes d'une pièce | la relier plus tôt aux voisines par une pièce qui croise le joint |
+| Pièce pendue non voulue | lui donner un appui, ou `prune: true` dans `sculpt`. Voulue (langue, griffe) : la laisser, elle entre dans l'étape de la pièce qui la couvre |
+| Accessoire amovible sous le modèle | le poser en `z < 0` avec une étape imposée : `b.place(part, color, [x, y, -3], rot, 999)` ; il sort en dernier, d'un bloc |
+| `no-order`, `loose` | lancer `brick check` : pièce `floating` ou `detached` à rattacher |
+
+Après chaque correction : `brick check`, `brick steps`, puis regarder `viewer.html` ou les `step-NN.png`. Ne jamais retoucher `model.ldr` à la main.
+
+## Export LDraw : ce qu'il faut savoir
+
+- `0 STEP` **ferme** une étape : il se place après les lignes de pièces qu'il clôt, et il n'y en a pas après la dernière. Dans une étape, les pièces sont rangées du bas vers le haut.
+- LPub3D n'invente aucune étape : il pagine les `0 STEP` du fichier, et Studio comme LeoCAD ne proposent que de les retoucher à la main. La qualité de la notice se joue donc ici.
+- **Limites actuelles, à dire à l'utilisateur** : ni sous-modèles (`0 FILE`, MPD) ni retournement (`0 ROTSTEP`) ne sont émis. Dans `model.ldr`, un accessoire à étape imposée sort comme des étapes finales ordinaires, et une pièce pendue se clipse par-dessous sans que la vue se retourne. Pas de PDF, pas d'encadrés, pas de « ×N ».
+- La conservation des `0 STEP` à l'import dans Studio n'a pas été essayée.
+- Les seuils d'accroche n'ont été confrontés à aucun montage réel : le test final reste un montage par quelqu'un qui n'a pas conçu le modèle.
+
+Sources, comptages et pistes (sous-modèles, `ROTSTEP`, démontage glouton du brevet LEGO) : `lego/reports/Étapes de notice LEGO.md`.

@@ -61,8 +61,9 @@ const reach = (region: Region, pts: [number, number, number, number][]) => {
 }
 
 // Le croissant : l'échine suit un arc de cercle, de l'épaule (à gauche) à la croupe (à droite).
-const ARC_C: [number, number] = [16.2, 17.4]
-const ARC_R = 11.6
+const ARC_C: [number, number] = [16.5, 16.5]
+const ARC_R = 11.2
+const R_OUT = ARC_R + 3.8 // le dos : un cercle régulier, de la nuque à la croupe
 /** Point de l'arc à l'angle `deg` (0° à droite, 270° en bas), au rayon r. */
 const arc = (deg: number, r = ARC_R): [number, number] => [
   ARC_C[0] + r * Math.cos((deg * Math.PI) / 180),
@@ -89,12 +90,28 @@ limb('hindFar', [[25.8, 13.0, 2.9], [26.8, 15.4, 2.1]], -0.6)
 // Corps : collerette fournie, tronc en berceau, queue repliée et panache couché le long du dos.
 ball('ruff', [7.4, 17.0], 4.3, YM, 4.2)
 // Panache en goutte : racine étroite sur la croupe, ventre large, pointe effilée vers l'avant.
-limb('tail', [[30.0, 10.6, 1.7], [30.2, 8.6, 2.2]], YM, 0.9)
-limb('plume', [[29.8, 6.8, 2.9], [27.2, 3.9, 2.3], [23.6, 2.4, 1.1]], YM, 0.95)
+// Il épouse le cercle du dos : une bande concentrique, de la racine (sous le talon de la patte dressée)
+// à la pointe, qui se détache d'un demi-tenon du dos. Le tronc s'amincit dessous pour lui laisser la place.
+const PLUME = { tip: 291, root: 343, amp: 2.9, yc: -1.5 }
+const plumeAt = (deg: number) => {
+  const t = (deg - PLUME.tip) / (PLUME.root - PLUME.tip)
+  if (t <= 0 || t >= 1) return null
+  const h = PLUME.amp * t ** 0.75 * Math.sqrt(1 - t ** 5) // demi-épaisseur : pointe effilée, racine arrondie
+  return { t, h, rc: R_OUT - 0.4 + 0.8 * (1 - t) ** 2 }
+}
+const inPlume = ([x, y, u]: P) => {
+  const { r, deg } = polar(x, u)
+  const s = plumeAt(deg)
+  return !!s && ((r - s.rc) / s.h) ** 2 + ((y - PLUME.yc) / (0.7 + 1.25 * s.h)) ** 2 <= 1
+}
+shapes.push({ region: 'tail', inside: (p) => inPlume(p) && plumeAt(polar(p[0], p[2]).deg)!.t > 0.86 })
+shapes.push({ region: 'plume', inside: inPlume })
 /** L'échine : la ligne médiane du tronc, de l'épaule à la croupe, [x, u, rayon]. Le milieu est le plus épais. */
 // [angle, épaisseur vers le creux, épaisseur vers le dehors, rayon en profondeur] : la poitrine est
 // profonde et avance vers le spectateur, la taille se creuse vers l'aine.
-const SPINE_T = [[192, 3.2, 3.0, 3.4], [210, 4.4, 4.0, 4.4], [230, 5.4, 4.4, 5.2], [250, 5.3, 4.5, 5.2], [270, 4.7, 4.5, 4.7], [290, 4.3, 4.5, 4.3], [310, 4.3, 4.4, 4.3], [328, 4.3, 4.3, 4.0]]
+// Croissant : le dehors reste sur le cercle R_OUT, le creux se resserre vers les deux cornes ; le poitrail
+// bombe (230-250°), la taille se creuse (290°), puis la cuisse remonte. Sous le panache, le dos rentre.
+const SPINE_T = [[182, 2.6, 3.5, 3.4], [196, 2.8, 3.7, 3.6], [212, 3.6, 3.8, 4.2], [230, 5.0, 3.8, 5.0], [248, 5.3, 3.8, 5.2], [268, 4.6, 3.8, 4.6], [288, 3.4, 3.8, 4.2], [306, 3.3, 3.0, 4.2], [324, 3.6, 2.4, 4.2], [340, 3.2, 2.2, 3.8]]
 /** Section du tronc à l'angle `deg` : [épaisseur vers le creux, vers le dehors, en profondeur], interpolées. */
 const section = (deg: number) => {
   const i = Math.max(1, SPINE_T.findIndex((s) => s[0] >= deg) === -1 ? SPINE_T.length - 1 : SPINE_T.findIndex((s) => s[0] >= deg))
@@ -104,7 +121,7 @@ const section = (deg: number) => {
 }
 const SPINE = SPINE_T
   .map(([deg, inn, out, ry]) => [...arc(deg, ARC_R + (out - inn) / 2), (inn + out) / 2, ry] as [number, number, number, number])
-limb('trunk', SPINE, YM, 1, 2.5)
+limb('trunk', SPINE, YM, 1, 2.1)
 
 const region = (p: P): Region | null => (p[1] > YB + 0.5 ? null : shapes.find((s) => s.inside(p))?.region ?? null)
 
@@ -132,8 +149,10 @@ const flat = new Set<string>() // cellules "x,y,c" qui portent une pièce posée
 const claws: { at: [number, number, number]; rot: 0 | 90 | 180 | 270 }[] = []
 const LEGS = [
   // y0 : rangée de face de l'avant-bras ; ys : celle de l'épaule ; rows : [rang, x min, x max], de l'épaule au bout de patte
-  { leg: 'front', paw: 'paw', y0: -5, ys: -5, rows: [[9, 12, 15], [10, 13, 16], [11, 14, 16], [12, 15, 17], [13, 16, 18]] },
-  { leg: 'frontFar', paw: 'pawFar', y0: 0, ys: -1, rows: [[10, 15, 18], [11, 16, 19], [12, 17, 19], [13, 18, 20], [14, 19, 21]] },
+  // Chaque rang a au moins quatre tenons : une pente 45° coiffe le bord du dessus, une pente inversée
+  // porte le bord du dessous, et la patte devient une barre en biais aux deux bords lisses, plus forte à l'épaule.
+  { leg: 'front', paw: 'paw', y0: -5, ys: -5, rows: [[9, 12, 16], [10, 13, 17], [11, 14, 17], [12, 15, 18], [13, 16, 19]] },
+  { leg: 'frontFar', paw: 'pawFar', y0: 0, ys: -1, rows: [[10, 15, 19], [11, 16, 20], [12, 17, 20], [13, 18, 21], [14, 19, 22]] },
 ] as const
 for (const { leg, paw, y0, ys, rows } of LEGS) {
   rows.forEach(([c, xa, xb], i) => {
@@ -141,8 +160,8 @@ for (const { leg, paw, y0, ys, rows } of LEGS) {
     const ya = i < 2 ? ys : y0, yb = i < 2 ? ys + 2 : y0 + 1
     for (let y = ya; y <= yb; y++)
       for (let x = xa; x <= xb; x++) {
-        put(tip && x > xa ? paw : leg, x, y, c)
-        if (tip) flat.add(`${x},${y},${c}`)
+        put(tip && x > xa + 1 ? paw : leg, x, y, c)
+        if (tip && x > xa + 1) flat.add(`${x},${y},${c}`)
         if (i === 0) for (let cc = c - 1; cc >= 0 && !get(x, y, cc); cc--) put(leg, x, y, cc)
       }
   })
@@ -180,8 +199,11 @@ for (let pass = 0; pass < 2; pass++)
     for (let y = Y0; y <= YB; y++)
       for (let x = X0; x <= X1; x++) {
         const r = get(x, y, c)
-        if ((r === 'trunk' || r === 'ruff') && !get(x - 1, y, c) && !get(x + 1, y, c) && !get(x, y, c + 1)) put(null, x, y, c)
+        if ((r === 'trunk' || r === 'ruff' || r === 'tail' || r === 'plume') && !get(x - 1, y, c) && !get(x + 1, y, c) && !get(x, y, c + 1)) put(null, x, y, c)
       }
+
+// La quille : au point le plus bas du dos, six tenons sur deux, exactement l'emprise de l'aileron.
+for (let x = 14; x <= 19; x++) for (const y of [YM - 1, YM]) if (!get(x, y, 0) && get(x, y, 1)) put('trunk', x, y, 0)
 
 // Museau, posé à la main : mâchoire du haut sur deux rangs (le chanfrein descend en pente vers la
 // truffe), mâchoire du bas un rang dessous, plus courte de deux tenons. Trois tenons de large, pris
@@ -242,7 +264,7 @@ const bellyDepth = (x: number, u: number) => {
  * Trait plus clair du flanc (la marque « de harnais » des spitz), en arrière des pattes avant : large
  * de trois tenons sous le ventre, il s'effile en biais vers le dos et s'arrête avant la quille.
  */
-const STRIPE: Record<number, number[]> = { 8: [14, 15], 7: [14, 15], 6: [13, 14], 5: [13, 14], 4: [12, 13, 14], 3: [12, 13] }
+const STRIPE: Record<number, number[]> = { 7: [14, 15], 6: [14, 15], 5: [13, 14], 4: [13, 14], 3: [12, 13, 14], 2: [12, 13] }
 const stripe = (x: number, u: number) => STRIPE[courseAt(u)]?.includes(Math.round(x)) ?? false
 
 function coat(r: Region, [x, y, u]: P): string {
@@ -259,7 +281,7 @@ function coat(r: Region, [x, y, u]: P): string {
       }
       return COAT
     case 'tail': return COAT
-    case 'plume': return polar(x, u).r < ARC_R + 5.4 ? LIGHT : CREAM // un liseré clair contre le dos
+    case 'plume': return polar(x, u).r < R_OUT - 1.0 ? LIGHT : CREAM // un liseré clair contre le dos
     case 'front': case 'frontFar': return COAT
     case 'hind': return COAT
     case 'hindFar': return COAT
@@ -376,6 +398,17 @@ const b = new Builder({
 // Les joues dépassent d'un tenon de chaque côté de la tête : leurs pentes tombent sur le côté, jamais vers le spectateur.
 const cheek = (x: number, y: number, z: number, dy: number) => dy !== 0 && Math.abs(x - HEAD[0]) >= 5 && get(x, y, Math.floor(z / 3)) === 'head'
 
+// Silhouette d'abord : sur les pattes avant, et sur le bord du corps vu de face (une cellule sans voisine
+// d'un côté en x), la pente tombe le long du mur et non vers le spectateur : le contour devient une ligne.
+const LEG_R = ['front', 'frontFar']
+const BODY_R = ['trunk', 'plume', 'tail']
+const outline = (x: number, y: number, z: number, dy: number) => {
+  if (dy === 0) return true
+  const c = Math.floor(z / 3), r = get(x, y, c) ?? ''
+  if (LEG_R.includes(r)) return false
+  return !(BODY_R.includes(r) && !get(x - 1, y, c) !== !get(x + 1, y, c))
+}
+
 b.sculpt({
   prune: true, // pas de brique pendue sous une autre
   from: [X0, Y0, 0],
@@ -383,9 +416,9 @@ b.sculpt({
   voxel: (x, y, z) => plateColors.get(`${x},${y},${z}`) ?? colors.get(`${x},${y},${Math.floor(z / 3)}`) ?? null,
   // Pas de pente vers le mur (le dos reste plan), ni sous les oreilles, ni sur les bouts de pattes, ni autour des yeux.
   // Pas de pente en travers sur le museau : elle ne tomberait que d'un côté et le rendrait dissymétrique.
-  smooth: (x, y, z, dx, dy) => !cheek(x, y, z, dy) && (dy !== 1 || ['hind', 'pawHind'].includes(get(x, y, Math.floor(z / 3)) ?? '')) && (z === 0 || !!get(x, y, Math.floor(z / 3) - 1)) && !(['pawHindFar', 'hindFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && Math.floor(z / 3) >= cut + 5 && dx !== 1) && !(['paw', 'pawFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && dx !== 1) && !((dx !== 0 || Math.floor(z / 3) <= NOSE_C) && get(x, y, Math.floor(z / 3)) === 'muzzle') && !underEar(x, y, z) && !flat.has(`${x},${y},${Math.floor(z / 3)}`) && !(dy === -1 && Math.floor(z / 3) <= EYE_C + 1 && Math.floor(z / 3) >= NOSE_C - 1 && Math.abs(x - HEAD[0]) === 2 && get(x, y, Math.floor(z / 3)) === 'head' && y < -5) && !(Math.floor(z / 3) === EYE_C + 1 && get(x, y, EYE_C + 1) === 'head' && dy === -1),
+  smooth: (x, y, z, dx, dy) => outline(x, y, z, dy) && !cheek(x, y, z, dy) && (dy !== 1 || ['hind', 'pawHind'].includes(get(x, y, Math.floor(z / 3)) ?? '')) && (z === 0 || !!get(x, y, Math.floor(z / 3) - 1)) && !(['pawHindFar', 'hindFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && Math.floor(z / 3) >= cut + 5 && dx !== 1) && !(['paw', 'pawFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && dx !== 1) && !((dx !== 0 || Math.floor(z / 3) <= NOSE_C) && get(x, y, Math.floor(z / 3)) === 'muzzle') && !underEar(x, y, z) && !flat.has(`${x},${y},${Math.floor(z / 3)}`) && !(dy === -1 && Math.floor(z / 3) <= EYE_C + 1 && Math.floor(z / 3) >= NOSE_C - 1 && Math.abs(x - HEAD[0]) === 2 && get(x, y, Math.floor(z / 3)) === 'head' && y < -5) && !(Math.floor(z / 3) === EYE_C + 1 && get(x, y, EYE_C + 1) === 'head' && dy === -1),
   // Dessous du croissant : des pentes inversées à la place des marches, sauf contre le mur et sur le museau et les bouts de pattes.
-  smoothUnder: (x, y, z, dx, dy) => dy !== 1 && !!get(x, y, Math.floor(z / 3) + 1) && !cheek(x, y, z, dy) && !['muzzle', 'paw', 'pawFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && !flat.has(`${x},${y},${Math.floor(z / 3)}`),
+  smoothUnder: (x, y, z, dx, dy) => outline(x, y, z, dy) && dy !== 1 && !!get(x, y, Math.floor(z / 3) + 1) && !cheek(x, y, z, dy) && !['muzzle', 'paw', 'pawFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && !flat.has(`${x},${y},${Math.floor(z / 3)}`),
 })
 
 for (const h of hooks) b.retype([h.x, YB, h.c * 3], 'technic_brick_1x2')

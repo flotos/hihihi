@@ -183,43 +183,40 @@ for (let pass = 0; pass < 2; pass++)
         if ((r === 'trunk' || r === 'ruff') && !get(x - 1, y, c) && !get(x + 1, y, c) && !get(x, y, c + 1)) put(null, x, y, c)
       }
 
-// Museau, posé à la main : mâchoire du haut sur deux rangs (le chanfrein descend en pente vers la
-// truffe), mâchoire du bas un rang dessous, plus courte de deux tenons. Trois tenons de large, pris
-// dans la tête jusqu'au plan médian.
+// Tête resculptée, rang par rang : pour chaque rang, l'avant de chaque colonne x = 2..12 (y de la
+// première cellule, la tête est pleine jusqu'au mur). On lit le profil de bas en haut : la mâchoire
+// du bas, plus courte ; la truffe trois tenons devant les joues ; le chanfrein qui remonte en pente ;
+// le stop sous les arcades ; le front qui fuit vers l'arrière ; le crâne en dôme.
+// Le museau s'effile : cinq tenons de large à sa base (x = 5..9), trois au bout (x = 6..8).
+// Les joues (x = 4 et 10) avancent à côté du museau ; les yeux (x = 5 et 9) sont au fond d'une
+// niche, sous l'arcade (rang EYE_C + 1) qui les surplombe.
 const HEAD_C = courseAt(HEAD[2]) // rang du centre de la tête
 const EYE_C = HEAD_C
 const NOSE_C = HEAD_C - 3 // rang de la truffe, le bas de la mâchoire du haut
-const NOSE_Y = -8 // bout de la truffe, trois tenons en avant de la face
-for (const x of [HEAD[0] - 1, HEAD[0], HEAD[0] + 1]) {
-  for (let y = NOSE_Y; y <= -3; y++) grid[idx(x, y, NOSE_C)] = 'muzzle'
-  // Le chanfrein remonte en deux pentes, d'un tenon par rang, jusqu'entre les yeux.
-  for (let y = NOSE_Y + 1; y <= -3; y++) grid[idx(x, y, NOSE_C + 1)] = 'muzzle'
-  for (let y = NOSE_Y + 2; y <= -3; y++) grid[idx(x, y, NOSE_C + 2)] = 'muzzle'
-  // La mâchoire du bas, gueule fermée : un rang sous celle du haut, plus courte d'un tenon.
-  for (let y = NOSE_Y + 1; y <= -3; y++) grid[idx(x, y, NOSE_C - 1)] = 'muzzle'
+const NOSE_Y = -8 // bout de la truffe, trois tenons en avant des joues
+const HX0 = 2
+const _ = null
+const PROFILE: Record<number, (number | null)[]> = {
+  //     x = 2   3   4   5   6   7   8   9  10  11  12
+  [EYE_C + 3]: [_, _, _, -2, -2, -2, -2, -2, _, _, _], // dôme du crâne, entre les oreilles
+  [EYE_C + 2]: [-1, -2, -3, -4, -3, -3, -3, -4, -3, -2, -1], // le front fuit ; dessus des arcades
+  [EYE_C + 1]: [-1, -3, -4, -5, -4, -4, -4, -5, -4, -3, -1], // arcades au-dessus des yeux, sillon au milieu
+  [EYE_C]: [-2, -3, -5, -4, -5, -5, -5, -4, -5, -3, -2], // yeux en retrait, stop entre eux
+  [NOSE_C + 2]: [-3, -4, -5, -6, -6, -6, -6, -6, -5, -4, -3], // base du museau, large
+  [NOSE_C + 1]: [-3, -5, -6, -6, -7, -7, -7, -6, -6, -5, -3], // joues bombées vers l'avant
+  [NOSE_C]: [-3, -5, -6, -6, -8, -8, -8, -6, -6, -5, -3], // truffe
+  [NOSE_C - 1]: [-2, -4, -5, -5, -7, -7, -7, -5, -5, -4, -2], // mâchoire du bas, plus courte
 }
-// Le stop : entre les yeux, le front avance d'un tenon et prolonge la pente du chanfrein.
-if (NOSE_Y + 3 < -5) for (const x of [HEAD[0] - 1, HEAD[0], HEAD[0] + 1]) put('head', x, NOSE_Y + 3, EYE_C)
-// Babines : un tenon en avant de la face de chaque côté de la truffe, le museau s'évase vers sa base.
-for (const x of [HEAD[0] - 2, HEAD[0] + 2]) put('head', x, -6, NOSE_C)
-// La face est plane autour du museau et des yeux : rien n'y est en porte-à-faux.
-const FACE_Y = -5
-for (let c = NOSE_C - 1; c <= EYE_C + 1; c++)
-  for (let x = HEAD[0] - 2; x <= HEAD[0] + 2; x++)
-    for (let y = FACE_Y; y <= -3; y++) grid[idx(x, y, c)] ??= 'head'
-
-if (process.env.DUMP) {
-  const out: string[] = []
-  for (let c = 22; c >= 8; c--) {
-    let s = String(c).padStart(2) + ' '
-    for (let x = 0; x <= 14; x++) {
-      const y = (() => { for (let y = Y0; y <= YB; y++) if (get(x, y, c)) return y; return null })()
-      const r = y === null ? null : get(x, y, c)
-      s += y === null ? '  . ' : (r === 'muzzle' ? 'm' : r === 'head' ? 'h' : r === 'ruff' ? 'r' : '?') + String(y).padStart(3)
-    }
-    out.push(s)
-  }
-  console.error(out.join('\n'))
+const isMuzzle = (x: number, c: number) => x >= HEAD[0] - 1 && x <= HEAD[0] + 1 && c >= NOSE_C - 1 && c <= NOSE_C + 2
+for (const [cs, row] of Object.entries(PROFILE)) {
+  const c = Number(cs)
+  for (let x = 0; x <= 14; x++)
+    for (let y = Y0; y <= YB; y++) if (['head', 'ruff', 'muzzle'].includes(get(x, y, c) ?? '')) put(null, x, y, c)
+  row.forEach((yf, i) => {
+    if (yf === null) return
+    const x = HX0 + i
+    for (let y = yf; y <= YB; y++) put(isMuzzle(x, c) && y <= -3 ? 'muzzle' : 'head', x, y, c)
+  })
 }
 /** Visible : un des 26 voisins est vide. Le mur (y > YB) compte comme plein. */
 const isSurface = (x: number, y: number, c: number) => {
@@ -302,28 +299,26 @@ const front = (x: number, c: number) => {
   return null
 }
 
-// Masque : les babines brunes de chaque côté du museau noir et le chanfrein, sans toucher les yeux.
-const maskCells: [number, number][] = [
-  [HEAD[0] - 2, NOSE_C], [HEAD[0] + 2, NOSE_C], [HEAD[0] - 2, NOSE_C + 1], [HEAD[0] + 2, NOSE_C + 1],
-]
-// Le museau est brun sur ce qui dépasse de la face ; restent noirs la truffe, les lèvres du bas et le
-// cœur du museau, pris dans la tête par de longues briques (le brun n'existe qu'en petites pièces).
+// Masque : le museau brun sur ce qui dépasse des joues (la truffe et la lèvre du bas restent noires,
+// le cœur du museau aussi, pris dans la tête par de longues briques noires) ; la base élargie du
+// museau (x = 5 et 9) et le sillon du front entre les arcades, bruns aussi.
 const MUZZLE_IN = -5 // en arrière de ce plan, le museau est noyé dans la tête
-for (const x of [HEAD[0] - 1, HEAD[0] + 1]) for (let y = NOSE_Y; y < MUZZLE_IN; y++) colors.set(`${x},${y},${NOSE_C}`, MASK)
+const mask = (x: number, y: number, c: number) => { if (get(x, y, c)) colors.set(`${x},${y},${c}`, MASK) }
+for (const x of [HEAD[0] - 1, HEAD[0] + 1]) for (let y = NOSE_Y + 1; y < MUZZLE_IN; y++) mask(x, y, NOSE_C)
 for (const x of [HEAD[0] - 1, HEAD[0], HEAD[0] + 1]) {
-  for (let y = NOSE_Y + 1; y < MUZZLE_IN; y++) colors.set(`${x},${y},${NOSE_C + 1}`, MASK)
-  for (let y = NOSE_Y + 2; y <= MUZZLE_IN; y++) colors.set(`${x},${y},${NOSE_C + 2}`, MASK)
+  for (let y = NOSE_Y + 1; y <= MUZZLE_IN; y++) mask(x, y, NOSE_C + 1)
+  for (let y = NOSE_Y + 2; y <= MUZZLE_IN; y++) mask(x, y, NOSE_C + 2)
 }
-for (const [x, c] of maskCells) {
-  const y = front(x, c)
-  if (y !== null) for (const yy of [y, y + 1]) if (get(x, yy, c) === 'head' || get(x, yy, c) === 'ruff') colors.set(`${x},${yy},${c}`, MASK)
-}
+for (const y of [-5, -4]) mask(HEAD[0], y, EYE_C) // le chanfrein monte jusqu'au stop, en un trait
+for (const y of [-4, -3]) mask(HEAD[0], y, EYE_C + 1) // sillon sombre entre les arcades
+for (const x of [HEAD[0] - 2, HEAD[0] + 2]) for (let c = NOSE_C; c <= NOSE_C + 2; c++) for (const y of [-6, -5]) mask(x, y, c)
 
-// Yeux mi-clos : deux plates noires sous une paupière fauve, à fleur de la tête.
+// Yeux petits et sombres, au fond de leur niche sous l'arcade : une seule plate noire entre deux
+// paupières fauves.
 const plateColors = new Map<string, string>() // "x,y,z" -> couleur, prioritaire
 const eyeCourse = EYE_C
 const eyes = [HEAD[0] - 2, HEAD[0] + 2].map((x) => ({ x, y: front(x, eyeCourse) }))
-for (const e of eyes) if (e.y !== null) for (const k of [0, 1]) plateColors.set(`${e.x},${e.y},${eyeCourse * 3 + k}`, 'black')
+for (const e of eyes) if (e.y !== null) [COAT, 'black', COAT].forEach((k, i) => plateColors.set(`${e.x},${e.y},${eyeCourse * 3 + i}`, k))
 
 // Langue bleu-violacé : une plate fine pincée entre les deux mâchoires, qui dépasse d'un tenon devant
 // la truffe. Rien de plus épais : la mâchoire du bas reste entière dessous.
@@ -356,8 +351,8 @@ const top = (x: number, y: number) => {
   return 0
 }
 const ears = [-1, 1].map((side) => {
-  const cellsX = [HEAD[0] + 2 * side, HEAD[0] + 3 * side]
-  const y = Math.round(HEAD[1])
+  const cellsX = [HEAD[0] + 3 * side, HEAD[0] + 4 * side]
+  const y = -1
   return { side, x: Math.min(...cellsX), y, z: Math.max(...cellsX.map((x) => top(x, y))) }
 })
 const underEar = (x: number, y: number, z: number) => ears.some((e) => (y === e.y || y === e.y + 1) && (x === e.x || x === e.x + 1) && z === e.z - 3)
@@ -396,7 +391,7 @@ b.sculpt({
   voxel: (x, y, z) => plateColors.get(`${x},${y},${z}`) ?? colors.get(`${x},${y},${Math.floor(z / 3)}`) ?? null,
   // Pas de pente vers le mur (le dos reste plan), ni sous les oreilles, ni sur les bouts de pattes, ni autour des yeux.
   // Pas de pente en travers sur le museau : elle ne tomberait que d'un côté et le rendrait dissymétrique.
-  smooth: (x, y, z, dx, dy) => !cheek(x, y, z, dy) && (dy !== 1 || ['hind', 'pawHind'].includes(get(x, y, Math.floor(z / 3)) ?? '')) && (z === 0 || !!get(x, y, Math.floor(z / 3) - 1)) && !(['pawHindFar', 'hindFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && Math.floor(z / 3) >= cut + 5 && dx !== 1) && !(['paw', 'pawFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && dx !== 1) && !((dx !== 0 || Math.floor(z / 3) <= NOSE_C) && get(x, y, Math.floor(z / 3)) === 'muzzle') && !underEar(x, y, z) && !flat.has(`${x},${y},${Math.floor(z / 3)}`) && !(dy === -1 && Math.floor(z / 3) <= EYE_C + 1 && Math.floor(z / 3) >= NOSE_C - 1 && Math.abs(x - HEAD[0]) === 2 && get(x, y, Math.floor(z / 3)) === 'head' && y < -5) && !(Math.floor(z / 3) === EYE_C + 1 && get(x, y, EYE_C + 1) === 'head' && dy === -1),
+  smooth: (x, y, z, dx, dy) => !cheek(x, y, z, dy) && (dy !== 1 || ['hind', 'pawHind'].includes(get(x, y, Math.floor(z / 3)) ?? '')) && (z === 0 || !!get(x, y, Math.floor(z / 3) - 1) || (Math.floor(z / 3) === EYE_C + 1 && dy === -1 && get(x, y, EYE_C + 1) === 'head')) && !(['pawHindFar', 'hindFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && Math.floor(z / 3) >= cut + 5 && dx !== 1) && !(['paw', 'pawFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && dx !== 1) && !((dx !== 0 || Math.floor(z / 3) <= NOSE_C) && get(x, y, Math.floor(z / 3)) === 'muzzle') && !underEar(x, y, z) && !flat.has(`${x},${y},${Math.floor(z / 3)}`),
   // Dessous du croissant : des pentes inversées à la place des marches, sauf contre le mur et sur le museau et les bouts de pattes.
   smoothUnder: (x, y, z, dx, dy) => dy !== 1 && !!get(x, y, Math.floor(z / 3) + 1) && !cheek(x, y, z, dy) && !['muzzle', 'paw', 'pawFar'].includes(get(x, y, Math.floor(z / 3)) ?? '') && !flat.has(`${x},${y},${Math.floor(z / 3)}`),
 })
@@ -407,7 +402,8 @@ for (const h of hooks) b.retype([h.x, YB, h.c * 3], 'technic_brick_1x2')
 for (const e of ears)
   for (const y of [e.y, e.y + 1]) {
     b.place('brick_1x2', COAT, [e.x, y, e.z])
-    b.place('slope_45_2x1', MASK, [e.x, y, e.z + 3], e.side === 1 ? 270 : 90)
+    b.place('brick_1x2', y === e.y ? MASK : COAT, [e.x, y, e.z + 3])
+    b.place('slope_45_2x1', y === e.y ? MASK : COAT, [e.x, y, e.z + 6], e.side === 1 ? 270 : 90)
   }
 
 // Truffe lisse : une tuile noire en travers du bout du museau.

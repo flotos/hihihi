@@ -77,17 +77,17 @@ const polar = (x: number, u: number) => ({
 // Tête, corne gauche : sur le dos, elle tourne la tête vers le spectateur. On
 // la voit donc de face, droite, le museau en avant du mur.
 const HEAD: P = [7, -1.8, 21.4]
-shapes.push({ region: 'head', inside: ([x, y, u]) => ((x - HEAD[0]) / 4.4) ** 2 + ((y - HEAD[1]) / 4.0) ** 2 + ((u - HEAD[2]) / 3.7) ** 2 <= 1 })
+shapes.push({ region: 'head', inside: ([x, y, u]) => ((x - HEAD[0]) / 4.0) ** 2 + ((y - HEAD[1]) / 4.0) ** 2 + ((u - HEAD[2]) / 3.7) ** 2 <= 1 })
 // Joues : le poil des bajoues élargit la face dès les yeux et la fond dans la collerette. L'ellipsoïde
 // est assez haut et assez profond pour s'évaser sur quatre rangs : plus court, il ne dépassait que d'un
 // tenon sur deux rangs et faisait deux « boulons » de chaque côté du museau.
-shapes.push({ region: 'head', inside: ([x, y, u]) => ((x - HEAD[0]) / 6.6) ** 2 + ((y + 1.6) / 4.2) ** 2 + ((u - (HEAD[2] - 3.4)) / 4.2) ** 2 <= 1 })
+shapes.push({ region: 'head', inside: ([x, y, u]) => ((x - HEAD[0]) / 6.8) ** 2 + ((y + 1.6) / 4.2) ** 2 + ((u - (HEAD[2] - 3.8)) / 4.8) ** 2 <= 1 })
 // Les pattes avant et la patte arrière du premier plan sont posées à la main plus bas.
 // L'autre patte arrière, dressée : c'est la corne droite du croissant. La cuisse ici ; le jarret et
 // le pied sont posés à la main plus bas.
 limb('hindFar', [[25.8, 13.0, 2.9], [26.8, 15.4, 2.1]], -0.6)
 // Corps : collerette fournie, tronc en berceau, queue repliée et panache couché le long du dos.
-shapes.push({ region: 'ruff', inside: ([x, y, u]) => ((x - 7.4) / 5.4) ** 2 + ((u - 17.0) / 4.3) ** 2 + ((y - YM) / 4.2) ** 2 <= 1 })
+shapes.push({ region: 'ruff', inside: ([x, y, u]) => ((x - 7.2) / 6.2) ** 2 + ((u - 16.6) / 4.6) ** 2 + ((y - YM) / 4.2) ** 2 <= 1 })
 // Panache en goutte : racine étroite sur la croupe, ventre large, pointe effilée vers l'avant.
 limb('tail', [[30.0, 10.6, 1.7], [30.2, 8.6, 2.2]], YM, 0.9)
 limb('plume', [[29.8, 6.8, 2.9], [27.2, 3.9, 2.3], [23.6, 2.4, 1.1]], YM, 0.95)
@@ -358,7 +358,7 @@ const top = (x: number, y: number) => {
   return 0
 }
 const ears = [-1, 1].map((side) => {
-  const cellsX = [HEAD[0] + 2 * side, HEAD[0] + 3 * side]
+  const cellsX = [HEAD[0] + 3 * side, HEAD[0] + 4 * side]
   const y = Math.round(HEAD[1])
   return { side, x: Math.min(...cellsX), y, z: Math.max(...cellsX.map((x) => top(x, y))) }
 })
@@ -409,7 +409,8 @@ for (const h of hooks) b.retype([h.x, YB, h.c * 3], 'technic_brick_1x2')
 for (const e of ears)
   for (const y of [e.y, e.y + 1]) {
     b.place('brick_1x2', COAT, [e.x, y, e.z])
-    b.place('slope_45_2x1', MASK, [e.x, y, e.z + 3], e.side === 1 ? 270 : 90)
+    b.place('brick_1x2', y === e.y ? MASK : COAT, [e.x, y, e.z + 3]) // l'intérieur sombre, bordé de fauve derrière
+    b.place('slope_45_2x1', MASK, [e.x, y, e.z + 6], e.side === 1 ? 270 : 90)
   }
 
 // Truffe lisse : une tuile noire en travers du bout du museau.

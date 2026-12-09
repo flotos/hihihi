@@ -305,38 +305,27 @@ for (const x of [HEAD[0] - 1, HEAD[0], HEAD[0] + 1]) {
 /** [dx depuis l'axe, rang, couleur] : la façade (cellule de face et celle derrière) prend la couleur. */
 const FACE_MAP: [number, number, string][] = [
   // entre les yeux puis le front : la bande se rétrécit
-  [-1, EYE_C, MASK], [0, EYE_C, MASK], [1, EYE_C, MASK],
-  [0, EYE_C + 1, MASK], [-1, EYE_C + 1, SHADE], [1, EYE_C + 1, SHADE],
-  [0, EYE_C + 2, SHADE],
+  [-1, EYE_C, SHADE], [0, EYE_C, MASK], [1, EYE_C, SHADE],
+  [0, EYE_C + 1, MASK],
+  [0, EYE_C + 2, SHADE], [0, EYE_C + 3, SHADE],
   // babines et joues ombrées, à côté du museau
   [-2, NOSE_C, SHADE], [2, NOSE_C, SHADE], [-2, NOSE_C + 1, SHADE], [2, NOSE_C + 1, SHADE],
   [-2, NOSE_C - 1, SHADE], [2, NOSE_C - 1, SHADE], [-3, NOSE_C, SHADE], [3, NOSE_C, SHADE],
-  // sourcils clairs
-  [-2, EYE_C + 1, BROW], [2, EYE_C + 1, BROW],
+  // sous la lèvre claire, le menton redevient sombre
+  [-1, NOSE_C - 2, SHADE], [0, NOSE_C - 2, MASK], [1, NOSE_C - 2, SHADE],
 ]
 for (const [dx, c, k] of FACE_MAP) {
   const x = HEAD[0] + dx, y = front(x, c)
   if (y !== null) for (const yy of [y, y + 1]) if (get(x, yy, c) === 'head' || get(x, yy, c) === 'ruff') colors.set(`${x},${yy},${c}`, k)
 }
 
-if (process.env.DUMP) {
-  const out: string[] = []
-  for (let c = 22; c >= 9; c--) {
-    let s = String(c).padStart(2) + ' '
-    for (let x = 0; x <= 14; x++) {
-      const y = front(x, c)
-      const k = y === null ? '' : (colors.get(`${x},${y},${c}`) ?? '?')
-      s += (y === null ? '   .   ' : `${String(y).padStart(2)}${k.replace('dark_','d').replace('reddish_','r').slice(0, 4).padEnd(5)}`)
-    }
-    out.push(s)
-  }
-  console.error(out.join('\n'))
-}
 // Yeux mi-clos : deux plates noires sous une paupière fauve, à fleur de la tête.
 const plateColors = new Map<string, string>() // "x,y,z" -> couleur, prioritaire
 const eyeCourse = EYE_C
 const eyes = [HEAD[0] - 2, HEAD[0] + 2].map((x) => ({ x, y: front(x, eyeCourse) }))
 for (const e of eyes) if (e.y !== null) for (const k of [0, 1]) plateColors.set(`${e.x},${e.y},${eyeCourse * 3 + k}`, 'black')
+// Le sourcil : la paupière, plate du dessus, est d'un fauve plus clair (BROW) — un trait fin, pas un pavé.
+for (const e of eyes) if (e.y !== null) plateColors.set(`${e.x},${e.y},${eyeCourse * 3 + 2}`, BROW)
 
 // Langue bleu-violacé : une plate fine pincée entre les deux mâchoires, qui dépasse d'un tenon devant
 // la truffe. Rien de plus épais : la mâchoire du bas reste entière dessous.
@@ -419,8 +408,11 @@ for (const h of hooks) b.retype([h.x, YB, h.c * 3], 'technic_brick_1x2')
 // Oreilles dressées : une brique et une pente à pointe sombre, bord extérieur vertical.
 for (const e of ears)
   for (const y of [e.y, e.y + 1]) {
-    b.place('brick_1x2', COAT, [e.x, y, e.z])
-    b.place('slope_45_2x1', MASK, [e.x, y, e.z + 3], e.side === 1 ? 270 : 90)
+    // Le creux de l'oreille est sombre (rangée de face, côté intérieur), le bord extérieur et le dos fauves.
+    const inner = e.side === 1 ? e.x : e.x + 1
+    if (y === e.y) for (const x of [e.x, e.x + 1]) b.place('brick_1x1', x === inner ? MASK : COAT, [x, y, e.z])
+    else b.place('brick_1x2', COAT, [e.x, y, e.z])
+    b.place('slope_45_2x1', y === e.y ? MASK : COAT, [e.x, y, e.z + 3], e.side === 1 ? 270 : 90)
   }
 
 // Truffe lisse : une tuile noire en travers du bout du museau.

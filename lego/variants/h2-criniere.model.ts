@@ -77,15 +77,16 @@ const polar = (x: number, u: number) => ({
 // Tête, corne gauche : sur le dos, elle tourne la tête vers le spectateur. On
 // la voit donc de face, droite, le museau en avant du mur.
 const HEAD: P = [7, -1.8, 21.4]
-shapes.push({ region: 'head', inside: ([x, y, u]) => ((x - HEAD[0]) / 4.4) ** 2 + ((y - HEAD[1]) / 4.0) ** 2 + ((u - HEAD[2]) / 3.7) ** 2 <= 1 })
+shapes.push({ region: 'head', inside: ([x, y, u]) => ((x - HEAD[0]) / 4.0) ** 2 + ((y - HEAD[1]) / 4.0) ** 2 + ((u - HEAD[2]) / 3.3) ** 2 <= 1 })
 // Joues : le poil des bajoues élargit la face dès les yeux et la fond dans la collerette. L'ellipsoïde
 // est assez haut et assez profond pour s'évaser sur quatre rangs : plus court, il ne dépassait que d'un
 // tenon sur deux rangs et faisait deux « boulons » de chaque côté du museau.
 shapes.push({ region: 'head', inside: ([x, y, u]) => ((x - HEAD[0]) / 5.6) ** 2 + ((y + 1.6) / 4.4) ** 2 + ((u - (HEAD[2] - 3.2)) / 4.4) ** 2 <= 1 })
 // Crinière : un grand coussin de poil, bien plus large que le crâne, où la face est enchâssée. Il
 // s'arrête à x = 11 sous l'épaule pour ne pas toucher les pattes avant.
-const MANE: [number, number, number, number, number, number] = [7, 19.6, 7.0, 6.2, -0.6, 3.6] // cx, cu, rx, ru, cy, ry
-const maneD = (x: number, u: number) => Math.hypot((x - MANE[0]) / MANE[2], (u - MANE[1]) / MANE[3])
+const MANE: [number, number, number, number, number, number] = [7, 18.6, 7.0, 6.6, -0.6, 3.6] // cx, cu, rx, ru, cy, ry
+const MANE_TOP = 5.4 // le haut est plus court : le crâne s'arrondit au lieu de faire un toit plat
+const maneD = (x: number, u: number) => Math.hypot((x - MANE[0]) / MANE[2], (u - MANE[1]) / (u > MANE[1] ? MANE_TOP : MANE[3]))
 shapes.push({ region: 'mane', inside: ([x, y, u]) => !(u < 18.6 && x > 11.4) && maneD(x, u) ** 2 + ((y - MANE[4]) / MANE[5]) ** 2 <= 1 })
 // Les pattes avant et la patte arrière du premier plan sont posées à la main plus bas.
 // L'autre patte arrière, dressée : c'est la corne droite du croissant. La cuisse ici ; le jarret et
@@ -256,8 +257,10 @@ function coat(r: Region, [x, y, u]: P): string {
     case 'head': return COAT
     case 'mane': case 'ruff': {
       // Frange plus claire au bord de la crinière, fauve près de la face.
-      const d = maneD(x, u)
-      return d > 0.9 ? CREAM : d > 0.72 ? LIGHT : COAT
+      // Le sommet du crâne reste fauve : la frange claire est sur les côtés et sous le menton.
+      const d = maneD(x, u < MANE[1] ? u : MANE[1] + (u - MANE[1]) * 0.7)
+      if (r === 'ruff') return d > 0.8 ? LIGHT : COAT
+      return d > 0.9 ? CREAM : d > 0.66 ? LIGHT : COAT
     }
     case 'trunk':
       if (stripe(x, u)) return CREAM
@@ -352,9 +355,13 @@ const top = (x: number, y: number) => {
   return 0
 }
 const ears = [-1, 1].map((side) => {
-  const cellsX = [HEAD[0] + 2 * side, HEAD[0] + 3 * side]
+  // Petites, bien écartées, plantées dans la crinière.
+  const cellsX = [HEAD[0] + 4 * side, HEAD[0] + 5 * side]
   const y = Math.round(HEAD[1])
-  return { side, x: Math.min(...cellsX), y, z: Math.max(...cellsX.map((x) => top(x, y))) }
+  const z = Math.max(...cellsX.flatMap((x) => [top(x, y), top(x, y + 1)]))
+  // Le poil remonte sous l'oreille jusqu'à la même hauteur : elle repose sur ses deux tenons.
+  for (const x of cellsX) for (const yy of [y, y + 1]) for (let c = top(x, yy) / 3; c < z / 3; c++) { put('mane', x, yy, c); colors.set(`${x},${yy},${c}`, COAT) }
+  return { side, x: Math.min(...cellsX), y, z }
 })
 const underEar = (x: number, y: number, z: number) => ears.some((e) => (y === e.y || y === e.y + 1) && (x === e.x || x === e.x + 1) && z === e.z - 3)
 
@@ -399,12 +406,9 @@ b.sculpt({
 
 for (const h of hooks) b.retype([h.x, YB, h.c * 3], 'technic_brick_1x2')
 
-// Oreilles dressées : une brique et une pente à pointe sombre, bord extérieur vertical.
+// Oreilles : une seule pente, bord extérieur vertical ; l'intérieur sombre devant, le revers fauve derrière.
 for (const e of ears)
-  for (const y of [e.y, e.y + 1]) {
-    b.place('brick_1x2', COAT, [e.x, y, e.z])
-    b.place('slope_45_2x1', MASK, [e.x, y, e.z + 3], e.side === 1 ? 270 : 90)
-  }
+  for (const y of [e.y, e.y + 1]) b.place('slope_45_2x1', y === e.y ? MASK : COAT, [e.x, y, e.z], e.side === 1 ? 270 : 90)
 
 // Truffe lisse : une tuile noire en travers du bout du museau.
 b.place('tile_1x3', 'black', [HEAD[0] - 1, NOSE_Y, (NOSE_C + 1) * 3])

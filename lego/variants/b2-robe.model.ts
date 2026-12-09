@@ -257,6 +257,20 @@ const keel = (x: number, u: number) => {
   return deg > 232 && deg < 318 && r - ARC_R > section(deg)[1] - 1.3
 }
 
+/** Panache : distance signée à son axe, positive du côté du dessous (vers le bas et la droite). */
+const PLUME_AXIS: [number, number][] = [[29.8, 6.8], [27.2, 3.9], [23.6, 2.4]]
+const plumeUnder = (x: number, u: number) => {
+  let best = Infinity, side = 0
+  for (let i = 0; i + 1 < PLUME_AXIS.length; i++) {
+    const [[ax, au], [bx, bu]] = [PLUME_AXIS[i], PLUME_AXIS[i + 1]]
+    const [dx, du] = [bx - ax, bu - au]
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (u - au) * du) / (dx * dx + du * du)))
+    const d = Math.hypot(x - ax - t * dx, u - au - t * du)
+    if (d < best) { best = d; side = ((x - ax) * -du + (u - au) * dx) / Math.hypot(dx, du) }
+  }
+  return side
+}
+
 function coat(r: Region, [x, y, u]: P): string {
   switch (r) {
     case 'muzzle': return 'black'
@@ -275,11 +289,12 @@ function coat(r: Region, [x, y, u]: P): string {
     case 'tail': return COAT
     case 'plume': {
       // Panache : orange dessus (contre la croupe), dessous et pointe plus clairs.
-      const { r: rr } = polar(x, u)
       if (x < 24.6) return CREAM
-      return rr < ARC_R + 5.6 ? COAT : LIGHT
+      return plumeUnder(x, u) > -0.2 ? LIGHT : COAT
     }
-    case 'front': case 'frontFar': return COAT
+    // Sous l'épaule, le pied de la patte fait partie du flanc : il en prend les couleurs (ventre, trait).
+    case 'front': return courseAt(u) < 9 ? coat('trunk', [x, y, u]) : COAT
+    case 'frontFar': return COAT
     case 'hind': return COAT
     case 'hindFar': return COAT
     case 'paw': case 'pawFar': case 'pawHind': case 'pawHindFar': return LIGHT // les doigts, à peine plus clairs que le pelage
@@ -402,23 +417,6 @@ for (const k of claws) {
     if (!colors.has(`${x},${yy},${c}`) || colors.has(`${x},${yy},${c - 1}`)) throw new Error(`griffe mal posée en ${x},${yy},${z}`)
     if (colors.has(`${x + 1},${yy},${c - 1}`)) throw new Error(`griffe gênée en ${x + 1},${yy},${z}`)
   }
-}
-
-if (process.env.DUMP) {
-  const L: Record<string, string> = { dark_orange: 'o', medium_nougat: 'n', tan: 't', reddish_brown: 'R', dark_brown: 'B', black: 'k' }
-  const lines: string[] = ['FRONT (c haut->bas, x)']
-  for (let c = COURSES - 1; c >= 0; c--) {
-    let s = String(c).padStart(2) + ' '
-    for (let x = X0; x <= X1; x++) { const y = front(x, c); s += y === null ? '.' : (L[colors.get(`${x},${y},${c}`) ?? ''] ?? '?') }
-    lines.push(s)
-  }
-  lines.push('TOP (y -> , x)')
-  for (let y = Y0; y <= YB; y++) {
-    let s = String(y).padStart(3) + ' '
-    for (let x = X0; x <= X1; x++) { let ch = '.'; for (let c = COURSES - 1; c >= 0; c--) if (get(x, y, c)) { ch = L[colors.get(`${x},${y},${c}`) ?? ''] ?? '?'; break } s += ch }
-    lines.push(s)
-  }
-  console.error(lines.join('\n'))
 }
 
 /** Aileron dorsal « requin » amovible, suspendu sous le dos. Mettre à false pour le croissant seul. */

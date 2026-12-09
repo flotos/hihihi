@@ -9,6 +9,7 @@ import { BuildError } from './builder.ts'
 import { loadModel, slugify } from './load.ts'
 import { buildModel, formatReport } from './pipeline.ts'
 import { layerView, validate } from './validate.ts'
+import { buildSteps, formatStepReport, formatSteps, stepReport } from './steps.ts'
 import { CACHE_DIR, LDRAW_DIR, ROOT } from './paths.ts'
 import { ldrawAvailable } from './ldraw/library.ts'
 
@@ -18,6 +19,8 @@ const HELP = `brick — créer des sets LEGO par code
   brick colors                Couleurs disponibles
   brick check <modèle>        Valide le modèle (collisions, pièces flottantes, couleurs inexistantes…)
         --layers              … et affiche la vue texte niveau par niveau
+  brick steps <modèle>        Bilan des étapes de montage (taille des étapes, pièces libres ou tenues par un seul tenon)
+        --list                … et les pièces de chaque étape, une ligne par étape
   brick build <modèle>        Valide puis exporte : LDraw, liste de pièces, fichiers d'achat, vue 3D, rendus
         -o, --out <dossier>   Dossier de sortie (défaut : out/<nom>)
         --no-render           Sans vue 3D ni PNG
@@ -33,6 +36,7 @@ const { values, positionals } = parseArgs({
   options: {
     out: { type: 'string', short: 'o' },
     layers: { type: 'boolean' },
+    list: { type: 'boolean' },
     'no-render': { type: 'boolean' },
     steps: { type: 'boolean' },
     force: { type: 'boolean' },
@@ -94,6 +98,17 @@ async function main(): Promise<number> {
         if (values.layers) console.log('\n' + layerView(model))
       }
       return report.ok ? 0 : 1
+    }
+    case 'steps': {
+      if (!arg) throw new BuildError('Usage : brick steps <modèle>')
+      const model = await loadModel(arg)
+      const report = stepReport(model)
+      if (values.json) console.log(JSON.stringify(report, null, 1))
+      else {
+        console.log(formatStepReport(report))
+        if (values.list) console.log('\n' + formatSteps(buildSteps(model)))
+      }
+      return report.forced ? 1 : 0
     }
     case 'build': {
       if (!arg) throw new BuildError('Usage : brick build <modèle>')

@@ -1,6 +1,7 @@
 export { Builder, BuildError } from './builder.ts'
 export { validate, layerView } from './validate.ts'
 export { toLDraw } from './ldraw/export.ts'
+export { buildSteps, stepReport } from './steps.ts'
 export { bom, toBrickLinkXml, toRebrickableCsv, toPickABrickCsv } from './bom.ts'
 export { buildModel } from './pipeline.ts'
 export { PARTS, findPart } from './catalog.ts'

@@ -30,6 +30,7 @@ Les rendus PNG demandent Playwright et Chromium (`npm i -D playwright && npx pla
 | `brick parts [filtre]` | Catalogue ; avec un id exact, les couleurs réellement produites, années et numéro d'élément |
 | `brick colors` | Couleurs et leurs identifiants dans chaque système |
 | `brick check <modèle> [--layers]` | Validation, et vue texte niveau par niveau |
+| `brick steps <modèle> [--list]` | Bilan des étapes de montage : taille des étapes, pièces libres ou tenues par un seul tenon |
 | `brick build <modèle> [-o dossier] [--steps]` | Validation puis export complet |
 | `brick guide` | Format des modèles ([`docs/guide-modelisation.md`](docs/guide-modelisation.md)) |
 | `brick setup` | Télécharge la bibliothèque de pièces LDraw |
