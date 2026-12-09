@@ -161,13 +161,13 @@ for (const { leg, paw, y0, ys, rows } of LEGS) {
 // recouvre le précédent de deux tenons) : la cuisse, large de quatre, le canon, de trois, puis le pied,
 // long de quatre tenons et large de deux.
 const HIND_C = 8 // rang de la hanche
-const HIND: [number, number, number, number][] = [[0, 22, 25, -6], [1, 23, 25, -8], [2, 23, 24, -10]] // [rang, x min, x max, y de face]
+const HIND: [number, number, number, number][] = [[0, 22, 25, -6], [1, 23, 24, -8], [2, 23, 24, -10]] // [rang, x min, x max, y de face]
 for (const [k, xa, xb, yf] of HIND)
   for (let x = xa; x <= xb; x++) for (let y = yf; y <= yf + 3; y++) put(k === HIND.length - 1 ? 'pawHind' : 'hind', x, y, HIND_C + k)
 
 // Croupe et cuisse de la patte dressée, posées à la main : un seul volume lisse, bombé d'un tenon vers le
 // spectateur au milieu, plein jusqu'au mur (il porte l'accroche). [rang, x min, x max, y de face]
-const THIGH: [number, number, number, number][] = [[9, 24, 30, -4], [10, 24, 30, -4], [11, 25, 29, -3]]
+const THIGH: [number, number, number, number][] = [[9, 24, 30, -4], [10, 24, 29, -4], [11, 26, 29, -3]]
 for (let c = 9; c < COURSES; c++)
   for (let y = Y0; y <= YB; y++) for (let x = 24; x <= X1; x++) if (get(x, y, c) === 'trunk') put(null, x, y, c)
 for (const [c, xa, xb, yf] of THIGH)
@@ -202,19 +202,23 @@ for (let c = 0; c <= 9; c++)
     if (!inPlume(x, c) && (inPlume(x - 1, c) || inPlume(x + 1, c) || inPlume(x, c - 1) || inPlume(x, c + 1)))
       for (let y = Y0; y < -4; y++) if (get(x, y, c) === 'trunk') put(null, x, y, c)
 
-// Jarret et pied de la patte dressée, posés à la main : [rang, x min, x max]. Le talon pointe vers
-// l'extérieur ; le canon repart au-dessus, bord intérieur d'aplomb, bord extérieur qui rentre : la corne droite du croissant.
+// Bas de la patte dressée, posé à la main : au-dessus de la cuisse touffue, la patte devient mince. La jambe
+// (3 tenons), le jarret sur un seul rang, dont le talon pointe vers l'extérieur, puis un canon de 2 × 2 qui
+// penche d'un tenon vers la tête (la corne droite du croissant), et le pied, de 2 de large, à peine plus
+// épais, qui tombe en pente vers l'avant. [rang, x min, x max, y de face, y du fond, région]
 const cut = courseAt(16.4)
 for (let c = cut; c < COURSES; c++)
   for (let y = Y0; y <= YB; y++) for (let x = 20; x <= X1; x++) if (get(x, y, c) === 'hindFar') put(null, x, y, c)
-const HOCK: [number, number, number, Region][] = [
-  [cut, 26, 29, 'hindFar'],
-  [cut + 1, 27, 30, 'hindFar'], [cut + 2, 27, 30, 'hindFar'], // le jarret : le talon pointe vers l'extérieur
-  // Le canon puis le pied : le bord extérieur rentre en pente jusqu'à la pointe.
-  [cut + 3, 27, 29, 'hindFar'], [cut + 4, 27, 29, 'hindFar'], [cut + 5, 27, 28, 'hindFar'], [cut + 6, 27, 28, 'pawHindFar'], [cut + 7, 27, 28, 'pawHindFar'],
+const HOCK: [number, number, number, number, number, Region][] = [
+  [cut, 27, 29, -2, 0, 'hindFar'], // la jambe
+  [cut + 1, 28, 30, -1, 0, 'hindFar'], // le jarret : le talon pointe vers l'extérieur
+  [cut + 2, 28, 29, -1, 0, 'hindFar'], [cut + 3, 28, 29, -1, 0, 'hindFar'], [cut + 4, 27, 28, -1, 0, 'hindFar'], // le canon : briques pleines
+  [cut + 5, 27, 28, -2, 0, 'pawHindFar'], [cut + 6, 27, 28, -1, 0, 'pawHindFar'], // le pied
 ]
-// Le talon (x = 30) n'a que deux tenons de profondeur : une pente inversée 2×2 le porte sans laisser d'encoche.
-for (const [c, xa, xb, r] of HOCK) for (let x = xa; x <= xb; x++) for (const y of [-2, -1, 0]) if (x < 30 || y < 0) put(r, x, y, c)
+for (const [c, xa, xb, ya, yb, r] of HOCK) for (let x = xa; x <= xb; x++) for (let y = ya; y <= yb; y++) {
+  put(r, x, y, c)
+  if (c >= cut + 2 && r === 'hindFar') flat.add(`${x},${y},${c}`) // pas de pente sur le canon : il garde ses 2 tenons de large
+}
 
 // Pas de créneaux sur le corps : une cellule seule sur son rang (ni voisine à gauche ni à droite) et
 // sans rien dessus ferait une dent d'un tenon sur la ligne du ventre ou du dos.
@@ -280,17 +284,8 @@ for (let y = Y0; y <= YB; y++)
 const EAR_DX = [4, 3, 2] // du bord extérieur vers l'intérieur
 // Épaule du crâne : un tenon de plus de chaque côté, un rang sous l'oreille (une pente y tombe vers la joue).
 for (const side of [-1, 1]) for (const y of [-3, -2, -1]) for (const c of [CROWN_C - 2]) put('head', HEAD[0] + side * 5, y, c)
-// Losange du front, sur deux rangs (pièces posées à la main après le sculpt, leur place est réservée ici).
-// Moitié basse, au-dessus des yeux : deux pentes fauves à fleur de la face tombent vers l'axe et découvrent,
-// un tenon derrière, un fond sombre : il dessine un V. Moitié haute : deux pentes sombres adossées, sommet
-// dans l'axe (celle de gauche un tenon en retrait, derrière le sommet de celle de droite).
-const DIAMOND_C = EYE_C + 1 // rang du V ; le toit est au rang du dessus
-for (const d of [-2, -1, 1, 2]) put(null, HEAD[0] + d, FACE_Y, DIAMOND_C)
-for (const x of [HEAD[0] - 1, HEAD[0]]) put(null, x, FACE_Y + 1, DIAMOND_C + 1)
-for (const d of [-3, -2, -1, 1, 2, 3]) flat.add(`${HEAD[0] + d},${FACE_Y},${d * d === 9 ? DIAMOND_C : EYE_C}`) // pas de pente sur les voisines
-for (const d of [-1, 0, 1]) flat.add(`${HEAD[0] + d},${FACE_Y + 1},${DIAMOND_C}`)
-flat.add(`${HEAD[0]},${FACE_Y},${DIAMOND_C}`)
-flat.add(`${HEAD[0] + 1},${FACE_Y + 1},${DIAMOND_C + 1}`)
+// Houppe : des briques pleines, pas de pente (une pente n'y tomberait que d'un côté).
+for (const d of [-1, 0, 1]) for (let y = -3; y <= 0; y++) flat.add(`${HEAD[0] + d},${y},${CROWN_C}`)
 for (const side of [-1, 1]) for (const d of EAR_DX) for (const y of [EAR_Y, EAR_Y + 1])
   for (let c = CROWN_C - 1; c >= 0 && !get(HEAD[0] + side * d, y, c); c--) put('head', HEAD[0] + side * d, y, c)
 
@@ -450,10 +445,11 @@ for (const s of [-1, 1]) for (const [d, c] of [[3, NOSE_C], [3, NOSE_C + 1], [3,
   if (y === null) continue
   for (const yy of [y, y + 1]) if (get(x, yy, c) === 'head' || get(x, yy, c) === 'ruff') { colors.set(`${x},${yy},${c}`, LIGHT); arcade.add(`${x},${yy},${c}`) }
 }
-// Losange du front : la colonne de l'axe et le fond sombre du V (les pentes sont posées après le sculpt).
-colors.set(`${HEAD[0]},${FACE_Y},${DIAMOND_C}`, MASK)
-for (const d of [-1, 0, 1]) colors.set(`${HEAD[0] + d},${FACE_Y + 1},${DIAMOND_C}`, MASK)
-const DIAMOND_Z = DIAMOND_C * 3 - 1 // le losange est posé une plate plus bas que son rang : sa plus grande largeur tombe sous la base des oreilles
+// Losange du front, à fleur : un motif de couleur sur la surface, en escalier symétrique. Trois tenons
+// sur tout le rang au-dessus des yeux, un tenon sur le rang du dessus (la pointe, qui suit le recul du
+// crâne), un tenon entre les yeux.
+for (const d of [-1, 0, 1]) paint(HEAD[0] + d, EYE_C + 1, MASK)
+paint(HEAD[0], EYE_C + 2, MASK)
 
 // Yeux mi-clos : deux plates noires sous une paupière fauve, à fleur de la tête.
 const plateColors = new Map<string, string>() // "x,y,z" -> couleur, prioritaire
@@ -461,26 +457,14 @@ const eyeCourse = EYE_C
 const eyes = [HEAD[0] - 2, HEAD[0] + 2].map((x) => ({ x, y: front(x, eyeCourse) }))
 for (const e of eyes) if (e.y !== null) for (const k of [0, 1]) plateColors.set(`${e.x},${e.y},${eyeCourse * 3 + k}`, 'black')
 
-// Losange une plate plus bas : la plate du haut du rang des yeux est vidée sous le V ('' = pas de pièce ; la
-// pente fauve sert de paupière), le fond sombre et la colonne d'axe descendent d'une plate, et la plate du
-// haut de leur rang est vidée sous le toit.
-if (DIAMOND_Z < DIAMOND_C * 3) {
-  for (const d of [-2, -1, 1, 2]) plateColors.set(`${HEAD[0] + d},${FACE_Y},${DIAMOND_Z}`, '')
-  for (const d of [-1, 0, 1]) plateColors.set(`${HEAD[0] + d},${FACE_Y + 1},${DIAMOND_Z}`, MASK)
-  plateColors.set(`${HEAD[0]},${FACE_Y},${DIAMOND_Z + 3}`, '')
-  for (const d of [-1, 0]) plateColors.set(`${HEAD[0] + d},${FACE_Y + 1},${DIAMOND_Z + 3}`, '')
-  plateColors.set(`${HEAD[0] + 1},${FACE_Y + 1},${DIAMOND_Z + 3}`, COAT)
-}
+// Pointes latérales du losange : une seule plate sombre de plus de chaque côté, au milieu du rang large
+// (largeurs 1, 3, 5, 3, 1 : un losange en escalier). À false, il reste une croix de largeurs 1, 3, 1.
+const DIAMOND_SIDE_POINTS = true
+if (DIAMOND_SIDE_POINTS) for (const s of [-2, 2]) { const y = front(HEAD[0] + s, EYE_C + 1); if (y !== null) plateColors.set(`${HEAD[0] + s},${y},${(EYE_C + 1) * 3 + 1}`, MASK) }
 // Houppe du crâne : une plate de plus dans l'axe, entre les oreilles, deux plates sous leurs pointes.
 for (let y = EAR_Y + 1; y <= 0; y++) plateColors.set(`${HEAD[0]},${y},${(CROWN_C + 1) * 3}`, COAT)
 
 for (const x of [HEAD[0] - 1, HEAD[0] + 1]) for (const y of [NOSE_Y, NOSE_Y + 1]) plateColors.set(`${x},${y},${NOSE_C * 3}`, 'light_gray') // liseré de la lèvre
-// Truffe, une plate plus bas qu'avant : le bout du museau ne fait que deux plates de haut (le liseré, une
-// plate noire) sous la tuile noire ; la plate du dessus est vide ('' = pas de pièce).
-for (const x of [HEAD[0] - 1, HEAD[0], HEAD[0] + 1]) {
-  plateColors.set(`${x},${NOSE_Y},${NOSE_C * 3 + 1}`, x === HEAD[0] ? 'black' : MASK) // truffe en T : la tuile noire, puis le seul tenon central
-  plateColors.set(`${x},${NOSE_Y},${NOSE_C * 3 + 2}`, '')
-}
 // Langue bleu-violacé : une plate fine pincée entre les deux mâchoires, qui dépasse d'un tenon devant
 // la truffe. Rien de plus épais : la mâchoire du bas reste entière dessous.
 for (let y = NOSE_Y - 1; y <= NOSE_Y + 2; y++) plateColors.set(`${HEAD[0]},${y},${NOSE_C * 3}`, 'medium_lavender')
@@ -587,15 +571,10 @@ for (const e of ears) {
 }
 
 // Truffe lisse : une tuile noire en travers du bout du museau.
-b.place('tile_1x3', 'black', [HEAD[0] - 1, NOSE_Y, (NOSE_C + 1) * 3 - 1])
-// Losange du front : le V (deux pentes fauves devant le fond sombre), puis le toit (deux pentes sombres
-// adossées) et une tuile qui lie les deux sommets.
-b.place('slope_45_2x1', COAT, [HEAD[0] - 2, FACE_Y, DIAMOND_Z], 90)
-b.place('slope_45_2x1', COAT, [HEAD[0] + 1, FACE_Y, DIAMOND_Z], 270)
-for (const d of [-2, 2]) b.place('tile_1x1', COAT, [HEAD[0] + d, FACE_Y, DIAMOND_Z + 3]) // arcades lisses
-b.place('slope_45_2x1', MASK, [HEAD[0], FACE_Y, DIAMOND_Z + 3], 90)
-b.place('slope_45_2x1', MASK, [HEAD[0] - 1, FACE_Y + 1, DIAMOND_Z + 3], 270)
-b.place('tile_1x2', MASK, [HEAD[0], FACE_Y, DIAMOND_Z + 6], 90)
+b.place('tile_1x3', 'black', [HEAD[0] - 1, NOSE_Y, (NOSE_C + 1) * 3])
+// Rebord du front, au pied de la pointe du losange : une tuile sombre dans l'axe, une fauve de chaque côté.
+b.place('tile_1x1', MASK, [HEAD[0], FACE_Y, (EYE_C + 2) * 3])
+for (const d of [-1, 1]) b.place('tile_1x1', COAT, [HEAD[0] + d, FACE_Y, (EYE_C + 2) * 3])
 
 // Les griffes s'accrochent sous le bout de la patte, par leurs deux tenons.
 for (const k of claws) b.place('plate_1x2_teeth', CLAW, k.at, k.rot)
