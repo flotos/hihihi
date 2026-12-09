@@ -78,8 +78,10 @@ const polar = (x: number, u: number) => ({
 // la voit donc de face, droite, le museau en avant du mur.
 const HEAD: P = [7, -1.8, 21.4]
 shapes.push({ region: 'head', inside: ([x, y, u]) => ((x - HEAD[0]) / 4.4) ** 2 + ((y - HEAD[1]) / 4.0) ** 2 + ((u - HEAD[2]) / 3.7) ** 2 <= 1 })
-// Joues : le poil des bajoues élargit le bas de la face et la fond dans la collerette.
-shapes.push({ region: 'head', inside: ([x, y, u]) => ((x - HEAD[0]) / 5.4) ** 2 + ((y + 1.6) / 3.4) ** 2 + ((u - (HEAD[2] - 3.4)) / 3.0) ** 2 <= 1 })
+// Joues : le poil des bajoues élargit la face dès les yeux et la fond dans la collerette. L'ellipsoïde
+// est assez haut et assez profond pour s'évaser sur quatre rangs : plus court, il ne dépassait que d'un
+// tenon sur deux rangs et faisait deux « boulons » de chaque côté du museau.
+shapes.push({ region: 'head', inside: ([x, y, u]) => ((x - HEAD[0]) / 5.6) ** 2 + ((y + 1.6) / 4.4) ** 2 + ((u - (HEAD[2] - 4.4)) / 4.4) ** 2 <= 1 })
 // Les pattes avant et la patte arrière du premier plan sont posées à la main plus bas.
 // L'autre patte arrière, dressée : c'est la corne droite du croissant. La cuisse ici ; le jarret et
 // le pied sont posés à la main plus bas.
