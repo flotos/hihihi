@@ -635,8 +635,17 @@ const paw = (x: number, y: number, z: number, along: 'x' | 'y') => {
 b.place('slope_45_2x2', CREAM, [BELLY.x0, BELLY.y, BELLY.c * 3], 0)
 b.place('slope_45_2x2', CREAM, [BELLY.x0 + 2, BELLY.y, BELLY.c * 3], 0)
 b.place('slope_45_2x1', CREAM, [BELLY.x1, BELLY.y, BELLY.c * 3], 0)
-b.place('tile_1x2', CREAM, [BELLY.x0, BELLY.y + 1, BELLY.c * 3 + 3])
-b.place('tile_1x3', CREAM, [BELLY.x0 + 2, BELLY.y + 1, BELLY.c * 3 + 3])
+// Le milieu du ventre est un peu plus épais : deux plates de plus sur toute la poche, dont le bord de face
+// retombe en petite pente arrondie vers le spectateur.
+{
+  const z = BELLY.c * 3 + 3, y = BELLY.y + 1, x = BELLY.x0
+  b.place('plate_1x3', CREAM, [x - 1, y, z]) // d'un tenon sous l'épaule, pour ne pas laisser de creux
+  b.place('plate_2x4', CREAM, [x + 2, y, z], 90)
+  b.place('plate_1x4', CREAM, [x + 4, y, z], 90)
+  for (const dx of [-1, 1, 3]) b.place('cheese_1x2', CREAM, [x + dx, y, z + 1], 0)
+  b.place('plate_2x3', CREAM, [x + 2, y + 1, z + 1])
+  b.place('plate_1x3', CREAM, [x + 2, y + 3, z + 1])
+}
 // Au-dessus de la croix, une seule tuile fauve : posée avant les autres, sinon chaque tuile prendrait le brun du motif.
 if (BUTT_CROSS && !get(BUTT.x, BUTT.y, (BUTT.z + 6) / 3)) b.place('tile_1x3', COAT, [BUTT.x, BUTT.y - 1, BUTT.z + (BUTT_CROSS === 'C' ? 6 : 3)], 90)
 b.tileStuds((x, y, z) => !(x === HEAD[0] && y === NOSE_Y - 1 && z === NOSE_C * 3 + 1)) // pas sur le bout de la langue, qui reste fine

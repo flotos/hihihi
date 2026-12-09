@@ -1,6 +1,6 @@
 # Pièces — Eurasier croissant de lune
 
-**703 pièces, 86 références**
+**708 pièces, 91 références**
 
 | Qté | Pièce | Couleur | BrickLink | Élément LEGO | Sets | Dernière année |
 |---:|---|---|---|---|---:|---:|
@@ -33,7 +33,6 @@
 | 8 | Tile 1 x 2 with Groove (`tile_1x2`) | Dark Orange | 3069 / 68 | 4614158 | 165 | 2026 |
 | 7 | Brick 1 x 1 (`brick_1x1`) | Medium Nougat | 3005 / 150 | 6057986 | 251 | 2026 |
 | 7 | Brick 2 x 3 (`brick_2x3`) | Tan | 3002 / 2 | 4159739 | 245 | 2026 |
-| 6 | Tile 1 x 2 with Groove (`tile_1x2`) | Tan | 3069 / 2 | 4114026 | 623 | 2027 |
 | 5 | Brick 1 x 4 (`brick_1x4`) | Medium Nougat | 3010 / 150 | 6223183 | 86 | 2026 |
 | 5 | Brick 2 x 2 (`brick_2x2`) | Medium Nougat | 3003 / 150 | 6058085 | 135 | 2026 |
 | 5 | Slope Brick 45 2 x 2 Inverted with Flat Bottom Pin with Inner Stopper Ring (`slope_45_2x2_inv`) | Dark Bluish Gray | 3660 / 85 | 6622623 | 465 | 2026 |
@@ -50,13 +49,15 @@
 | 4 | Slope Brick 45 2 x 2 Inverted with Flat Bottom Pin with Inner Stopper Ring (`slope_45_2x2_inv`) | Tan | 3660 / 2 | 6622621 | 222 | 2026 |
 | 4 | Slope Brick 45 2 x 4 (`slope_45_2x4`) | Tan | 3037 / 2 | 6186258 | 24 | 2026 |
 | 4 | Tile 1 x 1 with Groove (`tile_1x1`) | Medium Nougat | 3070 / 150 | 6177146 | 126 | 2026 |
+| 4 | Tile 1 x 2 with Groove (`tile_1x2`) | Tan | 3069 / 2 | 4114026 | 623 | 2027 |
 | 3 | Brick 1 x 2 (`brick_1x2`) | Medium Nougat | 3004 / 150 | 4569382 | 220 | 2026 |
 | 3 | Brick 1 x 3 (`brick_1x3`) | Black | 3622 / 11 | 362226 | 710 | 2026 |
 | 3 | Brick 1 x 6 (`brick_1x6`) | Tan | 3009 / 2 | 4112982 | 329 | 2026 |
+| 3 | Slope Brick 31 1 x 2 x 0.667 (`cheese_1x2`) | Tan | 85984 / 2 | 4624086 | 345 | 2026 |
 | 3 | Plate 2 x 3 (`plate_2x3`) | Medium Nougat | 3021 / 150 | 6334099 | 95 | 2026 |
-| 3 | Tile 1 x 1 with Groove (`tile_1x1`) | Tan | 3070 / 2 | 4125253 | 366 | 2026 |
 | 3 | Tile 1 x 2 with Groove (`tile_1x2`) | Medium Nougat | 3069 / 150 | 6021997 | 262 | 2026 |
 | 3 | Tile 1 x 3 (`tile_1x3`) | Dark Orange | 63864 / 68 | 6340118 | 43 | 2026 |
+| 3 | Tile 1 x 3 (`tile_1x3`) | Tan | 63864 / 2 | 6131896 | 199 | 2026 |
 | 2 | Brick 1 x 1 (`brick_1x1`) | Dark Brown | 3005 / 120 | 6226437 | 53 | 2026 |
 | 2 | Brick 2 x 4 (`brick_2x4`) | Reddish Brown | 3001 / 88 | 4211201 | 392 | 2026 |
 | 2 | Slope Brick 31 1 x 2 x 0.667 (`cheese_1x2`) | Medium Nougat | 85984 / 150 | 6218358 | 78 | 2026 |
@@ -66,14 +67,14 @@
 | 2 | Plate 1 x 2 (`plate_1x2`) | Medium Nougat | 3023 / 150 | 6218360 | 306 | 2026 |
 | 2 | Plate 1 x 2 with 3 Teeth In-line (`plate_1x2_teeth`) | Black | 15208 / 11 | 6094141 | 46 | 2026 |
 | 2 | Plate 1 x 3 (`plate_1x3`) | Black | 3623 / 11 | 362326 | 1383 | 2026 |
+| 2 | Plate 1 x 3 (`plate_1x3`) | Tan | 3623 / 2 | 4121921 | 565 | 2026 |
 | 2 | Slope Brick 45 2 x 1 (`slope_45_2x1`) | Medium Nougat | 3040 / 150 | 6058135 | 55 | 2026 |
 | 2 | Slope Brick 45 2 x 2 (`slope_45_2x2`) | Medium Nougat | 3039 / 150 | 6467272 | 16 | 2026 |
 | 2 | Technic Brick 1 x 2 with Hole (`technic_brick_1x2`) | Reddish Brown | 3700 / 88 | 4211252 | 279 | 2026 |
 | 2 | Tile 1 x 1 with Groove (`tile_1x1`) | Dark Brown | 3070 / 120 | 6516867 | 19 | 2026 |
 | 2 | Tile 1 x 1 with Groove (`tile_1x1`) | Reddish Brown | 3070 / 88 | 4211288 | 373 | 2026 |
-| 2 | Tile 1 x 3 (`tile_1x3`) | Tan | 63864 / 2 | 6131896 | 199 | 2026 |
+| 2 | Tile 1 x 1 with Groove (`tile_1x1`) | Tan | 3070 / 2 | 4125253 | 366 | 2026 |
 | 2 | Tile 2 x 2 with Groove (`tile_2x2`) | Medium Nougat | 3068 / 150 | 6102990 | 114 | 2026 |
-| 2 | Tile 2 x 2 with Groove (`tile_2x2`) | Tan | 3068 / 2 | 4185177 | 398 | 2026 |
 | 1 | Brick 1 x 2 (`brick_1x2`) | Dark Bluish Gray | 3004 / 85 | 4211088 | 696 | 2026 |
 | 1 | Brick 1 x 2 (`brick_1x2`) | Reddish Brown | 3004 / 88 | 4613963 | 566 | 2026 |
 | 1 | Brick 2 x 2 (`brick_2x2`) | Dark Brown | 3003 / 120 | 6092677 | 29 | 2025 |
@@ -86,7 +87,11 @@
 | 1 | Plate 1 x 2 (`plate_1x2`) | Dark Orange | 3023 / 68 | 4570877 | 259 | 2026 |
 | 1 | Plate 1 x 4 (`plate_1x4`) | Dark Orange | 3710 / 68 | 6074892 | 163 | 2026 |
 | 1 | Plate 1 x 4 (`plate_1x4`) | Medium Lavender | 3710 / 157 | 6015108 | 114 | 2026 |
+| 1 | Plate 1 x 4 (`plate_1x4`) | Tan | 3710 / 2 | 4113233 | 840 | 2026 |
 | 1 | Plate 2 x 2 (`plate_2x2`) | Dark Orange | 3022 / 68 | 4615606 | 169 | 2026 |
+| 1 | Plate 2 x 3 (`plate_2x3`) | Tan | 3021 / 2 | 4118790 | 642 | 2026 |
+| 1 | Plate 2 x 4 (`plate_2x4`) | Tan | 3020 / 2 | 4114309 | 879 | 2026 |
 | 1 | Plate 2 x 6 (`plate_2x6`) | Dark Orange | 3795 / 68 | 6219673 | 73 | 2026 |
 | 1 | Tile 1 x 3 (`tile_1x3`) | Black | 63864 / 11 | 4558170 | 552 | 2026 |
 | 1 | Tile 2 x 2 with Groove (`tile_2x2`) | Dark Orange | 3068 / 68 | 6186423 | 87 | 2026 |
+| 1 | Tile 2 x 2 with Groove (`tile_2x2`) | Tan | 3068 / 2 | 4185177 | 398 | 2026 |
