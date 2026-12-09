@@ -504,7 +504,7 @@ for (const k of claws) {
 // la racine de la queue. 'A' : un « + » (barre de 3 tenons sur 1 plate, 1 plate dessus et dessous) ;
 // 'B' : un « × » en pixels d'1 tenon × 1 plate ; 'C' : un « × » en pixels d'1 tenon × 2 plates ; null : pas de croix.
 const BUTT_CROSS: 'A' | 'B' | 'C' | null = 'A'
-const BUTT = { x: 28, y: -4, z: BUTT_CROSS === 'C' ? 24 : 27 } // centre en x, rangée de face, plate du bas du motif
+const BUTT = { x: 27, y: -4, z: BUTT_CROSS === 'C' ? 24 : 27 } // centre en x, rangée de face, plate du bas du motif
 if (BUTT_CROSS) {
   const u = BUTT_CROSS === 'C' ? 2 : 1 // hauteur d'un pixel, en plates
   const pixels: [number, number][] = BUTT_CROSS === 'A' ? [[-1, 1], [0, 1], [1, 1], [0, 0], [0, 2]] : [[-1, 0], [1, 0], [0, 1], [-1, 2], [1, 2]] // [dx, ligne]
