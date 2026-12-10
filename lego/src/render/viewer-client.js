@@ -442,6 +442,22 @@ function noticeCut(r, type, quality) {
   out.getContext('2d').drawImage(notice.pad, r.x0, r.y0, out.width, out.height, 0, 0, out.width, out.height)
   return out.toDataURL(type, quality)
 }
+/** Liseré autour du masque : les pixels hors de lui à moins de k pixels. Rend k. */
+function noticeOutline(px, mask) {
+  const w = px.width, h = px.height
+  const k = Math.max(2, Math.round(w / 420))
+  const near = new Uint8Array(mask.length)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (!mask[y * w + x]) continue
+    for (let dy = -k; dy <= k; dy++) for (let dx = -k; dx <= k; dx++) {
+      const xx = x + dx, yy = y + dy
+      if (xx >= 0 && yy >= 0 && xx < w && yy < h && dx * dx + dy * dy <= k * k) near[yy * w + xx] = 1
+    }
+  }
+  for (let i = 0; i < mask.length; i++) if (near[i] && !mask[i]) { px.data[i * 4] = NOTICE_INK[0]; px.data[i * 4 + 1] = NOTICE_INK[1]; px.data[i * 4 + 2] = NOTICE_INK[2] }
+  notice.pad.getContext('2d').putImageData(px, 0, 0)
+  return k
+}
 /**
  * Image de l'étape n (1 = première) : JPEG en data URL, vue retenue, et rang des pièces neuves que l'image
  * ne montre pas (cachées par les autres). `opts.only` : ne poser que ces pièces de l'étape (par leur rang),
@@ -475,24 +491,30 @@ window.__noticeStep = (n, opts = {}) => {
   const { mask, w, h } = seen[best]
   noticeLook(NOTICE_VIEWS[best])
   const px = noticePixels()
-  // Liseré : les pixels hors du masque à moins de k pixels de lui.
-  const k = Math.max(2, Math.round(w / 420))
-  const near = new Uint8Array(mask.length)
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    if (!mask[y * w + x]) continue
-    for (let dy = -k; dy <= k; dy++) for (let dx = -k; dx <= k; dx++) {
-      const xx = x + dx, yy = y + dy
-      if (xx >= 0 && yy >= 0 && xx < w && yy < h && dx * dx + dy * dy <= k * k) near[yy * w + xx] = 1
-    }
-  }
-  for (let i = 0; i < mask.length; i++) if (near[i] && !mask[i]) { px.data[i * 4] = NOTICE_INK[0]; px.data[i * 4 + 1] = NOTICE_INK[1]; px.data[i * 4 + 2] = NOTICE_INK[2] }
-  const ctx = N.pad.getContext('2d')
-  ctx.putImageData(px, 0, 0)
+  const k = noticeOutline(px, mask)
   // Recadrage sur ce qui est monté, gardé d'une étape à l'autre tant que tout y tient (même vue, même cadre).
   const b = noticeBounds(px) ?? { x0: 0, y0: 0, x1: w - 1, y1: h - 1 }
   const crop = N.crop[best]
   if (!crop || b.x0 - k < crop.x0 || b.y0 - k < crop.y0 || b.x1 + k > crop.x1 || b.y1 + k > crop.y1) N.crop[best] = noticeGrow(b, w, h, 0.14, 0.42)
   return { image: noticeCut(N.crop[best], 'image/jpeg', 0.84), view: best, turned, hidden, box }
+}
+/**
+ * Tout le modèle sous la vue `view` (rang dans NOTICE_VIEWS), les pièces des étapes ≥ `first` entourées comme
+ * des pièces neuves : pour comparer un montage en cours à une image de la notice. JPEG en data URL.
+ */
+window.__noticePreview = (first, view) => {
+  const N = noticeSetup()
+  const fresh = N.parts.filter((p) => p.step >= first)
+  const box = new THREE.Box3()
+  for (const p of N.parts) { p.group.visible = true; box.union(p.box) }
+  box.getCenter(center)
+  radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 60)
+  const { mask } = noticeMask(fresh, NOTICE_VIEWS[view])
+  noticeLook(NOTICE_VIEWS[view])
+  const px = noticePixels()
+  noticeOutline(px, mask)
+  const b = noticeBounds(px)
+  return noticeCut(b ? noticeGrow(b, px.width, px.height, 0.08) : { x0: 0, y0: 0, x1: px.width - 1, y1: px.height - 1 }, 'image/jpeg', 0.88)
 }
 /** La n-ième pièce (1 = première, le long de x) d'un modèle « planche de pièces », recadrée : PNG en data URL. */
 window.__noticePart = (n) => {

@@ -19,7 +19,12 @@ export interface NoticeOptions {
   secret?: boolean
   /** Suivi de l'avancement (une ligne par étape rendue). */
   progress?: (done: number, total: number) => void
+  /** Reçoit, dans l'ordre du livret, ce que chaque image d'étape pose et sous quelle vue (essais de lisibilité). */
+  onFrames?: (frames: NoticeFrame[]) => void
 }
+
+/** Une image d'étape du livret : l'étape, sa moitié éventuelle, la vue (rang) et les pièces qu'elle pose. */
+export interface NoticeFrame { n: number; part?: 'a' | 'b'; view: number; placements: Placement[] }
 
 interface Thumb { image: string; w: number; h: number; scale: number }
 interface StepLine { key: string; qty: number; label: string; colorName: string }
@@ -253,14 +258,18 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
     // --- étapes
     const page = await open(model, 'modele.html', 1280, 960)
     const steps: NoticeStep[] = []
+    const frames: NoticeFrame[] = []
     type Shot = { image: string; view: number; turned: boolean; hidden: number[]; box: number[][] }
     for (let n = 1; n <= mainSteps.length; n++) {
       const ps = mainSteps[n - 1]
       const under = (list: Placement[]) => list.some((p) => hanging.has(`${p.part}|${p.x},${p.y},${p.z}`))
-      const frame = (shot: Shot, list: Placement[], part?: 'a' | 'b'): NoticeStep => ({
-        n, part, image: shot.image, view: shot.view, turned: shot.turned && steps.length > 0, hidden: shot.hidden.length,
-        lines: lines(bom({ ...model, placements: list })), under: under(list),
-      })
+      const frame = (shot: Shot, list: Placement[], part?: 'a' | 'b'): NoticeStep => {
+        frames.push({ n, part, view: shot.view, placements: list })
+        return {
+          n, part, image: shot.image, view: shot.view, turned: shot.turned && steps.length > 0, hidden: shot.hidden.length,
+          lines: lines(bom({ ...model, placements: list })), under: under(list),
+        }
+      }
       // Des pièces neuves cachées par d'autres pièces de la même étape ? On les pose d'abord, sur une image à part.
       const probe = (await page.evaluate(`window.__noticeStep(${n}, { probe: true })`)) as { hidden: number[]; box: number[][] }
       // Le rang des pièces est celui du fichier LDraw (20 unités par tenon, 8 par plate) : on le vérifie.
@@ -280,6 +289,7 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
       steps.push(frame(shot, split ? ps.filter((_, k) => !first.includes(k)) : ps, split ? 'b' : undefined))
       opts.progress?.(n, mainSteps.length)
     }
+    opts.onFrames?.(frames)
     let accessory: NoticeData['accessory']
     if (accPlacements.length) {
       accessory = {
