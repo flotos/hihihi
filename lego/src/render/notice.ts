@@ -28,6 +28,7 @@ export interface NoticeFrame { n: number; part?: 'a' | 'b'; view: number; placem
 
 interface Thumb { image: string; w: number; h: number; scale: number }
 interface StepLine { key: string; qty: number; label: string; colorName: string }
+const FAMILY: Record<string, string> = { brick: 'brique', plate: 'plate', tile: 'tuile', slope: 'pente', round: 'ronde', technic: 'brique Technic' }
 export interface NoticeStep {
   n: number
   /** Étape montrée en deux images : « a » pose les pièces que la suite va recouvrir, « b » pose le reste. */
@@ -70,7 +71,7 @@ const lotKey = (part: string, color: string) => `${part}|${color}`
 /** « brick_2x4 » → « 2×4 » : la taille, pour distinguer deux pièces voisines sur l'image. */
 const sizeLabel = (id: string) => (/(\d+)x(\d+)/.exec(id) ? id.replace(/^.*?(\d+)x(\d+).*$/, '$1×$2') : '')
 const lines = (lots: Lot[]): StepLine[] =>
-  lots.map((l) => ({ key: lotKey(l.part.id, l.color.id), qty: l.qty, label: sizeLabel(l.part.id), colorName: l.color.name }))
+  lots.map((l) => ({ key: lotKey(l.part.id, l.color.id), qty: l.qty, label: `${FAMILY[l.part.family] ?? ''} ${sizeLabel(l.part.id)}`.trim(), colorName: l.color.name }))
 
 const ICON_TURN = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.6-5.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M17.5 2.5v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 const ICON_UNDER = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M12 21V11m-5 5 5-5 5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
@@ -88,7 +89,7 @@ function thumb(d: NoticeData, l: StepLine, k = 1): string {
 export function noticeHtml(d: NoticeData): string {
   const total = new Set(d.steps.map((s) => s.n)).size + (d.accessory ? 1 : 0)
   const partsBox = (ls: StepLine[]) =>
-    `<ul class="parts">${ls.map((l) => `<li>${thumb(d, l)}<b>${l.qty}×</b>${l.label ? `<i>${l.label}</i>` : ''}</li>`).join('')}</ul>`
+    `<ul class="parts">${ls.map((l) => `<li>${thumb(d, l)}<span><b>${l.qty}×</b> <i>${l.label}</i><small>${esc(l.colorName)}</small></span></li>`).join('')}</ul>`
   const stepBlock = (s: NoticeStep) => `
   <section class="step">
     <div class="side">
@@ -197,7 +198,10 @@ export function noticeHtml(d: NoticeData): string {
   .shot { width: 100%; height: 126mm; object-fit: contain; }
   .parts { list-style: none; margin: 0; padding: 3mm; border: 0.4mm solid #9aa7b4; border-radius: 3mm; background: #fff; display: grid; gap: 2.5mm; }
   .parts li, .inventory li { display: flex; align-items: center; gap: 2mm; }
-  .parts img { max-width: 30mm; }
+  .parts img { max-width: 18mm; max-height: 12mm; object-fit: contain; }
+  .parts span { line-height: 1.2; }
+  .parts i { white-space: nowrap; }
+  .parts small { display: block; color: #5b6876; font-size: 8pt; }
   .parts b, .inventory b { font-size: 12pt; font-variant-numeric: tabular-nums; }
   .parts i, .inventory i { font-style: normal; color: #5b6876; font-size: 9pt; }
   .note { margin: 3mm 0 0; font-size: 9.5pt; color: #1c2530; }
@@ -284,8 +288,8 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
         steps.push(frame(a, first.map((k) => ps[k]), 'a'))
       }
       const split = steps.at(-1)?.n === n
-      const shot = (await page.evaluate(`window.__noticeStep(${n})`)) as Shot
-      if (split) shot.hidden = [] // déjà montrées sur l'image « a »
+      // Sur l'image « b », les pièces de l'image « a » sont déjà posées : elles ne sont plus entourées.
+      const shot = (await page.evaluate(`window.__noticeStep(${n}, { placed: ${JSON.stringify(split ? first : [])} })`)) as Shot
       steps.push(frame(shot, split ? ps.filter((_, k) => !first.includes(k)) : ps, split ? 'b' : undefined))
       opts.progress?.(n, mainSteps.length)
     }

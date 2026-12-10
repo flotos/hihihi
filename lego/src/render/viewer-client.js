@@ -461,12 +461,14 @@ function noticeOutline(px, mask) {
 /**
  * Image de l'étape n (1 = première) : JPEG en data URL, vue retenue, et rang des pièces neuves que l'image
  * ne montre pas (cachées par les autres). `opts.only` : ne poser que ces pièces de l'étape (par leur rang),
- * pour une image intermédiaire. `opts.probe` : seulement chercher les pièces cachées, sans rien retenir.
+ * pour une image intermédiaire ; `opts.placed` : ces pièces de l'étape sont déjà posées (image suivante).
+ * `opts.probe` : seulement chercher les pièces cachées, sans rien retenir.
  */
 window.__noticeStep = (n, opts = {}) => {
   const N = noticeSetup()
   const all = N.parts.filter((p) => p.step === n - 1)
-  const fresh = opts.only ? opts.only.map((k) => all[k]) : all
+  const before = (opts.placed ?? []).map((k) => all[k])
+  const fresh = opts.only ? opts.only.map((k) => all[k]) : all.filter((p) => !before.includes(p))
   for (const p of N.parts) if (p.step >= N.upTo && p.step < n) N.box.union(p.box)
   N.upTo = Math.max(N.upTo, n)
   // Cadrage : on garde le même tant que tout y tient, puis on l'élargit d'un cran. L'échelle ne saute pas à
@@ -476,7 +478,7 @@ window.__noticeStep = (n, opts = {}) => {
   if (!N.frame || N.frame.center.distanceTo(c) + r > N.frame.radius) { N.frame = { center: c, radius: Math.max(r * 1.35, 110) }; N.crop = [] }
   center.copy(N.frame.center)
   radius = N.frame.radius
-  for (const p of N.parts) p.group.visible = p.step < n - 1 || fresh.includes(p)
+  for (const p of N.parts) p.group.visible = p.step < n - 1 || fresh.includes(p) || before.includes(p)
   // La vue : celle où l'on voit le mieux chaque pièce neuve. On ne tourne le modèle que si l'on y gagne
   // nettement, et l'on préfère le voir de devant, sans plonger.
   const seen = NOTICE_VIEWS.map((v) => noticeMask(fresh, v))
