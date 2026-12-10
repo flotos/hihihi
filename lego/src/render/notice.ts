@@ -63,8 +63,8 @@ export interface NoticeStep {
   base?: boolean
   /** L'image pose des pièces à plusieurs hauteurs : la vue de dessus numérote les niveaux, 1 le plus bas. */
   ranked?: boolean
-  /** Piles de l'image, de bas en haut : des pièces de même emprise posées l'une sur l'autre. */
-  piles?: string[][]
+  /** Piles de l'image (des pièces de même emprise posées l'une sur l'autre) : une phrase par note, de bas en haut. */
+  piles?: string[]
   /** Toutes les pièces de l'image se posent sur celles de l'image précédente : un niveau de plus. */
   above?: boolean
   /** Pièces qui ne tiennent que par un ou deux tenons, le reste au-dessus du vide : [nom, tenons d'appui]. */
@@ -111,6 +111,19 @@ const MAX_STACKED = 6
  * devenait hachée (une soixantaine d'images d'une seule pièce) : six, tant que le lot tient dans une zone.
  */
 const MAX_SHOWN = 6
+/**
+ * Exception pour un lot simple : tout au même niveau, ou des piles de même emprise dont les pieds sont au même
+ * niveau. Rien ne s'y cache et la vue de dessus montre chaque pièce (ou le haut de chaque pile).
+ */
+const MAX_FLAT = 10
+/** La pièce de `lot` sur laquelle `p` est en pile (même emprise, plus bas), s'il y en a une. */
+function pileUnder(p: Placement, lot: Placement[]): Placement | undefined {
+  const a = footprint(findPart(p.part)!, p.rot)
+  return lot.find((q) => { const b = footprint(findPart(q.part)!, q.rot); return q.z < p.z && q.x === p.x && q.y === p.y && a.w === b.w && a.d === b.d })
+}
+/** Un lot simple : les pièces qui ne sont pas en pile sur une autre sont toutes au même niveau. */
+const isFlat = (lot: Placement[]) => new Set(lot.filter((p) => !pileUnder(p, lot)).map((p) => p.z)).size <= 1
+const capOf = (lot: Placement[]) => (isFlat(lot) ? MAX_FLAT : MAX_SHOWN)
 /** Étendue d'une image, en tenons : au-delà le gros plan recule et la vue de dessus ne se compte plus. */
 const MAX_SPAN = 12
 /** Tenons vides entre les emprises de `p` et `q` (0 : elles se touchent ou se recouvrent). */
@@ -121,13 +134,13 @@ function apart(p: Placement, q: Placement): number {
 /**
  * Découpe un lot de pièces en images : une zone de travail par image (deux pièces séparées de plus d'un tenon,
  * deux dans un petit lot, ne sont pas de la même zone ; une pièce isolée rejoint la zone voisine si elle est à
- * trois tenons au plus), puis `MAX_SHOWN` pièces au
- * plus, la zone coupée en deux dans sa longueur, au plus grand vide entre deux pièces. Une pièce reste après celles qui la portent.
+ * trois tenons au plus), puis `MAX_SHOWN` pièces au plus (`MAX_FLAT` pour un lot au même niveau ou en piles),
+ * la zone coupée en deux dans sa longueur, au plus grand vide entre deux pièces. Une pièce reste après celles qui la portent.
  */
 function zones(group: Placement[]): Placement[][] {
   let lots: Placement[][] = []
   // Un lot qui tient dans une image tolère deux tenons d'écart ; plus gros, à un tenon près, chacun sa zone.
-  const reach = group.length > MAX_SHOWN ? 1 : 2
+  const reach = group.length > capOf(group) ? 1 : 2
   const left = new Set(group)
   while (left.size) {
     const [seed] = left
@@ -153,14 +166,15 @@ function zones(group: Placement[]): Placement[][] {
   const halve = (lot: Placement[]): Placement[][] => {
     const span = (k: 'x' | 'y') => Math.max(...lot.map((p) => p[k] + (k === 'x' ? fp(p).w : fp(p).d))) - Math.min(...lot.map((p) => p[k]))
     const k = span('x') >= span('y') ? 'x' : 'y'
-    if (lot.length < 2 || (lot.length <= MAX_SHOWN && span(k) <= MAX_SPAN)) return [lot]
+    const cap = capOf(lot)
+    if (lot.length < 2 || (lot.length <= cap && span(k) <= MAX_SPAN)) return [lot]
     const mid = (p: Placement) => p[k] + (k === 'x' ? fp(p).w : fp(p).d) / 2
     const sorted = [...lot].sort((a, b) => mid(a) - mid(b))
     // La coupe passe au plus grand vide entre deux pièces voisines (au plus près du milieu à égalité), sans
-    // laisser plus de `MAX_SHOWN` pièces d'un côté quand le lot en a trop.
+    // laisser plus de pièces que le plafond d'un côté quand le lot en a trop.
     const half = Math.ceil(lot.length / 2)
-    const lo = lot.length > MAX_SHOWN ? Math.max(1, lot.length - MAX_SHOWN) : 1
-    const hi = lot.length > MAX_SHOWN ? Math.min(lot.length - 1, MAX_SHOWN) : lot.length - 1
+    const lo = lot.length > cap ? Math.max(1, lot.length - cap) : 1
+    const hi = lot.length > cap ? Math.min(lot.length - 1, cap) : lot.length - 1
     const gap = (j: number) => mid(sorted[j]) - mid(sorted[j - 1])
     let cut = Math.min(hi, Math.max(lo, half))
     for (let i = lo; i <= hi; i++) if (gap(i) > gap(cut) || (gap(i) === gap(cut) && Math.abs(i - half) < Math.abs(cut - half))) cut = i
@@ -273,7 +287,7 @@ export function noticeHtml(d: NoticeData): string {
       ${s.locks ? '<p class="note">Se pose sur les pièces de l\'image précédente.</p>' : s.above ? '<p class="note">Un niveau plus haut : sur les pièces de l\'image précédente.</p>' : ''}
       ${s.inverted ? '<p class="note">Pente inversée : vue de dessus, sa flèche montre le côté qui déborde.</p>' : ''}
       ${s.ranked ? '<p class="note">Vue de dessus : <b>1</b> est le plus bas, à poser d\'abord.</p>' : ''}
-      ${(s.piles ?? []).map((pile) => `<p class="note"><b>Empilées au même endroit</b>, de bas en haut : ${pile.map(esc).join(', puis ')}.</p>`).join('')}
+      ${(s.piles ?? []).map((pile) => `<p class="note"><b>Empilées au même endroit</b>, de bas en haut${esc(pile)}.</p>`).join('')}
       ${(s.jut ?? []).map((t) => `<p class="note">${esc(t)}</p>`).join('')}
       ${s.turned || (s.view >= 2 && s.view < 4) ? `<p class="note turn">${ICON_TURN}Modèle ${VIEW_NAMES[s.view]}</p>` : `<p class="note view">Modèle ${VIEW_NAMES[s.view]}</p>`}
       ${s.hidden ? `<p class="note">${s.hidden} pièce${s.hidden > 1 ? 's' : ''} de l'encadré ${s.hidden > 1 ? 'sont cachées' : 'est cachée'} sur l'image, derrière ce qui est déjà monté.</p>` : ''}
@@ -418,8 +432,9 @@ ${pages.join('\n')}
  * Rend les images puis écrit `<outDir>/notice.pdf`. Demande la bibliothèque LDraw, Playwright et Chromium.
  * `hiddenSteps` : les étapes dont l'image ne montre pas toutes les pièces neuves (à relire).
  * `cramped` : les images dont l'encadré et les notes débordent encore du bloc, même en mise en page serrée.
+ * `adrift` : les images qui laissent des pièces libres sans que l'image suivante les relie au montage.
  */
-export async function buildNotice(model: Model, outDir: string, opts: NoticeOptions = {}): Promise<{ file: string; hiddenSteps: number[]; cramped: string[] }> {
+export async function buildNotice(model: Model, outDir: string, opts: NoticeOptions = {}): Promise<{ file: string; hiddenSteps: number[]; cramped: string[]; adrift: string[] }> {
   const built = buildSteps(model)
   const report = stepReport(model)
   const lots = bom(model)
@@ -477,7 +492,7 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
         return depth.get(p)!
       }
       const tall = Math.max(0, ...rest.map(layerOf))
-      const groups = sameOrder && tall > 1 && rest.length > MAX_STACKED ? Array.from({ length: tall }, (_, k) => rest.filter((p) => layerOf(p) === k + 1)) : [rest]
+      const groups = sameOrder && tall > 1 && rest.length > MAX_STACKED && !isFlat(rest) ? Array.from({ length: tall }, (_, k) => rest.filter((p) => layerOf(p) === k + 1)) : [rest]
       const clipped = ps.filter(isHanging)
       if (clipped.length && sameOrder) groups.push(clipped)
       else if (clipped.length) groups[0].push(...clipped)
@@ -547,7 +562,7 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
     // Niveaux d'un lot posé à plusieurs hauteurs : le rang de chaque pièce dans l'étape et son niveau, 1 le plus bas.
     const ranksOf = (f: Frame) => {
       const zs = [...new Set(f.group.map((p) => p.z))].sort((a, b) => a - b)
-      return zs.length > 1 && !f.group.some(isHanging) ? f.group.map((p) => ({ k: mainSteps[f.n - 1].indexOf(p), n: zs.indexOf(p.z) + 1 })) : []
+      return zs.length > 1 && !isFlat(f.group) && !f.group.some(isHanging) ? f.group.map((p) => ({ k: mainSteps[f.n - 1].indexOf(p), n: zs.indexOf(p.z) + 1 })) : []
     }
     const shoot = async (f: Frame) =>
       (await page.evaluate(`window.__noticeStep(${f.n}, ${JSON.stringify({ ...(f.split ? { only: f.only, placed: f.placed } : {}), prev: steps.at(-1)?.view ?? 0, top: true, bias: viewBias(f.group, mid), slopes: slopesOf(f), ranks: ranksOf(f) })})`)) as Shot
@@ -557,14 +572,21 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
       const sameSpot = (p: Placement, q: Placement) => { const a = footprint(findPart(p.part)!, p.rot), b = footprint(findPart(q.part)!, q.rot); return p.x === q.x && p.y === q.y && a.w === b.w && a.d === b.d }
       const named = (p: Placement) => { const part = findPart(p.part)!; return `${partLabel(part.id, part.family)} ${findColor(p.color)?.name ?? p.color}` }
       const piles = f.group.filter((p) => !f.group.some((q) => q.z < p.z && sameSpot(p, q)))
-        .map((p) => f.group.filter((q) => sameSpot(p, q)).sort((a, b) => a.z - b.z)).filter((pile) => pile.length > 1).map((pile) => pile.map(named))
+        .map((p) => f.group.filter((q) => sameSpot(p, q)).sort((a, b) => a.z - b.z)).filter((pile) => pile.length > 1)
+      // Des piles d'une seule référence de forme (des plates 1×1) tiennent en une note : les couleurs, pile par pile.
+      const shape = (p: Placement) => { const part = findPart(p.part)!; return partLabel(part.id, part.family) }
+      const tally = (list: string[]) => [...new Set(list)].map((t) => { const n = list.filter((u) => u === t).length; return n > 1 ? `${t} (${n} piles)` : t })
+      const oneShape = piles.length > 1 && new Set(piles.flat().map(shape)).size === 1
+      const pileNotes = oneShape
+        ? [` (${shape(piles[0][0])}) : ${tally(piles.map((pile) => pile.map((p) => findColor(p.color)?.name ?? p.color).join(', '))).join(' ; ')}`]
+        : tally(piles.map((pile) => pile.map(named).join(', puis '))).map((t) => ` : ${t}`)
       const locks = !!f.locks && !f.loose && f.group.some((p) => touching.get(p)!.some((q) => prev.includes(q)))
       const above = !f.group.some(isHanging) && f.group.every((p) => touching.get(p)!.some((q) => q.z < p.z && prev.includes(q)))
       frames.push({ n: f.n, part: f.part, view: shot.view, placements: f.group })
       steps.push({
         n: f.n, part: f.part, image: shot.image, inset: shot.inset, top: shot.top, view: shot.view, turned: shot.turned && steps.length > 0, hidden: shot.hidden.length,
         lines: lines(bom({ ...model, placements: f.group })), under: f.group.every(isHanging), inverted: !!shot.top && f.group.some((p) => p.part.endsWith('_inv') && findPart(p.part)?.family === 'slope'), loose: f.loose, table: !!f.loose && f.group.every((p) => p.z === ground), locks, base: f.n === 1 && !f.placed.length && f.group.length > 1,
-        above: above && !locks, piles, ranked: !!shot.top && ranksOf(f).length > 0,
+        above: above && !locks, piles: pileNotes, ranked: !!shot.top && ranksOf(f).length > 0,
         jut: f.group.some(isHanging) ? [] : jutting(f.group, f.n, f.placed.map((k) => mainSteps[f.n - 1][k]), shot.view).slice(0, 2),
       })
     }
@@ -602,14 +624,14 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
             const free = (k: number) => !queue[k].some((p) => queue.slice(0, k).flat().some((q) => q.z < p.z && overlaps(p, q)))
             const ties = queue.map((c, k) => k).filter((k) => queue[k].some((p) => group.some((q) => touching.get(p)!.includes(q))) && free(k))
             const next = ties.find((k) => !isLoose(queue[k], f.n, before)) ?? ties[0]
-            if (next) { if (process.env.BRICK_NOTICE_DEBUG) console.error(`ordre : étape ${f.n}, l'image qui relie passe devant ${next} autre(s)`); queue.unshift(...queue.splice(next, 1)) }
+            if (next) queue.unshift(...queue.splice(next, 1))
           }
         }
       } else keep(f, shot)
       opts.progress?.(at + 1, pendingFrames.length)
     }
-    if (process.env.BRICK_NOTICE_DEBUG)
-      steps.forEach((st, k) => { if (st.loose && frames[k + 1] && !frames[k + 1].placements.some((p) => frames[k].placements.some((q) => touching.get(p)!.includes(q)))) console.error(`libre sans suite : image ${k + 1} (étape ${st.n}), la suivante est à l'étape ${frames[k + 1].n}`) })
+    // Des pièces laissées libres que l'image suivante ne touche pas : le monteur ne voit pas à quoi elles servent.
+    const adrift = steps.flatMap((st, k) => (st.loose && frames[k + 1] && !frames[k + 1].placements.some((p) => frames[k].placements.some((q) => touching.get(p)!.includes(q))) ? [k] : []))
     // Les images d'une même étape portent une lettre : a, b, c…
     for (const list of [steps, frames]) {
       const count = new Map<number, number>()
@@ -662,7 +684,7 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
         await sharp.locator(`section.step[data-frame="${i}"]`).screenshot({ path: path.join(opts.frameDir, `${String(i + 1).padStart(3, '0')}.png`) })
       await sharp.close()
     }
-    return { file: out, hiddenSteps: [...new Set(steps.filter((s) => s.hidden).map((s) => s.n))], cramped }
+    return { file: out, hiddenSteps: [...new Set(steps.filter((s) => s.hidden).map((s) => s.n))], cramped, adrift: adrift.map((k) => `${steps[k].n}${steps[k].part ?? ''}`) }
   } finally {
     await browser.close()
     fs.rmSync(tmp, { recursive: true, force: true })

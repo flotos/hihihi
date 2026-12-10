@@ -244,6 +244,10 @@ test('étapes : un seul bloc à chaque étape, rien ne s\'empile sans raison', (
   for (let k = 0; k < 5; k++) tower.place('brick_2x2', 'blue', [0, 0, 3 * k])
   assert.deepEqual(checkSteps(tower.build()).map((s) => s.map((p) => p.z)), [[0], [3, 6, 9], [12]])
   assert.deepEqual(checkSteps(tower.build(), { maxStack: 1 }).map((s) => s.map((p) => p.z)), [[0], [3], [6], [9], [12]])
+  // Trois piles de trois plates 1×1 côte à côte : neuf pièces sur trois couches, mais une seule étape.
+  const piles = new Builder({ name: 't' }).place('brick_2x4', 'red', [0, 0, 0])
+  for (let x = 0; x < 3; x++) for (let k = 0; k < 3; k++) piles.place('plate_1x1', k === 1 ? 'white' : 'black', [x, 0, 3 + k])
+  assert.deepEqual(checkSteps(piles.build()).map((s) => s.length), [1, 9])
 })
 
 test('étapes : une partie du modèle est finie avant d\'entamer la suivante', () => {
@@ -374,7 +378,9 @@ function checkSteps(m: Model, opts: StepOptions = {}) {
         const mates = P.flatMap((_, k) => (at[k] === at[i] && !hangs(k) ? [k] : []))
         const perLevel = new Map<number, number>()
         for (const k of mates) perLevel.set(P[k].z, (perLevel.get(P[k].z) ?? 0) + 1)
-        const small = maxStack > 1 && (mates.length <= maxStackParts || mates.length - Math.max(...perLevel.values()) <= 2)
+        // … ou si la pièce est une plate en pile sur une plate de même emprise.
+        const pile = findPart(p.part)!.h === 1 && findPart(q.part)!.h === 1 && box[i].every((v, k) => v === box[j][k])
+        const small = maxStack > 1 && (mates.length <= maxStackParts || mates.length - Math.max(...perLevel.values()) <= 2 || pile)
         assert.ok(!alone || small, `${where} : empilée dans la même étape sur ${name(j)}, qui se posait seule`)
       }
     })

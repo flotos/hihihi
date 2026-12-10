@@ -298,7 +298,8 @@ function plan(g: Graph, opts: StepOptions): { steps: number[][]; forced: Set<num
   const founded = steps[0]?.length > 1 ? 3 : 2
   // Deux étapes qui se suivent n'en font qu'une quand elles tiennent sous les plafonds, restent voisines et sont
   // de la même partie. Si la seconde se pose sur la première (une colonne étroite, une patte qui monte), le lot
-  // reste petit : `maxStackParts` pièces sur `maxStack` couches au plus, pour que l'image reste lisible.
+  // reste petit : `maxStackParts` pièces sur `maxStack` couches au plus, pour que l'image reste lisible ; des piles
+  // de plates de même emprise (des 1×1 l'une sur l'autre) peuvent en compter davantage, jusqu'à `maxParts`.
   const partOf = (step: number[]) => Math.max(...step.map((i) => g.group[i]))
   /** Pièces posées à une autre hauteur que le niveau principal de l'étape (hors pièces pendues). */
   const offLevel = (step: number[]) => {
@@ -308,6 +309,17 @@ function plan(g: Graph, opts: StepOptions): { steps: number[][]; forced: Set<num
     return all.reduce((x, y) => x + y, 0) - Math.max(0, ...all)
   }
   const boxOf = (step: number[]) => step.map((i) => box[i]).reduce(union)
+  /**
+   * Des piles de pièces minces : tout ce qui se pose sur une pièce du lot est une plate ou une tuile posée sur une
+   * plate de même emprise (trois plates 1×1 l'une sur l'autre, pour des rayures), et les pieds des piles sont au
+   * même niveau à une ou deux pièces près. L'image se lit pile par pile.
+   */
+  const thin = (i: number) => findPart(P[i].part)!.h === 1
+  const piled = (step: number[]) => {
+    const inside = new Set(step)
+    const under = (i: number) => (g.hangs[i] ? [] : [...g.cover[i], ...g.lower[i]].filter((n) => inside.has(n)))
+    return step.every((i) => under(i).every((n) => thin(i) && thin(n) && box[i].every((v, k) => v === box[n][k]))) && offLevel(step.filter((i) => !under(i).length)) <= 2
+  }
   const layers = (step: number[]) => {
     const inside = new Set(step), depth = new Map<number, number>()
     const of = (i: number): number => {
@@ -327,7 +339,7 @@ function plan(g: Graph, opts: StepOptions): { steps: number[][]; forced: Set<num
       && partOf(a) === partOf(b)
       && gap(boxOf(a), boxOf(b)) <= maxGap
       && layers(both) <= maxStack
-      && (offLevel(both) <= 2 || both.length <= maxStackParts)
+      && (offLevel(both) <= 2 || both.length <= maxStackParts || piled(both))
     if (fits) steps.splice(k - 1, 2, both)
     else k++
   }
