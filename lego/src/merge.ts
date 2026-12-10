@@ -27,9 +27,14 @@ for (const p of PARTS) {
 const rank = (id: string, rb: number) => (isCurrent(id, rb) ? 2 : 0) + (isCommon(id, rb) ? 1 : 0)
 const cells = (list: [number, number][], p: Placement) => list.map(([i, j]) => `${p.x + i},${p.y + j}`).sort().join(' ')
 
-/** La pièce qui remplace `a` et `b`, ou null si elles ne se fusionnent pas. */
-function fuse(a: Placement, b: Placement): Placement | null {
-  if (a.z !== b.z || a.color !== b.color || a.step !== undefined || b.step !== undefined) return null
+/**
+ * La pièce qui remplace `a` et `b`, ou null si elles ne se fusionnent pas. Une pièce `free` (qu'on ne voit pas)
+ * prend la couleur de l'autre.
+ */
+function fuse(a: Placement, b: Placement, freeA = false, freeB = false): Placement | null {
+  if (a.z !== b.z || a.step !== undefined || b.step !== undefined) return null
+  if (a.color !== b.color && !freeA && !freeB) return null
+  const color = a.color === b.color || freeB ? a.color : b.color
   const s = series(a.part)
   if (!s || s !== series(b.part)) return null
   const pa = byId.get(a.part)!, pb = byId.get(b.part)!
@@ -46,13 +51,13 @@ function fuse(a: Placement, b: Placement): Placement | null {
     if ((a.rot === 0 || a.rot === 180) !== alongX) return null
   }
   const w = alongX ? fa.w + fb.w : fa.w, d = alongX ? fa.d : fa.d + fb.d
-  const rb = findColor(a.color)!.rebrickable
-  const need = Math.max(rank(a.part, rb), rank(b.part, rb))
+  const rb = findColor(color)!.rebrickable
+  const need = Math.max(rank(a.part, findColor(a.color)!.rebrickable), rank(b.part, findColor(b.color)!.rebrickable))
   for (const part of bySeries.get(s)!) {
     for (const rot of (box ? [0, 90] : [a.rot]) as Rot[]) {
       const f = footprint(part, rot)
       if (f.w !== w || f.d !== d || part.h !== pa.h || rank(part.id, rb) < need) continue
-      const m: Placement = { part: part.id, color: a.color, x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), z: a.z, rot }
+      const m: Placement = { part: part.id, color, x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), z: a.z, rot }
       // Mêmes tenons et mêmes porte-à-faux qu'avant : la fusion ne change rien à ce qui s'accroche.
       const same = (of: (p: Part, r: Rot) => [number, number][]) =>
         cells(of(part, rot), m) === [cells(of(pa, a.rot), a), cells(of(pb, b.rot), b)].join(' ').split(' ').filter(Boolean).sort().join(' ')
@@ -64,10 +69,12 @@ function fuse(a: Placement, b: Placement): Placement | null {
 
 /**
  * Fusionne tant que c'est possible, en commençant par faire disparaître les plus petites pièces.
- * `keep` protège des pièces (elles ne sont ni fusionnées ni absorbées). Rend la nouvelle liste, dans l'ordre d'origine.
+ * `keep` protège des pièces (elles ne sont ni fusionnées ni absorbées) ; `free` désigne celles qu'on ne voit pas :
+ * elles prennent la couleur de la voisine avec laquelle elles fusionnent. Rend la nouvelle liste, dans l'ordre d'origine.
  */
-export function mergeParts(placements: Placement[], keep: (p: Placement) => boolean = () => false): { placements: Placement[]; merged: number } {
+export function mergeParts(placements: Placement[], keep: (p: Placement) => boolean = () => false, free: (p: Placement) => boolean = () => false): { placements: Placement[]; merged: number } {
   const list: (Placement | null)[] = [...placements]
+  const loose = new Set(placements.filter(free))
   const area = (p: Placement) => { const part = byId.get(p.part)!; return part.w * part.d }
   let merged = 0
   for (;;) {
@@ -78,14 +85,37 @@ export function mergeParts(placements: Placement[], keep: (p: Placement) => bool
       for (let u = 0; u < ids.length; u++)
         for (let v = u + 1; v < ids.length; v++) {
           const a = list[ids[u]]!, b = list[ids[v]]!
-          const m = fuse(a, b)
+          const m = fuse(a, b, loose.has(a), loose.has(b))
           if (!m) continue
           const small = Math.min(area(a), area(b)), big = area(m)
           if (!best || small < best.small || (small === best.small && big > best.big)) best = { i: ids[u], j: ids[v], m, small, big }
         }
     if (!best) break
+    if (loose.has(list[best.i]!) && loose.has(list[best.j]!)) loose.add(best.m)
     list[best.i] = best.m
     list[best.j] = null
+    merged++
+  }
+  return { placements: list.filter((p): p is Placement => p !== null), merged }
+}
+
+/** Trois plates identiques empilées, de même couleur, deviennent une brique : même volume, deux pièces de moins. */
+export function stackPlates(placements: Placement[], keep: (p: Placement) => boolean = () => false): { placements: Placement[]; merged: number } {
+  const list: (Placement | null)[] = [...placements]
+  const at = new Map<string, number>()
+  const sig = (p: Placement, z: number) => `${p.part}|${p.color}|${p.x},${p.y},${z}|${byId.get(p.part)!.w === byId.get(p.part)!.d ? 0 : p.rot % 180}`
+  list.forEach((p, i) => { if (p && /^plate_\d+x\d+$/.test(p.part) && p.step === undefined && !keep(p)) at.set(sig(p, p.z), i) })
+  let merged = 0
+  for (const [, i] of [...at].sort((u, v) => list[u[1]]!.z - list[v[1]]!.z)) {
+    const p = list[i]
+    if (!p) continue
+    const j = at.get(sig(p, p.z + 1)), k = at.get(sig(p, p.z + 2))
+    if (j === undefined || k === undefined || !list[j] || !list[k]) continue
+    const brick = byId.get(p.part.replace('plate_', 'brick_'))
+    const rb = findColor(p.color)!.rebrickable
+    if (!brick || brick.h !== 3 || rank(brick.id, rb) < rank(p.part, rb)) continue
+    list[i] = { ...p, part: brick.id }
+    list[j] = list[k] = null
     merged++
   }
   return { placements: list.filter((p): p is Placement => p !== null), merged }

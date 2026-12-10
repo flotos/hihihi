@@ -9,7 +9,7 @@
 // est du côté -y, le mur du côté +y). On voit donc les flancs lisses des
 // briques, et chaque volume (collerette, museau, pattes) avance plus ou moins
 // vers le spectateur. Le dos de la sculpture est plan, contre le mur.
-import { Builder } from '../src/index.ts'
+import { Builder, hollow, lattice, mergeParts, retile, type Placement } from '../src/index.ts'
 
 type P = [number, number, number] // x, y (épaisseur), u (hauteur), en tenons
 const PLATES_PER_UNIT = 2.5
@@ -691,6 +691,26 @@ if (AILERON) {
     const z = -3 * (i + 1)
     b.place('slope_45_2x2_inv', FIN, [x0 + i, y0, z], 270, STEP) // bord d'attaque, côté tête
     if (part) b.place(part, FIN, [x0 + i + 2, y0, z], part === 'brick_1x2' ? 90 : 0, STEP)
+  })
+}
+
+// Variantes allégées, sans rien changer de ce qu'on voit une fois la sculpture au mur. Par défaut le modèle
+// reste plein. EURASIER_VARIANTE=evide : les pièces cachées dont la structure peut se passer sont retirées ;
+// =piliers ou =croise : l'intérieur caché est refait en motif régulier bleu (briques 2×4 empilées à pas fixe,
+// ou nervures et poutres croisées). Les deux accroches gardent leur massif. Puis les petites pièces voisines de
+// même couleur sont réunies ou redécoupées en plus grandes.
+const VARIANTE = (typeof process !== 'undefined' ? process.env.EURASIER_VARIANTE : undefined) ?? ''
+if (VARIANTE) {
+  b.rework((ps) => {
+    const holes = ps.filter((p) => p.part.startsWith('technic'))
+    const keep = (p: Placement) => holes.some((h) => Math.abs(p.x - h.x) <= 3 && Math.abs(p.y - h.y) <= 2 && p.z >= h.z - 3 && p.z <= h.z + 6)
+    if (VARIANTE === 'evide') return mergeParts(retile(mergeParts(hollow(ps, { wall: '+y', keep }).placements).placements).placements).placements
+    if (VARIANTE !== 'piliers' && VARIANTE !== 'croise') throw new Error(`EURASIER_VARIANTE inconnue : ${VARIANTE} (evide, piliers, croise)`)
+    const inner = lattice(ps, { wall: '+y', keep, color: 'blue', pattern: VARIANTE === 'piliers' ? 'piliers' : 'croisé' })
+    const id = (p: Placement) => `${p.part}|${p.x},${p.y},${p.z}`
+    const ribs = new Set(inner.ribs.map(id))
+    const fixed = (p: Placement) => ribs.has(id(p))
+    return mergeParts(retile(mergeParts(inner.placements, fixed).placements, fixed).placements, fixed).placements
   })
 }
 

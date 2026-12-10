@@ -441,3 +441,40 @@ test('fusion et redécoupage : même volume, moins de petites pièces, rien de d
   assert.ok(validate({ ...bridge, placements: kept.placements }).ok)
   assert.equal(validate({ ...bridge, placements: kept.placements }).stats.assemblies, 1)
 })
+
+test('évidement : seules des pièces cachées partent, le reste garde son appui et ses liaisons', async () => {
+  const { hollow, visible } = await import('../src/hollow.ts')
+  // Un bloc de 6×6 sur 5 rangs : un fond, trois rangs de murs autour d'un cœur posé à part, un couvercle.
+  const b = new Builder({ name: 'bloc' })
+  b.fill({ color: 'red', from: [0, 0, 0], size: [6, 6, 1] })
+  b.fill({ color: 'red', from: [0, 0, 3], size: [6, 6, 3], hollow: true })
+  b.fill({ color: 'red', from: [1, 1, 3], size: [4, 4, 3] })
+  b.fill({ color: 'red', from: [0, 0, 12], size: [6, 6, 1] })
+  const model = b.build()
+  const seen = visible(model.placements)
+  assert.ok(seen.some((v) => !v), 'le bloc a un cœur caché')
+  const out = hollow(model.placements)
+  assert.ok(out.removed > 0)
+  // Tout ce qui se voyait est encore là, et rien de nouveau n'apparaît.
+  const left = new Set(out.placements.map((p) => `${p.part}|${p.x},${p.y},${p.z}|${p.rot}`))
+  model.placements.forEach((p, i) => { if (seen[i]) assert.ok(left.has(`${p.part}|${p.x},${p.y},${p.z}|${p.rot}`)) })
+  assert.equal(visible(out.placements).filter(Boolean).length, seen.filter(Boolean).length)
+  const light = { ...model, placements: out.placements }
+  const report = validate(light)
+  assert.ok(report.ok)
+  assert.equal(report.stats.assemblies, 1)
+  assert.deepEqual(report.warnings.map((w) => w.code).filter((c) => ['weak-link', 'hanging'].includes(c)), [])
+  assert.equal(stepReport(light).forced, 0)
+  // Contre un mur, le dos compte comme caché : on peut retirer davantage.
+  assert.ok(visible(model.placements, { wall: '+y' }).filter(Boolean).length < seen.filter(Boolean).length)
+  // `keep` protège des pièces.
+  assert.equal(hollow(model.placements, { keep: () => true }).removed, 0)
+})
+
+test('rework : les pièces retravaillées sont reposées avec les garde-fous de place', () => {
+  const b = new Builder({ name: 'reprise' }).place('brick_2x4', 'red', [0, 0, 0]).place('brick_1x2', 'red', [0, 0, 3]).place('brick_1x2', 'red', [2, 0, 3])
+  b.rework((ps) => ps.filter((p) => p.x !== 2 || p.z === 0))
+  assert.equal(b.build().placements.length, 2)
+  b.place('brick_1x2', 'blue', [2, 0, 3]) // la place est libre de nouveau
+  assert.throws(() => b.rework((ps) => [...ps, { part: 'brick_1x1', color: 'red', x: 0, y: 0, z: 0, rot: 0 }]), BuildError)
+})

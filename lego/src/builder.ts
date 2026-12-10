@@ -157,6 +157,21 @@ export class Builder {
     return this
   }
 
+  /**
+   * Retravaille toutes les pièces d'un coup (fusion, redécoupage, évidement) : `fn` reçoit la liste des pièces
+   * et rend la nouvelle, qui est reposée pièce par pièce avec les mêmes garde-fous que `place`.
+   */
+  rework(fn: (placements: Placement[]) => Placement[]): this {
+    const next = fn(this.placements.map((p) => ({ ...p })))
+    this.placements.length = 0
+    this.occ.clear()
+    this.studs.clear()
+    this.link = [0]
+    // Du bas vers le haut : `place` ne relie une pièce qu'aux tenons déjà posés sous elle.
+    for (const p of [...next].sort((u, v) => u.z - v.z)) this.place(p.part, p.color, [p.x, p.y, p.z], p.rot, p.step)
+    return this
+  }
+
   // ------------------------------------------------------------------- fill
 
   /**

@@ -75,6 +75,16 @@ Trois choix structurent l'outil :
 2. **La validité vient de l'outil.** Une pose en collision est refusée sur-le-champ avec ses coordonnées ; l'export est bloqué tant qu'une pièce flotte ou n'existe pas dans la couleur demandée.
 3. **Achetable dès la conception.** `fill`, `roof` et `sculpt` ne piochent que des pièces encore produites dans la couleur voulue, et écartent les pièces rares quand les courantes suffisent ; la validation signale les couleurs retirées ou rares avant qu'elles n'arrivent dans le panier.
 
+## Alléger un modèle
+
+Trois passes retravaillent les pièces d'un modèle écrit avec le `Builder`, sans changer ce qu'on en voit. Elles s'appellent dans `b.rework((pieces) => …)`, qui repose ensuite chaque pièce avec les garde-fous de `place`.
+
+- `mergeParts`, `retile` (`src/merge.ts`) : réunissent deux pièces voisines de même forme et de même couleur, puis redécoupent les 1×1 et 1×2 avec leurs voisines en pièces plus grandes. Volume et couleurs identiques ; un redécoupage qui déferait une liaison est refusé.
+- `hollow` (`src/hollow.ts`) : retire des pièces cachées (`wall: '+y'` pour une sculpture murale, dont le dos ne se voit pas) tant que chaque pièce garde son appui, ses liaisons, et chaque plan horizontal 60 % de ses tenons. `coreOnly` ne retire que le cœur.
+- `lattice` : refait l'intérieur caché en motif régulier d'une couleur à part, `piliers` (briques 2×4 empilées à pas fixe) ou `croisé` (nervures et poutres alternées), avec des cales sous les pièces visibles qui perdraient leur appui.
+
+Ces règles sont calculées, aucune n'a été confrontée à un montage réel. Sur un relief mince, l'intérieur est une petite poche : l'évider laisse vite une paroi de deux tenons. `models/eurasier-lune.model.ts` reste plein par défaut ; `EURASIER_VARIANTE=evide|piliers|croise` construit les variantes.
+
 ## Ajouter une pièce
 
 Ajouter une ligne dans `scripts/catalog-spec.ts` (id lisible, numéro LDraw, famille), puis `npm run build:data`. La géométrie et les identifiants des autres systèmes sont déduits automatiquement ; le script signale ce qui ne tombe pas sur la grille. Seules les pièces à empreinte rectangulaire sont gérées.
