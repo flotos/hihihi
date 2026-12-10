@@ -320,7 +320,8 @@ const isHidden = (x: number, y: number, c: number) => {
 }
 
 // ---------------------------------------------------------------- couleurs
-const COAT = 'dark_orange' // robe fauve-roux
+// EURASIER_ROBE=<couleur> essaie une autre robe (l'orange foncé est peu courant, donc cher à l'achat).
+const COAT = (typeof process !== 'undefined' ? process.env.EURASIER_ROBE : undefined) ?? 'dark_orange' // robe fauve-roux
 const LIGHT = 'medium_nougat' // ventre, plastron, culottes, bas des pattes, trait du flanc
 const CREAM = 'tan' // panache
 const MASK = 'dark_brown' // masque autour du museau, pointe des oreilles
