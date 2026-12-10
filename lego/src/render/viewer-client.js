@@ -328,6 +328,165 @@ async function main() {
   requestAnimationFrame(() => requestAnimationFrame(() => (window.__ready = true)))
 }
 
+// ------------------------------------------------------------------ notice
+// Images pour la notice de montage (src/render/notice.ts) : la page est pilotée de l'extérieur, la boucle
+// d'animation est arrêtée. Chaque image d'étape montre ce qui est monté, cadré sur ce qui existe déjà (jamais
+// sur le modèle fini), les pièces de l'étape entourées d'un liseré.
+const NOTICE_VIEWS = [[35, 30], [-35, 30], [145, 30], [-145, 30]] // devant-droite, devant-gauche, puis les deux de dos
+const NOTICE_INK = [228, 0, 43]
+let notice = null
+function noticeSetup() {
+  if (notice) return notice
+  renderer.setAnimationLoop(null)
+  resize()
+  scene.background = new THREE.Color(0xffffff)
+  const parts = [] // une entrée par pièce : son groupe, son étape, sa boîte
+  model.updateMatrixWorld(true)
+  model.traverse((c) => {
+    if (c === model || c === accessory || !c.isGroup || c.userData.buildingStep === undefined) return
+    if (c.parent !== model && c.parent !== accessory) return
+    parts.push({ group: c, step: c.userData.buildingStep, box: new THREE.Box3().setFromObject(c) })
+  })
+  const flat = (color) => new THREE.MeshBasicMaterial({ color, toneMapped: false })
+  notice = { parts, box: new THREE.Box3(), upTo: 0, view: 0, old: flat(0xffffff), fresh: flat(0xff00ff), pad: document.createElement('canvas') }
+  return notice
+}
+/** Montre les pièces des étapes < step (ou seulement celles de l'étape `only`). */
+function noticeShow(step, only) {
+  for (const p of notice.parts) p.group.visible = only === undefined ? p.step < step : p.step === only
+}
+function noticeLook([az, el]) {
+  setView(`${az}_${el}`)
+  renderer.render(scene, camera)
+}
+function noticePixels() {
+  const pad = notice.pad
+  pad.width = canvas.width
+  pad.height = canvas.height
+  const ctx = pad.getContext('2d', { willReadFrequently: true })
+  ctx.drawImage(canvas, 0, 0)
+  return ctx.getImageData(0, 0, pad.width, pad.height)
+}
+/** Masque des pièces de l'étape `fresh`, telles qu'on les voit (les autres pièces les cachent). */
+function noticeMask(fresh, view) {
+  const saved = []
+  for (const p of notice.parts) {
+    if (!p.group.visible) continue
+    p.group.traverse((o) => {
+      if (o.isMesh) { saved.push([o, 'material', o.material]); o.material = p.step === fresh ? notice.fresh : notice.old }
+      else if (o.isLine) { saved.push([o, 'visible', o.visible]); o.visible = false }
+    })
+  }
+  noticeLook(view)
+  const px = noticePixels()
+  for (const [o, k, v] of saved) o[k] = v
+  const mask = new Uint8Array(px.width * px.height)
+  let count = 0
+  for (let i = 0; i < mask.length; i++) if (px.data[i * 4 + 1] < 128 && px.data[i * 4] > 128) { mask[i] = 1; count++ }
+  return { mask, count, w: px.width, h: px.height }
+}
+/** Rectangle des pixels dessinés (tout ce qui n'est pas le fond blanc), ou null si l'image est vide. */
+function noticeBounds(px) {
+  let x0 = px.width, y0 = px.height, x1 = -1, y1 = -1
+  for (let y = 0; y < px.height; y++) for (let x = 0; x < px.width; x++) {
+    const i = (y * px.width + x) * 4
+    if (px.data[i] < 250 || px.data[i + 1] < 250 || px.data[i + 2] < 250) {
+      if (x < x0) x0 = x
+      if (x > x1) x1 = x
+      if (y < y0) y0 = y
+      if (y > y1) y1 = y
+    }
+  }
+  return x1 < 0 ? null : { x0, y0, x1, y1 }
+}
+/** Le rectangle `b` élargi d'une marge, au moins `min` × la taille de l'image, borné à l'image. */
+function noticeGrow(b, w, h, margin, min = 0) {
+  const mx = Math.max((b.x1 - b.x0) * margin, 12), my = Math.max((b.y1 - b.y0) * margin, 12)
+  let x0 = b.x0 - mx, x1 = b.x1 + mx, y0 = b.y0 - my, y1 = b.y1 + my
+  const dx = (w * min - (x1 - x0)) / 2, dy = (h * min - (y1 - y0)) / 2
+  if (dx > 0) { x0 -= dx; x1 += dx }
+  if (dy > 0) { y0 -= dy; y1 += dy }
+  return { x0: Math.max(0, Math.floor(x0)), y0: Math.max(0, Math.floor(y0)), x1: Math.min(w - 1, Math.ceil(x1)), y1: Math.min(h - 1, Math.ceil(y1)) }
+}
+/** La zone `r` de l'image de travail, en data URL. */
+function noticeCut(r, type, quality) {
+  const out = document.createElement('canvas')
+  out.width = r.x1 - r.x0 + 1
+  out.height = r.y1 - r.y0 + 1
+  out.getContext('2d').drawImage(notice.pad, r.x0, r.y0, out.width, out.height, 0, 0, out.width, out.height)
+  return out.toDataURL(type, quality)
+}
+/** Image de l'étape n (1 = première) : JPEG en data URL, vue retenue, et part des pièces neuves visibles. */
+window.__noticeStep = (n) => {
+  const N = noticeSetup()
+  const fresh = n - 1
+  for (const p of N.parts) if (p.step >= N.upTo && p.step < n) N.box.union(p.box)
+  N.upTo = n
+  // Cadrage : on garde le même tant que tout y tient, puis on l'élargit d'un cran. L'échelle ne saute pas à
+  // chaque étape, et l'image ne dit rien de la taille du modèle fini.
+  const c = N.box.getCenter(new THREE.Vector3())
+  const r = N.box.getSize(new THREE.Vector3()).length() / 2
+  if (!N.frame || N.frame.center.distanceTo(c) + r > N.frame.radius) { N.frame = { center: c, radius: Math.max(r * 1.35, 110) }; N.crop = [] }
+  center.copy(N.frame.center)
+  radius = N.frame.radius
+  noticeShow(n)
+  // La vue : celle où l'on voit le mieux les pièces neuves. On ne tourne le modèle que si l'on y gagne
+  // nettement, et l'on préfère le voir de devant.
+  const seen = NOTICE_VIEWS.map((v) => noticeMask(fresh, v))
+  const score = seen.map((m, i) => m.count * (i < 2 ? 1 : 0.6))
+  let best = score.indexOf(Math.max(...score))
+  if (score[N.view] >= 0.7 * score[best]) best = N.view
+  const turned = best !== N.view
+  N.view = best
+  const { mask, w, h } = seen[best]
+  noticeLook(NOTICE_VIEWS[best])
+  const px = noticePixels()
+  // Liseré : les pixels hors du masque à moins de k pixels de lui.
+  const k = Math.max(2, Math.round(w / 420))
+  const near = new Uint8Array(mask.length)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (!mask[y * w + x]) continue
+    for (let dy = -k; dy <= k; dy++) for (let dx = -k; dx <= k; dx++) {
+      const xx = x + dx, yy = y + dy
+      if (xx >= 0 && yy >= 0 && xx < w && yy < h && dx * dx + dy * dy <= k * k) near[yy * w + xx] = 1
+    }
+  }
+  for (let i = 0; i < mask.length; i++) if (near[i] && !mask[i]) { px.data[i * 4] = NOTICE_INK[0]; px.data[i * 4 + 1] = NOTICE_INK[1]; px.data[i * 4 + 2] = NOTICE_INK[2] }
+  const ctx = N.pad.getContext('2d')
+  ctx.putImageData(px, 0, 0)
+  // Recadrage sur ce qui est monté, gardé d'une étape à l'autre tant que tout y tient (même vue, même cadre).
+  const b = noticeBounds(px) ?? { x0: 0, y0: 0, x1: w - 1, y1: h - 1 }
+  const crop = N.crop[best]
+  if (!crop || b.x0 - k < crop.x0 || b.y0 - k < crop.y0 || b.x1 + k > crop.x1 || b.y1 + k > crop.y1) N.crop[best] = noticeGrow(b, w, h, 0.14, 0.42)
+  return { image: noticeCut(N.crop[best], 'image/jpeg', 0.84), view: best, turned, visible: seen[best].count }
+}
+/** La n-ième pièce (1 = première, le long de x) d'un modèle « planche de pièces », recadrée : PNG en data URL. */
+window.__noticePart = (n) => {
+  const N = noticeSetup()
+  N.row ??= [...N.parts].sort((a, b) => a.box.min.x - b.box.min.x)
+  const part = N.row[n - 1]
+  for (const p of N.parts) p.group.visible = p === part
+  part.box.getCenter(center)
+  radius = part.box.getSize(new THREE.Vector3()).length() / 2
+  noticeLook([35, 32])
+  const px = noticePixels()
+  const r = noticeBounds(px) ?? { x0: 0, y0: 0, x1: 0, y1: 0 }
+  // L'échelle (pixels par unité LDraw) permet d'afficher toutes les pièces à la même taille relative.
+  const scale = canvas.height / (2 * camera.position.distanceTo(center) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)))
+  return { image: noticeCut(r, 'image/png'), w: r.x1 - r.x0 + 1, h: r.y1 - r.y0 + 1, scale }
+}
+/** Une vue libre de tout ou partie du modèle, pour les pages de fin : JPEG en data URL. */
+window.__noticeShot = (view, opts = {}) => {
+  const N = noticeSetup()
+  if (opts.accessory) setAccessory(ACC_MODES.indexOf(opts.accessory))
+  else { noticeShow(Infinity); frame(model) }
+  if (opts.only !== undefined) noticeShow(0, opts.only)
+  noticeLook(view)
+  const px = noticePixels()
+  const b = noticeBounds(px)
+  return noticeCut(b ? noticeGrow(b, px.width, px.height, 0.04) : { x0: 0, y0: 0, x1: px.width - 1, y1: px.height - 1 }, 'image/jpeg', 0.92)
+}
+
 window.__view = (name) => { resize(); setView(name); renderer.render(scene, camera) }
 window.__step = (n) => { setStep(n); renderer.render(scene, camera) }
 window.__accessory = (mode) => { setAccessory(ACC_MODES.indexOf(mode)); renderer.render(scene, camera) }

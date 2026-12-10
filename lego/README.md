@@ -32,6 +32,7 @@ Les rendus PNG demandent Playwright et Chromium (`npm i -D playwright && npx pla
 | `brick check <modèle> [--layers]` | Validation, et vue texte niveau par niveau |
 | `brick steps <modèle> [--list]` | Bilan des étapes de montage : taille des étapes, pièces libres ou tenues par un seul tenon |
 | `brick build <modèle> [-o dossier] [--steps]` | Validation puis export complet |
+| `brick notice <modèle> [-o dossier] [--secret]` | Notice de montage en PDF : une image par étape, pièces neuves entourées, inventaire ; `--secret` ne montre le résultat qu'à la fin |
 | `brick guide` | Format des modèles ([`docs/guide-modelisation.md`](docs/guide-modelisation.md)) |
 | `brick setup` | Télécharge la bibliothèque de pièces LDraw |
 
@@ -91,7 +92,7 @@ Le rapport de recherche est dans [`reports/Création sets LEGO par agent IA.md`]
 - **Pas de prix.** Aucune source de prix n'est branchée (l'API BrickLink est réservée aux vendeurs ; celle de BrickOwl demande une clé).
 - **Périmètre de pièces** : 59 pièces sur la grille (briques, plates, tuiles, pentes droites et inversées, rondes 1×1, une plate à griffes, une brique à trou 1×2 pour suspendre), 35 couleurs. Pas de portes, fenêtres, minifigs, mécanismes Technic ni construction latérale.
 - **Stabilité** : vérifiée par le graphe de connexions et le centre de gravité, pas par un calcul de forces. Une pente compte comme un bloc plein pour les collisions.
-- **Notice** : étapes dans `viewer.html` et images `--steps` ; pas encore de PDF.
+- **Notice** : étapes dans `viewer.html`, images `--steps` et livret PDF (`brick notice`) ; pas de sous-modèles ni de retournement automatique.
 - **Données** : `data/availability.json` est extrait des exports publics de Rebrickable (daté dans le fichier). Leurs conditions d'utilisation n'ont pas pu être relues pendant la recherche : à vérifier avant toute redistribution publique. La bibliothèque LDraw (CC BY 4.0) n'est pas versionnée, elle est téléchargée par `setup`.
 
 ## Suite proposée
@@ -99,5 +100,5 @@ Le rapport de recherche est dans [`reports/Création sets LEGO par agent IA.md`]
 1. Commander pour de bon la petite maison (ou un modèle plus petit) et monter le set : c'est le seul test qui valide la chaîne d'achat et la solidité.
 2. Brancher BrickOwl (clé d'API) : estimation de prix et panier créé par API pour la France.
 3. Élargir le catalogue : portes, fenêtres, plaques à tenon décalé, arches ; puis une couche à connecteurs pour la construction latérale.
-4. Notice PDF (LPub3D ou mise en page des images d'étapes).
+4. Notice : sous-modèles et retournement du modèle (MPD, `ROTSTEP`), flèches de pose dans le PDF.
 5. Conversion volume ou image → briques en s'appuyant sur `fill`.

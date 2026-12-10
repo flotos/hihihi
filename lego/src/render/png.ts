@@ -23,6 +23,22 @@ function loadPlaywright(): unknown {
   return null
 }
 
+/** Lance Chromium sans écran (Playwright, optionnel) avec un rendu WebGL logiciel. Typage minimal : `any`. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function launchChromium(): Promise<any> {
+  const found = loadPlaywright() as { chromium: { launch(opts: object): Promise<unknown> } } | null
+  if (!found)
+    throw new Error('Playwright introuvable : `npm i -D playwright && npx playwright install chromium` pour activer les rendus PNG (viewer.html reste utilisable).')
+  const preinstalled = '/opt/pw-browsers/chromium'
+  const executablePath =
+    process.env.BRICK_CHROMIUM ??
+    (!process.env.PLAYWRIGHT_BROWSERS_PATH && fs.existsSync(preinstalled) ? preinstalled : undefined)
+  return found.chromium.launch({
+    ...(executablePath ? { executablePath } : {}),
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  })
+}
+
 export interface RenderOptions {
   views?: string[]
   width?: number

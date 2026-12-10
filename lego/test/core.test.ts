@@ -6,6 +6,7 @@ import { buildSteps, placementLine } from '../src/ldraw/export.ts'
 import { stepReport, type StepOptions } from '../src/steps.ts'
 import { findPart, footprint, studCells, underCells } from '../src/catalog.ts'
 import type { Model } from '../src/model.ts'
+import { noticeHtml, type NoticeData } from '../src/render/notice.ts'
 
 const codes = (issues: { code: string }[]) => issues.map((i) => i.code)
 
@@ -376,4 +377,23 @@ test('les modèles d\'exemple sont valides', async () => {
     const hanging = (r.warnings.find((w) => w.code === 'hanging')?.parts ?? []).map((i) => m.placements[i].part)
     assert.ok(hanging.length <= 3 && hanging.every((part) => part.startsWith('plate_')), `${file} : pièces accrochées par-dessous : ${hanging.join(', ')}`)
   }
+})
+
+test('notice secrète : ni le nom ni l\'image du résultat avant la page de fin', () => {
+  const line = { key: 'brick_2x4|red', qty: 2, label: '2×4', colorName: 'Red' }
+  const data: NoticeData = {
+    name: 'Chien mystère', secret: true, parts: 4, size: { cm: [3, 2, 2] }, loose: 1, final: 'data:image/jpeg;base64,FINAL',
+    steps: [1, 2, 3].map((n) => ({ n, image: `data:image/jpeg;base64,STEP${n}`, lines: [line], view: 0, turned: false, under: n === 3 })),
+    lots: [line], thumbs: { [line.key]: { image: 'data:image/png;base64,THUMB', w: 40, h: 30, scale: 1 } },
+  }
+  const html = noticeHtml(data)
+  const last = html.indexOf('STEP3')
+  assert.ok(last > 0 && html.indexOf('STEP1') < html.indexOf('STEP2') && html.indexOf('STEP2') < last, 'les étapes dans l\'ordre')
+  assert.ok(html.indexOf('Chien mystère') > last, 'le nom vient après la dernière étape')
+  assert.ok(html.indexOf('FINAL') > last, 'l\'image du résultat vient après la dernière étape')
+  assert.ok(html.indexOf('Inventaire') > html.indexOf('FINAL'), 'l\'inventaire vient après le résultat')
+  assert.equal(html.split('FINAL').length, 2, 'le résultat n\'est montré qu\'une fois')
+  // Sans secret, la couverture montre et nomme le modèle.
+  const open = noticeHtml({ ...data, secret: false })
+  assert.ok(open.indexOf('Chien mystère') < open.indexOf('STEP1') && open.indexOf('FINAL') < open.indexOf('STEP1'))
 })

@@ -26,6 +26,9 @@ const HELP = `brick — créer des sets LEGO par code
         --no-render           Sans vue 3D ni PNG
         --steps               Une image par étape de montage
         --force               Exporte un brouillon même si la validation échoue
+  brick notice <modèle>       Notice de montage en PDF : une image par étape, pièces neuves entourées, inventaire
+        -o, --out <dossier>   Dossier de sortie (défaut : out/<nom>)
+        --secret              Ne montre ni ne nomme le résultat avant la dernière page (cadeau, surprise)
   brick setup                 Télécharge la bibliothèque de pièces LDraw (≈140 Mo, pour le rendu 3D)
   brick guide                 Guide de modélisation (format, repère, opérations)
 
@@ -39,6 +42,7 @@ const { values, positionals } = parseArgs({
     list: { type: 'boolean' },
     'no-render': { type: 'boolean' },
     steps: { type: 'boolean' },
+    secret: { type: 'boolean' },
     force: { type: 'boolean' },
     json: { type: 'boolean' },
     help: { type: 'boolean', short: 'h' },
@@ -124,6 +128,25 @@ async function main(): Promise<number> {
         for (const f of result.files) console.log(`  ${path.basename(f)}`)
       }
       return result.report.ok ? 0 : 1
+    }
+    case 'notice': {
+      if (!arg) throw new BuildError('Usage : brick notice <modèle> [--secret]')
+      const model = await loadModel(arg)
+      const report = validate(model)
+      if (!report.ok) {
+        console.log(formatReport(report))
+        throw new BuildError('Modèle invalide : pas de notice. Corrigez les erreurs ci-dessus.')
+      }
+      const steps = stepReport(model)
+      console.log(formatStepReport(steps))
+      const outDir = values.out ?? path.join(ROOT, 'out', slugify(model.name))
+      const { buildNotice } = await import('./render/notice.ts')
+      const file = await buildNotice(model, outDir, {
+        secret: values.secret,
+        progress: (n, total) => { if (n % 10 === 0 || n === total) console.log(`  étape ${n} / ${total}`) },
+      })
+      console.log(`\nNotice : ${path.relative(process.cwd(), file)}`)
+      return steps.forced ? 1 : 0
     }
     case 'setup': {
       if (ldrawAvailable()) {

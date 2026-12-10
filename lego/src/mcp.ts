@@ -139,4 +139,27 @@ server.registerTool(
     }),
 )
 
+server.registerTool(
+  'lego_notice',
+  {
+    title: 'Notice de montage en PDF',
+    description:
+      'Valide le modèle puis écrit notice.pdf : une image par étape (pièces neuves entourées), l\'encadré des pièces à prendre, le résultat et l\'inventaire à la fin. Avec secret, rien ne montre ni ne nomme le modèle fini avant la dernière page. Demande la bibliothèque LDraw, Playwright et Chromium.',
+    inputSchema: {
+      ...modelInput,
+      out: z.string().optional().describe('Dossier de sortie (défaut : lego/out/<nom>).'),
+      secret: z.boolean().optional().describe('Ne pas dévoiler le résultat avant la fin (cadeau, surprise).'),
+    },
+  },
+  async (args) =>
+    guarded(async () => {
+      const model = await resolveModel(args)
+      const report = validate(model)
+      if (!report.ok) return [text(formatReport(report) + '\n\nModèle invalide : pas de notice.')]
+      const { buildNotice } = await import('./render/notice.ts')
+      const file = await buildNotice(model, args.out ?? path.join(ROOT, 'out', slugify(model.name)), { secret: args.secret })
+      return [text(`Notice : ${file}`)]
+    }),
+)
+
 await server.connect(new StdioServerTransport())

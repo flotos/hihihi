@@ -18,6 +18,7 @@ cd lego
 node bin/brick.mjs steps models/<nom>.model.ts          # bilan des étapes
 node bin/brick.mjs steps models/<nom>.model.ts --list   # + une ligne par étape (pièces, niveaux z, références)
 node bin/brick.mjs build models/<nom>.model.ts --steps  # model.ldr, viewer.html (curseur d'étapes), step-01.png…
+node bin/brick.mjs notice models/<nom>.model.ts -o examples/<nom> [--secret]   # notice.pdf
 ```
 
 `--json` donne le bilan brut. Les PNG demandent `brick setup`, Playwright et Chromium ; sans eux, `viewer.html` suffit pour rejouer le montage. En script : `buildSteps(model, { maxParts, maxKinds, maxGap })` et `stepReport(model)`.
@@ -40,6 +41,14 @@ node bin/brick.mjs build models/<nom>.model.ts --steps  # model.ldr, viewer.html
 | Symétrie, priorités | jumelles en miroir ensemble ; structure d'abord, détails fragiles à la fin | non : à relire | sources |
 
 Les seuls seuils chiffrés qui viennent d'une source sont ceux du BrickLink Designer Program (10 pièces, 5 références, première étape de 1 à 3 pièces), et ils n'ont été lus que par extraits de recherche : à relire sur la page avant de les citer mot pour mot. Tout le reste est un choix de l'outil, réglable.
+
+## Le livret PDF
+
+`brick notice` écrit `notice.pdf` (A4, deux étapes par page) : couverture, « avant de commencer », une image par étape avec les pièces neuves entourées de rouge et l'encadré des pièces à prendre (vignette, nombre, taille), l'accessoire amovible monté à part puis clipsé, la page du résultat, l'inventaire. Il demande `brick setup`, Playwright et Chromium, et refuse un modèle invalide.
+
+- `--secret` : pour un cadeau ou une surprise. La couverture ne montre ni ne nomme le modèle, le titre du PDF non plus ; le résultat et l'inventaire ne viennent qu'après la dernière étape. Le montage reste progressif : passé la moitié, la forme se devine forcément.
+- Le cadrage suit ce qui est déjà monté (jamais le modèle fini) et ne change que par crans. La vue tourne seulement si les pièces neuves se voient nettement mieux d'ailleurs ; le livret le signale.
+- Toujours relire quelques pages (`pdftoppm -r 60 -png notice.pdf p` puis Read) : étapes où les pièces neuves sont cachées, vignettes, page de l'accessoire.
 
 ## Lire le bilan
 
@@ -68,7 +77,7 @@ Après chaque correction : `brick check`, `brick steps`, puis regarder `viewer.h
 
 - `0 STEP` **ferme** une étape : il se place après les lignes de pièces qu'il clôt, et il n'y en a pas après la dernière. Dans une étape, les pièces sont rangées du bas vers le haut.
 - LPub3D n'invente aucune étape : il pagine les `0 STEP` du fichier, et Studio comme LeoCAD ne proposent que de les retoucher à la main. La qualité de la notice se joue donc ici.
-- **Limites actuelles, à dire à l'utilisateur** : ni sous-modèles (`0 FILE`, MPD) ni retournement (`0 ROTSTEP`) ne sont émis. Dans `model.ldr`, un accessoire à étape imposée sort comme des étapes finales ordinaires, et une pièce pendue se clipse par-dessous sans que la vue se retourne. Pas de PDF, pas d'encadrés, pas de « ×N ».
+- **Limites actuelles, à dire à l'utilisateur** : ni sous-modèles (`0 FILE`, MPD) ni retournement (`0 ROTSTEP`) ne sont émis. Dans `model.ldr`, un accessoire à étape imposée sort comme des étapes finales ordinaires, et une pièce pendue se clipse par-dessous sans que la vue se retourne. Le PDF de `brick notice` a les encadrés et les « ×N », mais pas de flèches de pose ni de retournement du modèle (une pièce pendue y est seulement signalée).
 - La conservation des `0 STEP` à l'import dans Studio n'a pas été essayée.
 - Les seuils d'accroche n'ont été confrontés à aucun montage réel : le test final reste un montage par quelqu'un qui n'a pas conçu le modèle.
 
