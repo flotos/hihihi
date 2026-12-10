@@ -361,7 +361,7 @@ function noticeSetup() {
   for (const m of inks) if (String(m.userData?.code) === '0' && m.color) m.color.setHex(0x1a1a1a)
   const flat = (color) => new THREE.MeshBasicMaterial({ color, toneMapped: false })
   const tints = Array.from({ length: 12 }, (_, k) => flat(new THREE.Color().setRGB(1, 0, (k * 20) / 255, THREE.SRGBColorSpace)))
-  notice = { parts, box: new THREE.Box3(), upTo: 0, view: 0, old: flat(0xffffff), red: flat(0xe4002b), tints, pad: document.createElement('canvas') }
+  notice = { parts, box: new THREE.Box3(), upTo: 0, view: 0, old: flat(0xffffff), red: flat(0xe4002b), tints, pale: new Map(), pad: document.createElement('canvas') }
   return notice
 }
 /** Montre les pièces des étapes < step (ou seulement celles de l'étape `only`). */
@@ -419,7 +419,7 @@ function noticeMask(fresh, view) {
   // Une vue vaut par ce qu'elle montre de CHAQUE pièce : une pièce bien visible ne compense pas une cachée.
   const total = (list) => list.reduce((a, b) => a + b, 0)
   const score = share.reduce((sum, r) => sum + Math.min(r, 0.5) * 2, 0) + 0.2 * (total(seen.each) / Math.max(1, total(alone.each)))
-  return { label: seen.label, solid: alone.label, share, score, w: px.width, h: px.height }
+  return { label: seen.label, solid: alone.label, share, score, w: px.width, h: px.height, among: alone.each }
 }
 /** Rectangle des pixels dessinés (tout ce qui n'est pas le fond blanc), ou null si l'image est vide. */
 function noticeBounds(px) {
@@ -460,6 +460,7 @@ function noticeOutline(px, { label, solid }) {
   const w = px.width, h = px.height
   const k = Math.max(3, Math.round(w / 300))
   const ink = new Uint8Array(label.length)
+  const joints = []
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x, L = label[i]
     if (!L) continue
@@ -469,8 +470,17 @@ function noticeOutline(px, { label, solid }) {
       const j = yy * w + xx
       if (!label[j] && !solid[j]) ink[j] = 1
     }
-    if (x + 2 < w && label[i + 1] && label[i + 1] !== L) ink[i] = ink[i + 1] = ink[i + 2] = 1
-    if (y + 2 < h && label[i + w] && label[i + w] !== L) ink[i] = ink[i + w] = ink[i + 2 * w] = 1
+    // Le joint entre deux pièces neuves : aussi épais que le tour, pour que chaque pièce ait son contour fermé.
+    if ((x + 1 < w && label[i + 1] && label[i + 1] !== L) || (y + 1 < h && label[i + w] && label[i + w] !== L)) joints.push(i)
+  }
+  const r = Math.max(1, Math.round(k / 2))
+  for (const i of joints) {
+    const x = i % w, y = (i - x) / w
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const xx = x + dx, yy = y + dy
+      if (xx < 0 || yy < 0 || xx >= w || yy >= h || dx * dx + dy * dy > r * r) continue
+      if (label[yy * w + xx]) ink[yy * w + xx] = 1
+    }
   }
   for (let i = 0; i < ink.length; i++) if (ink[i]) { px.data[i * 4] = NOTICE_INK[0]; px.data[i * 4 + 1] = NOTICE_INK[1]; px.data[i * 4 + 2] = NOTICE_INK[2] }
   notice.pad.getContext('2d').putImageData(px, 0, 0)
@@ -483,7 +493,7 @@ function noticeZoom(fresh, whole) {
   const box = new THREE.Box3()
   for (const p of fresh) box.union(p.box)
   const all = whole.getSize(new THREE.Vector3()).length() / 2
-  const near = Math.max(box.getSize(new THREE.Vector3()).length() / 2 * 1.9, 150)
+  const near = Math.max(box.getSize(new THREE.Vector3()).length() / 2 * 1.5, 110)
   if (near >= all * 0.8) {
     whole.getCenter(center)
     radius = Math.max(all, 60)
@@ -492,6 +502,31 @@ function noticeZoom(fresh, whole) {
   box.getCenter(center)
   radius = near
   return true
+}
+/**
+ * Estompe tout ce qui est déjà monté : les pièces neuves gardent leur vraie couleur et se détachent, même
+ * posées sur des pièces de la même teinte. Rend de quoi tout remettre en l'état.
+ */
+function noticeFade(fresh) {
+  const keep = new Set(fresh)
+  const saved = []
+  const pale = (m) => {
+    if (!notice.pale.has(m)) {
+      const c = m.clone()
+      if (c.color) c.color.lerp(new THREE.Color(0xffffff), m.isLineBasicMaterial || m.isLineMaterial ? 0.7 : 0.55)
+      notice.pale.set(m, c)
+    }
+    return notice.pale.get(m)
+  }
+  for (const p of notice.parts) {
+    if (!p.group.visible || keep.has(p)) continue
+    p.group.traverse((o) => {
+      if (!o.material) return
+      saved.push([o, o.material])
+      o.material = Array.isArray(o.material) ? o.material.map(pale) : pale(o.material)
+    })
+  }
+  return () => { for (const [o, m] of saved) o.material = m }
 }
 /** Tout ce qui est montré, cadré en entier, les pièces `fresh` peintes en rouge : la vignette qui situe un gros plan. */
 function noticeInset(fresh, whole, view) {
@@ -531,6 +566,7 @@ window.__noticeStep = (n, opts = {}) => {
     p.group.visible = p.step < n - 1 || fresh.includes(p) || before.includes(p)
     if (p.group.visible) whole.union(p.box)
   }
+  if (opts.prev !== undefined) N.view = opts.prev
   const zoomed = noticeZoom(fresh, whole)
   // La vue : celle où l'on voit le mieux chaque pièce neuve. On ne tourne le modèle que si l'on y gagne
   // nettement, et l'on préfère le voir de devant, sans plonger.
@@ -545,13 +581,20 @@ window.__noticeStep = (n, opts = {}) => {
   const hidden = seen[best].share.flatMap((share, k) => (share < 0.12 ? [k] : []))
   const turned = best !== N.view
   N.view = best
+  // Pièces neuves que d'autres pièces neuves cachent pour l'essentiel : à poser dans une image à part, avant.
+  const covered = fresh.length < 2 ? [] : fresh.flatMap((p, k) => {
+    const solo = noticeMask([p], NOTICE_VIEWS[best]).among[0]
+    return solo && seen[best].among[k] / solo < 0.4 ? [k] : []
+  })
+  const restore = noticeFade(fresh)
   noticeLook(NOTICE_VIEWS[best])
   const px = noticePixels()
+  restore()
   noticeOutline(px, seen[best])
   const b = noticeBounds(px)
   const image = noticeCut(b ? noticeGrow(b, px.width, px.height, 0.03) : { x0: 0, y0: 0, x1: px.width - 1, y1: px.height - 1 }, 'image/jpeg', 0.8)
   const inset = zoomed ? noticeInset(fresh, whole, NOTICE_VIEWS[best]) : null
-  return { image, inset, view: best, turned, hidden }
+  return { image, inset, view: best, turned, hidden, covered }
 }
 /**
  * Tout le modèle sous la vue `view` (rang dans NOTICE_VIEWS), les pièces des étapes ≥ `first` entourées comme

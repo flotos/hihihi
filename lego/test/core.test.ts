@@ -217,7 +217,7 @@ test('étapes : une étape n\'est pas une couche, mais une poignée de pièces v
   const m = b.build()
   const steps = checkSteps(m) // plafonds, accroche, rien d'empilé dans une même étape
   assert.ok(steps.length > 3, `${steps.length} étapes`)
-  assert.ok(steps.some((step) => new Set(step.map((p) => p.z)).size > 1), 'une étape peut toucher deux niveaux')
+  assert.ok(steps.every((step) => step.length > 2 && new Set(step.map((p) => p.z)).size > 1 ? Math.min(...[...new Set(step.map((p) => p.z))].map((z) => step.filter((p) => p.z === z).length)) <= 2 : true), 'un niveau par étape, à une ou deux pièces près')
   for (const step of steps) {
     const xs = step.map((p) => p.x)
     assert.ok(Math.max(...xs) - Math.min(...xs) <= 6, 'étape groupée') // pas d'un bout à l'autre du modèle
@@ -370,7 +370,11 @@ function checkSteps(m: Model, opts: StepOptions = {}) {
       if (at[j] === at[i]) {
         const alone = [...lower[j]].some((n) => at[n] < at[j]) && P.every((r, k) => !(free(k) && !hangs(k) && r.z < q.z && overlap(box[j], box[k])) || at[k] < at[j])
         // … ou si l'étape est un petit lot empilé (une colonne étroite qui monte) : peu de pièces, peu de couches.
-        const small = maxStack > 1 && steps[at[i]].length <= maxStackParts
+        // … ou si le lot est au même niveau à une ou deux pièces près.
+        const mates = P.flatMap((_, k) => (at[k] === at[i] && !hangs(k) ? [k] : []))
+        const perLevel = new Map<number, number>()
+        for (const k of mates) perLevel.set(P[k].z, (perLevel.get(P[k].z) ?? 0) + 1)
+        const small = maxStack > 1 && (mates.length <= maxStackParts || mates.length - Math.max(...perLevel.values()) <= 2)
         assert.ok(!alone || small, `${where} : empilée dans la même étape sur ${name(j)}, qui se posait seule`)
       }
     })

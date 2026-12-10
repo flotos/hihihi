@@ -160,9 +160,9 @@ export function noticeHtml(d: NoticeData): string {
 <div class="page intro">
   <h2>Avant de commencer</h2>
   <ul>
-    <li><b>Une étape, une image.</b> L'encadré montre les pièces à prendre : leur nombre, leur nom, leur taille en tenons et leur couleur. Quand une grosse étape pose des pièces les unes sur les autres, elle a plusieurs images (a, b…) : d'abord celles du dessous.</li>
+    <li><b>Une étape, une image.</b> L'encadré montre les pièces à prendre : leur nombre, leur nom, leur taille en tenons et leur couleur. Quand des pièces d'une étape se cachent l'une l'autre, ou se posent sur une autre face du modèle, l'étape a plusieurs images (a, b…), à suivre dans l'ordre.</li>
     <li>Le montage avance <b>partie par partie</b> : on finit ce qu'on a commencé avant de passer à la suite.</li>
-    <li><b>Le liseré rouge</b> entoure chaque pièce que l'on vient de poser. Tout le reste est déjà monté.</li>
+    <li><b>Le liseré rouge</b> entoure chaque pièce que l'on vient de poser, dans sa vraie couleur. Tout ce qui est déjà monté est dessiné <b>en plus pâle</b>.</li>
     <li><b>L'image est un gros plan.</b> La vignette à côté du numéro montre le montage entier, avec en rouge l'endroit où l'on travaille.</li>
     <li>${ICON_TURN} signale que le modèle est montré sous un autre angle qu'à l'image précédente.</li>
     <li>Le montage reste <b>d'un seul bloc</b> à la fin de chaque étape. Seule exception en cours d'étape, signalée par « Pas encore fixé » : des pièces mises en place à côté ou sur le modèle, que l'image suivante coiffe et fixe.</li>
@@ -312,7 +312,7 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
     const isHanging = (p: Placement) => hanging.has(`${p.part}|${p.x},${p.y},${p.z}`)
     const touching = studLinks(model.placements)
     const done = new Set<Placement>()
-    type Shot = { image: string; inset: string | null; view: number; turned: boolean; hidden: number[] }
+    type Shot = { image: string; inset: string | null; view: number; turned: boolean; hidden: number[]; covered: number[] }
     for (let n = 1; n <= mainSteps.length; n++) {
       const ps = mainSteps[n - 1]
       // Le rang des pièces est celui du fichier LDraw (20 unités par tenon, 8 par plate) : on le vérifie.
@@ -344,14 +344,68 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
         for (const p of group) done.add(p)
       })
     }
-    for (const f of pendingFrames) {
-      const shot = (await page.evaluate(`window.__noticeStep(${f.n}, ${f.split ? JSON.stringify({ only: f.only, placed: f.placed }) : '{}'})`)) as Shot
+    // Une pièce neuve que d'autres pièces neuves de l'image cachent pour l'essentiel passe dans une image à part,
+    // avant, avec ce qui la porte dans l'étape : on ne pose jamais dans la même image une pièce et celle qui la cache.
+    const stepOf = new Map<Placement, number>()
+    mainSteps.forEach((ps, k) => ps.forEach((p) => stepOf.set(p, k + 1)))
+    const isLoose = (group: Placement[], n: number, placed: Placement[]) => {
+      const before = (q: Placement) => (stepOf.get(q) ?? Infinity) < n || placed.includes(q)
+      if (n === 1 && !placed.length) return false
+      const held = group.filter((p) => touching.get(p)!.some(before))
+      const seen = new Set(held)
+      while (held.length) for (const q of touching.get(held.pop()!)!) if (group.includes(q) && !seen.has(q)) { seen.add(q); held.push(q) }
+      return seen.size < group.length
+    }
+    type Frame = (typeof pendingFrames)[number]
+    const shoot = async (f: Frame) =>
+      (await page.evaluate(`window.__noticeStep(${f.n}, ${JSON.stringify({ ...(f.split ? { only: f.only, placed: f.placed } : {}), prev: steps.at(-1)?.view ?? 0 })})`)) as Shot
+    const keep = (f: Frame, shot: Shot) => {
       frames.push({ n: f.n, part: f.part, view: shot.view, placements: f.group })
       steps.push({
         n: f.n, part: f.part, image: shot.image, inset: shot.inset, view: shot.view, turned: shot.turned && steps.length > 0, hidden: shot.hidden.length,
         lines: lines(bom({ ...model, placements: f.group })), under: f.group.every(isHanging), loose: f.loose, locks: f.locks, base: steps.length === 0 && f.group.length > 1,
       })
-      opts.progress?.(steps.length, pendingFrames.length)
+    }
+    for (const [at, f] of pendingFrames.entries()) {
+      const ps = mainSteps[f.n - 1]
+      const shot = await shoot(f)
+      // Trois lots au plus : d'abord les pièces que d'autres pièces neuves cachent (avec ce qui les porte), puis
+      // celles qui se voient, enfin celles que le montage cache sous cette vue (l'autre flanc, le dos), qui ont
+      // leur image sous un autre angle, avec ce qui se pose dessus.
+      const can = f.split && !f.group.some(isHanging)
+      const first = new Set(can ? shot.covered.map((k) => f.group[k]) : [])
+      for (let grown = first.size > 0; grown; ) {
+        grown = false
+        for (const p of [...first]) for (const q of f.group) if (!first.has(q) && q.z < p.z && overlaps(p, q)) { first.add(q); grown = true }
+      }
+      const away = new Set(can ? shot.hidden.map((k) => f.group[k]).filter((p) => !first.has(p)) : [])
+      for (let grown = away.size > 0; grown; ) {
+        grown = false
+        for (const p of f.group) if (!first.has(p) && !away.has(p) && [...away].some((q) => q.z < p.z && overlaps(p, q))) { away.add(p); grown = true }
+      }
+      const cuts = [f.group.filter((p) => first.has(p)), f.group.filter((p) => !first.has(p) && !away.has(p)), f.group.filter((p) => away.has(p))].filter((c) => c.length)
+      if (cuts.length > 1) {
+        const before = f.placed.map((k) => ps[k])
+        let wasLoose = f.locks
+        for (const group of cuts) {
+          const part: Frame = { ...f, group, only: group.map((p) => ps.indexOf(p)), placed: before.map((p) => ps.indexOf(p)), loose: isLoose(group, f.n, before), locks: wasLoose }
+          keep(part, await shoot(part))
+          wasLoose = part.loose
+          before.push(...group)
+        }
+      } else keep(f, shot)
+      opts.progress?.(at + 1, pendingFrames.length)
+    }
+    // Les images d'une même étape portent une lettre : a, b, c…
+    for (const list of [steps, frames]) {
+      const count = new Map<number, number>()
+      for (const s of list) count.set(s.n, (count.get(s.n) ?? 0) + 1)
+      const rank = new Map<number, number>()
+      for (const s of list) {
+        const k = rank.get(s.n) ?? 0
+        rank.set(s.n, k + 1)
+        s.part = count.get(s.n)! > 1 ? 'abcdefghij'[k] : undefined
+      }
     }
     opts.onFrames?.(frames)
     let accessory: NoticeData['accessory']

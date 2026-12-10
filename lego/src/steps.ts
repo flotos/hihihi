@@ -126,7 +126,7 @@ const HANGING = 1 // accrochée sous une pièce posée : avec elle, ou juste apr
 const LINKED = 2 // tenue par un tenon de ce qui est déjà monté
 const BRIDGE = 3 // à cheval : elle arrive avec les pièces qu'elle relie par-dessous au reste du montage
 const LOOSE = 4 // posée au sol, reliée à rien : la toute première pièce, ou faute de mieux
-type Rule = { rank: (i: number, step: Set<number>) => number; live: (i: number) => boolean }
+type Rule = { rank: (i: number, step: Set<number>) => number; live: (i: number) => boolean; flat?: boolean }
 
 function plan(g: Graph, opts: StepOptions): { steps: number[][]; forced: Set<number> } {
   const { maxParts = 10, maxKinds = 5, maxGap = 3, maxStack = 3, maxStackParts = 6 } = opts
@@ -207,6 +207,9 @@ function plan(g: Graph, opts: StepOptions): { steps: number[][]; forced: Set<num
       return true
     }
     const loose = ranks.get(seed) === LOOSE
+    // Un seul niveau par étape : les voisines se posent à la hauteur de la première pièce (une pièce à cheval
+    // amène ce qu'elle couvre, une pièce pendue suit celle qui la tient). L'image n'a qu'une hauteur à montrer.
+    const level = P[seed].z
     add(seed)
     if (loose) ranks.clear()
     const refused = new Set<number>() // lots qui ne tiennent pas dans cette étape
@@ -220,6 +223,7 @@ function plan(g: Graph, opts: StepOptions): { steps: number[][]; forced: Set<num
       let best = [0, 0]
       for (const [i, r] of ranks) {
         if (r !== BRIDGE && !kinds.has(kind(i)) && kinds.size >= maxKinds) continue
+        if (rule.flat && r !== HANGING && P[i].z !== level) continue
         const d = gap(box[i], around)
         if (d > maxGap) continue
         if (next < 0 || (r - best[0] || d - best[1] || P[i].z - P[next].z || leftmost(i, next)) < 0) { next = i; best = [r, d] }
@@ -241,6 +245,7 @@ function plan(g: Graph, opts: StepOptions): { steps: number[][]; forced: Set<num
   // Pièces sans étape imposée : rien ne se glisse sous du posé, et le montage reste d'un seul bloc. Une
   // pièce se presse sur ce qui est déjà monté ; seule une pièce à cheval amène avec elle ce qu'elle couvre.
   const strict: Rule = {
+    flat: true,
     live: (i) => g.hangs[i] || blockers[i] > 0,
     rank: (i, step) => {
       if (g.hangs[i]) return !blockers[i] && g.adj[i].some((n) => placed.has(n) || step.has(n)) ? HANGING : 0
@@ -257,7 +262,7 @@ function plan(g: Graph, opts: StepOptions): { steps: number[][]; forced: Set<num
   // Parties : on ne pose que des pièces de la partie en cours, la plus petite qui ait encore de quoi faire.
   // On ne passe à la suivante que lorsqu'elle est finie, ou que rien n'y tient encore au montage.
   let limit = Infinity
-  const gated = (rule: Rule): Rule => ({ live: (i) => g.group[i] <= limit && rule.live(i), rank: (i, step) => (g.group[i] <= limit ? rule.rank(i, step) : 0) })
+  const gated = (rule: Rule): Rule => ({ flat: rule.flat, live: (i) => g.group[i] <= limit && rule.live(i), rank: (i, step) => (g.group[i] <= limit ? rule.rank(i, step) : 0) })
   const none = new Set<number>()
   const open = () => {
     const levels = [...new Set([...pending].map((i) => g.group[i]))].sort((a, b) => a - b)
@@ -295,6 +300,13 @@ function plan(g: Graph, opts: StepOptions): { steps: number[][]; forced: Set<num
   // de la même partie. Si la seconde se pose sur la première (une colonne étroite, une patte qui monte), le lot
   // reste petit : `maxStackParts` pièces sur `maxStack` couches au plus, pour que l'image reste lisible.
   const partOf = (step: number[]) => Math.max(...step.map((i) => g.group[i]))
+  /** Pièces posées à une autre hauteur que le niveau principal de l'étape (hors pièces pendues). */
+  const offLevel = (step: number[]) => {
+    const count = new Map<number, number>()
+    for (const i of step) if (!g.hangs[i]) count.set(P[i].z, (count.get(P[i].z) ?? 0) + 1)
+    const all = [...count.values()]
+    return all.reduce((x, y) => x + y, 0) - Math.max(0, ...all)
+  }
   const boxOf = (step: number[]) => step.map((i) => box[i]).reduce(union)
   const layers = (step: number[]) => {
     const inside = new Set(step), depth = new Map<number, number>()
@@ -306,14 +318,16 @@ function plan(g: Graph, opts: StepOptions): { steps: number[][]; forced: Set<num
   }
   for (let k = founded; k < steps.length; ) {
     const a = steps[k - 1], b = steps[k]
-    const inA = new Set(a), both = [...a, ...b]
-    const stacked = b.some((i) => !g.hangs[i] && [...g.cover[i], ...g.lower[i]].some((n) => inA.has(n)))
-    const fits = both.length <= (stacked ? Math.min(maxStackParts, maxParts) : maxParts)
+    const both = [...a, ...b]
+    // Une image, une hauteur de pose : tout au même niveau, à une ou deux pièces près (une pièce posée dessus,
+    // une cale dessous). Seul un petit lot peut monter davantage : une colonne étroite, une patte.
+    const fits = both.length <= maxParts
       && new Set(both.map(kind)).size <= maxKinds
       && !both.some((i) => forced.has(i))
       && partOf(a) === partOf(b)
       && gap(boxOf(a), boxOf(b)) <= maxGap
-      && (!stacked || layers(both) <= maxStack)
+      && layers(both) <= maxStack
+      && (offLevel(both) <= 2 || both.length <= maxStackParts)
     if (fits) steps.splice(k - 1, 2, both)
     else k++
   }
