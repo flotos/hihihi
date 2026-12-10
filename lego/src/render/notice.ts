@@ -50,6 +50,8 @@ export interface NoticeStep {
   loose?: boolean
   /** Les pièces de l'image relient au montage celles de l'image précédente. */
   locks?: boolean
+  /** Première étape à plusieurs pièces : posées côte à côte sur la table, l'étape suivante les relie. */
+  base?: boolean
 }
 export interface NoticeData {
   name: string
@@ -135,6 +137,7 @@ export function noticeHtml(d: NoticeData): string {
       ${partsBox(s.lines)}
       ${s.under ? `<p class="note">${ICON_UNDER}${s.lines.reduce((n, l) => n + l.qty, 0) > 1 ? 'Ces pièces se clipsent' : 'Cette pièce se clipse'} par-dessous, sous une pièce déjà posée : soulevez le modèle.</p>` : ''}
       ${s.loose ? '<p class="note"><b>Pas encore fixé :</b> mettez en place comme sur l\'image, l\'image suivante relie le tout au modèle.</p>' : ''}
+      ${s.base ? '<p class="note"><b>Sur la table :</b> posez ces pièces côte à côte, comme sur l\'image. L\'étape suivante les relie.</p>' : ''}
       ${s.locks ? '<p class="note">Coiffe les pièces de l\'image précédente et les fixe au modèle.</p>' : ''}
       ${s.turned || (s.view >= 2 && s.view < 4) ? `<p class="note turn">${ICON_TURN}Modèle ${VIEW_NAMES[s.view]}</p>` : ''}
       ${s.hidden ? `<p class="note">${s.hidden} pièce${s.hidden > 1 ? 's' : ''} de l'encadré ${s.hidden > 1 ? 'sont cachées' : 'est cachée'} sur l'image, derrière ce qui est déjà monté.</p>` : ''}
@@ -346,7 +349,7 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
       frames.push({ n: f.n, part: f.part, view: shot.view, placements: f.group })
       steps.push({
         n: f.n, part: f.part, image: shot.image, inset: shot.inset, view: shot.view, turned: shot.turned && steps.length > 0, hidden: shot.hidden.length,
-        lines: lines(bom({ ...model, placements: f.group })), under: f.group.every(isHanging), loose: f.loose, locks: f.locks,
+        lines: lines(bom({ ...model, placements: f.group })), under: f.group.every(isHanging), loose: f.loose, locks: f.locks, base: steps.length === 0 && f.group.length > 1,
       })
       opts.progress?.(steps.length, pendingFrames.length)
     }

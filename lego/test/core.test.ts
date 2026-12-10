@@ -234,9 +234,9 @@ test('étapes : un seul bloc à chaque étape, rien ne s\'empile sans raison', (
   // arrive avec la brique du second rang qui la relie au reste (checkSteps vérifie le bloc unique).
   const wall = new Builder({ name: 't' }).fill({ color: 'red', from: [0, 0, 0], size: [16, 2, 3], maxLength: 4 }).build()
   const steps = checkSteps(wall)
-  assert.deepEqual(steps[0].map((p) => p.z), [0], 'fondation : une pièce au sol')
+  assert.ok(steps[0].length <= 3 && steps[0].every((p) => p.z === 0), 'fondation : trois pièces au sol au plus')
   assert.ok(wall.placements.filter((p) => p.z === 0).length > 3)
-  assert.equal(stepReport(wall).loose, 1)
+  assert.equal(stepReport(wall).loose, steps[0].length, 'seule la fondation est posée libre')
   assert.ok(steps.slice(1).every((step) => !step.every((p) => p.z === 0)), 'aucune étape ne pose que des pièces libres au sol')
   // Une colonne étroite monte par petits lots de trois couches au plus, après la fondation ; avec maxStack 1,
   // d'une pièce par étape, chaque brique pressée sur la précédente déjà posée.
@@ -270,14 +270,14 @@ test('stepReport : taille des étapes, pièces libres, tenues par un seul tenon,
     .place('brick_1x4', 'blue', [7, 0, 3]) // ne mord que sur un tenon de la seconde
     .place('plate_1x2', 'black', [9, 0, 2]) // pendue sous le porte-à-faux de la 1×4
     .build()
-  // La seconde brique au sol n'est pas posée libre à côté de la première : elle arrive avec la brique à cheval.
+  // La seconde brique au sol, flanc contre flanc avec la première, fait partie de la fondation ; la brique à cheval les relie.
   // (maxStack 1 : sans regroupement des petits lots empilés, pour lire les étapes une à une.)
   const one = { maxStack: 1 }
-  assert.deepEqual(checkSteps(m, one).map((s) => s.map((p) => p.part)), [['brick_2x4'], ['brick_2x4', 'brick_2x4'], ['plate_1x2', 'brick_1x4']])
-  assert.deepEqual(checkSteps(m).map((s) => s.length), [1, 4], 'par défaut, le petit lot posé dessus rejoint l\'étape')
+  assert.deepEqual(checkSteps(m, one).map((s) => s.map((p) => p.part)), [['brick_2x4', 'brick_2x4'], ['brick_2x4'], ['plate_1x2', 'brick_1x4']])
+  assert.deepEqual(checkSteps(m).map((s) => s.length), [2, 1, 2], 'l\'étape qui relie la fondation reste seule')
   const r = stepReport(m, one)
-  assert.deepEqual([r.steps, r.parts, r.mean, r.max, r.first], [3, 5, 1.7, 2, 1])
-  assert.deepEqual([r.loose, r.singleStud, r.forced], [1, 1, 0])
+  assert.deepEqual([r.steps, r.parts, r.mean, r.max, r.first], [3, 5, 1.7, 2, 2])
+  assert.deepEqual([r.loose, r.singleStud, r.forced], [2, 1, 0])
   assert.ok(r.looseParts.every((n) => n.step === 1 && n.placement.z === r.ground))
   assert.deepEqual(r.singleStudParts.map((n) => [n.step, n.placement.part]), [[3, 'brick_1x4']])
   assert.deepEqual(r.hanging.map((p) => p.part), ['plate_1x2'])
@@ -336,7 +336,13 @@ function checkSteps(m: Model, opts: StepOptions = {}) {
     const seen = new Set(built.slice(0, 1))
     const todo = [...seen]
     while (todo.length) for (const n of adj[todo.pop()!]) if (at[n] >= 0 && free(n) && !seen.has(n)) { seen.add(n); todo.push(n) }
-    if (free(index.get(step[0])!)) assert.equal(seen.size, built.length, `étape ${s + 1} : le montage est en ${built.length - seen.size + 1} morceaux au moins`)
+    // La fondation fait exception : jusqu'à trois pièces au sol, flanc contre flanc, que l'étape 2 relie.
+    if (s === 0 && step.length > 1) {
+      const ids = step.map((p) => index.get(p)!)
+      assert.ok(ids.every((i) => P[i].z === ground), 'fondation : des pièces au sol')
+      const side = (a: number[], b: number[]) => { const dx = Math.max(a[0] - b[2], b[0] - a[2]), dy = Math.max(a[1] - b[3], b[1] - a[3]); return (dx === 1 && dy <= 0) || (dy === 1 && dx <= 0) }
+      assert.ok(ids.every((i) => ids.some((n) => n !== i && side(box[i], box[n]))), 'fondation : pièces flanc contre flanc')
+    } else if (free(index.get(step[0])!)) assert.equal(seen.size, built.length, `étape ${s + 1} : le montage est en ${built.length - seen.size + 1} morceaux au moins`)
     assert.ok(new Set(step.map((p) => `${p.part}|${p.color}`)).size <= maxKinds, `étape ${s + 1} : trop de références`)
     for (const p of step) {
       const rest = step.filter((q) => q !== p).map((q) => box[index.get(q)!])

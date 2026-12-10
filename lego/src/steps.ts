@@ -276,6 +276,21 @@ function plan(g: Graph, opts: StepOptions): { steps: number[][]; forced: Set<num
     if (!compose(pending, anyLink)) break
     for (const i of steps[steps.length - 1]) forced.add(i)
   }
+  // Fondation : une brique seule sur la table ne dit rien, et l'étape suivante en pose alors plusieurs d'un coup
+  // sous la pièce qui les relie. Les pièces du sol que cette pièce amène passent donc à la première étape, posées
+  // côte à côte (trois au plus, flanc contre flanc) ; l'étape 2 les coiffe et n'est jamais regroupée avec la suite.
+  if (steps.length > 1 && steps[0].length === 1 && !forced.has(steps[0][0])) {
+    const beside = (a: Box, b: Box) => { const dx = Math.max(a[0] - b[2], b[0] - a[2]), dy = Math.max(a[1] - b[3], b[1] - a[3]); return (dx === 1 && dy <= 0) || (dy === 1 && dx <= 0) }
+    const low = steps[1].filter((i) => P[i].z === g.ground && !g.hangs[i] && !g.lower[i].some((n) => g.free[n]))
+    const base = [...steps[0]]
+    for (let grown = true; grown; ) {
+      grown = false
+      for (const i of low) if (!base.includes(i) && base.length < 3 && base.some((n) => beside(box[n], box[i]))) { base.push(i); grown = true }
+    }
+    const rest = steps[1].filter((i) => !base.includes(i))
+    if (base.length > 1 && rest.length && base.length === low.length + 1) steps.splice(0, 2, base, rest)
+  }
+  const founded = steps[0]?.length > 1 ? 3 : 2
   // Deux étapes qui se suivent n'en font qu'une quand elles tiennent sous les plafonds, restent voisines et sont
   // de la même partie. Si la seconde se pose sur la première (une colonne étroite, une patte qui monte), le lot
   // reste petit : `maxStackParts` pièces sur `maxStack` couches au plus, pour que l'image reste lisible.
@@ -289,7 +304,7 @@ function plan(g: Graph, opts: StepOptions): { steps: number[][]; forced: Set<num
     }
     return Math.max(...step.map(of))
   }
-  for (let k = 2; k < steps.length; ) {
+  for (let k = founded; k < steps.length; ) {
     const a = steps[k - 1], b = steps[k]
     const inA = new Set(a), both = [...a, ...b]
     const stacked = b.some((i) => !g.hangs[i] && [...g.cover[i], ...g.lower[i]].some((n) => inA.has(n)))
@@ -447,11 +462,11 @@ export function formatStepReport(r: StepReport): string {
     lines.push(
       `ATTENTION [hanging] ${r.hanging.length} pièce(s) accrochée(s) par-dessous, posée(s) avec la pièce qui les tient ou juste après : ${r.hanging.slice(0, 4).map(where).join(' ; ')}${r.hanging.length > 4 ? ` … (+${r.hanging.length - 4})` : ''}.`,
     )
-  // La toute première pièce est toujours posée libre : on ne le signale qu'au-delà.
-  const low = r.loose - high.length
-  if (low > 1)
+  // La première étape pose toujours ses pièces libres (la fondation) : on ne le signale qu'au-delà.
+  const low = r.looseParts.filter((n) => n.placement.z === r.ground && n.step > 1).length
+  if (low > 0)
     lines.push(
-      `NOTE ${low} pièces du premier niveau (z = ${r.ground}) sont posées libres, sans tenon engagé à leur étape : ${low - 1} morceau(x) commencé(s) à côté du modèle, que rien ne pouvait relier en une étape. Une pièce de liaison basse ou une plaque de base les tiendrait dès la pose.`,
+      `NOTE ${low} pièce(s) du premier niveau (z = ${r.ground}) posée(s) libre(s) après la première étape, sans tenon engagé : un morceau commencé à côté du modèle, que rien ne pouvait relier en une étape. Une pièce de liaison basse ou une plaque de base le tiendrait dès la pose.`,
     )
   return lines.join('\n')
 }

@@ -27,7 +27,7 @@ node bin/brick.mjs notice models/<nom>.model.ts -o examples/<nom> [--secret]   #
 
 | Règle | Seuil | Appliquée par l'outil | Origine |
 |---|---|---|---|
-| Fondation | 1re étape : une seule pièce au sol ; tout le reste s'y accroche | oui | choix de l'outil (BrickLink Designer Program : 1 à 3 pièces) |
+| Fondation | 1re étape : une à trois pièces au sol, flanc contre flanc (les pièces du sol que la première pièce à cheval amènerait) ; l'étape 2 les relie et n'est pas regroupée avec la suite. Une brique seule en étape 1 suivie d'un gros lot se lit mal | oui | BrickLink Designer Program (1 à 3 pièces) ; demande d'utilisateur |
 | Plafond | 10 pièces et 5 références (forme + couleur) par étape | oui (`maxParts`, `maxKinds`) | BrickLink Designer Program |
 | Un seul bloc | chaque pièce tient par un tenon à une pièce déjà posée ; jamais deux morceaux séparés dans une étape | oui | demande d'utilisateur, après un premier montage sur notice |
 | Peu d'empilé dans une étape | une étape n'empile ses propres pièces que par petit lot : 3 couches et 6 pièces au plus (`maxStack`, `maxStackParts` ; `maxStack: 1` l'interdit). Deux étapes voisines de la même partie sont réunies quand le lot reste sous ces plafonds : peu d'étapes d'une à trois pièces. Exception sans plafond, la pièce à cheval, qui amène les pièces qu'elle couvre et qui ne tenaient à rien | oui | demande d'utilisateur (trop d'étapes d'une à trois pièces) |
@@ -58,7 +58,7 @@ Les seuls seuils chiffrés qui viennent d'une source sont ceux du BrickLink Desi
 ## Lire le bilan
 
 - `ÉTAPES — N pièces en E étapes : moyenne, maximum, première`. Une moyenne de 5 à 8 est courante ; une suite d'étapes d'une ou deux pièces signale une colonne étroite qui monte seule, ou des pièces coincées entre deux parties.
-- `NOTE … posées libres` : pièces du premier niveau posées seules, sans tenon engagé. La toute première l'est toujours ; une autre signale un îlot que rien ne peut relier dans une seule étape (plus de dix pièces à amener d'un coup) : à corriger par une pièce de liaison.
+- `NOTE … posées libres` : pièces du premier niveau posées seules, sans tenon engagé, après la première étape (celles de la fondation le sont toujours). Elle signale un îlot que rien ne peut relier dans une seule étape (plus de dix pièces à amener d'un coup) : à corriger par une pièce de liaison.
 - `ATTENTION [single-stud]` : pièce de plus d'un tenon tenue par un seul à la pose, elle pivote sous le doigt.
 - `ATTENTION [hanging]` : pièces accrochées par-dessous, avec leur étape dans `--list`.
 - `ATTENTION [loose]` (pièce libre au-dessus du premier niveau) et `ERREUR [no-order]` : aucun ordre propre, le modèle est en cause. La commande sort alors en code 1.

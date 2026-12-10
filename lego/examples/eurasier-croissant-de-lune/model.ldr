@@ -3,9 +3,9 @@
 0 Author: brickforge
 0 // Sculpture murale : une Eurasier fauve sur le dos, arrondie en croissant de lune, la tête tournée vers vous, une patte arrière levée vers l'avant. Deux briques à trou cachées au dos (derrière la tête et la cuisse) reçoivent la cordelette : l'enfiler au moment de poser ces briques. Bonus : un aileron de requin gris, amovible, se clipse sous le dos.
 1 484 290 -24 -20 0 0 -1 0 1 0 1 0 0 3004.dat
-0 STEP
 1 484 310 -24 -10 0 0 -1 0 1 0 1 0 0 3622.dat
 1 484 330 -24 10 0 0 -1 0 1 0 1 0 0 3622.dat
+0 STEP
 1 484 260 -48 -10 1 0 0 0 1 0 0 0 1 3008.dat
 0 STEP
 1 484 330 -24 -40 0 0 -1 0 1 0 1 0 0 3004.dat
