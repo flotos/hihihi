@@ -75,7 +75,7 @@ l'ont refait dans les mêmes conditions, le 10 décembre 2026.
 | 4 à 6 | 41 | 3,0 | 32 | 183 sur 218 |
 | 7 à 10 | 41 | 2,6 | 22 | 245 sur 343 |
 
-- Les pattes et la tête concentrent les erreurs : étapes 49 à 56 (7 fausses sur 8), 69 à 74 (6 sur 6), 78 à 88 (9 sur 12).
+- Les pattes et la tête concentrent les erreurs : étapes 49 à 56 (7 fausses sur 8), 69 à 74 (6 sur 6), 78 à 88 (10 sur 12).
 - Images fausses : 6b, 11, 13, 22, 30, 37, 49, 51 à 56, 69 à 74, 78, 79, 80, 82, 83, 84, 85a, 86, 87, 88, 91.
 
 Regrouper les pièces a donc coûté cher : la clarté ressentie bouge peu, mais une image de 7 à 10 pièces est fausse
