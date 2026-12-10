@@ -453,10 +453,10 @@ function noticeCut(r, type, quality) {
   return out.toDataURL(type, quality)
 }
 /**
- * Un liseré par pièce neuve : autour de chacune, et sur le joint entre deux pièces neuves qui se touchent.
- * Là où une pièce déjà montée passe devant une pièce neuve, pas de liseré : il ferait croire à une autre pièce.
+ * Un liseré fermé par pièce neuve : autour de ce qu'on en voit, et sur le joint entre deux pièces neuves qui
+ * se touchent. Ce qui est déjà monté est estompé : un liseré le long d'une pièce qui passe devant ne trompe pas.
  */
-function noticeOutline(px, { label, solid }) {
+function noticeOutline(px, { label }) {
   const w = px.width, h = px.height
   const k = Math.max(3, Math.round(w / 300))
   const ink = new Uint8Array(label.length)
@@ -468,7 +468,7 @@ function noticeOutline(px, { label, solid }) {
       const xx = x + dx, yy = y + dy
       if (xx < 0 || yy < 0 || xx >= w || yy >= h || dx * dx + dy * dy > k * k) continue
       const j = yy * w + xx
-      if (!label[j] && !solid[j]) ink[j] = 1
+      if (!label[j]) ink[j] = 1
     }
     // Le joint entre deux pièces neuves : aussi épais que le tour, pour que chaque pièce ait son contour fermé.
     if ((x + 1 < w && label[i + 1] && label[i + 1] !== L) || (y + 1 < h && label[i + w] && label[i + w] !== L)) joints.push(i)
@@ -493,7 +493,7 @@ function noticeZoom(fresh, whole) {
   const box = new THREE.Box3()
   for (const p of fresh) box.union(p.box)
   const all = whole.getSize(new THREE.Vector3()).length() / 2
-  const near = Math.max(box.getSize(new THREE.Vector3()).length() / 2 * 1.5, 110)
+  const near = Math.max(box.getSize(new THREE.Vector3()).length() / 2 * 1.3, 90)
   if (near >= all * 0.8) {
     whole.getCenter(center)
     radius = Math.max(all, 60)
@@ -502,6 +502,26 @@ function noticeZoom(fresh, whole) {
   box.getCenter(center)
   radius = near
   return true
+}
+/** Nombre de pixels de la pièce `p` vue seule, sans rien devant. */
+function noticeSolo(p, view) {
+  const shown = notice.parts.filter((q) => q.group.visible && q !== p)
+  for (const q of shown) q.group.visible = false
+  const saved = []
+  p.group.traverse((o) => {
+    if (o.isMesh) { saved.push([o, 'material', o.material]); o.material = notice.red }
+    else if (o.isLine) { saved.push([o, 'visible', o.visible]); o.visible = false }
+  })
+  noticeLook(view)
+  const gl = renderer.getContext()
+  const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight
+  const buf = new Uint8Array(w * h * 4)
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf)
+  let n = 0
+  for (let i = 0; i < buf.length; i += 4) if (buf[i + 1] < 128 && buf[i] > 128) n++
+  for (const [o, k, v] of saved) o[k] = v
+  for (const q of shown) q.group.visible = true
+  return n
 }
 /**
  * Estompe tout ce qui est déjà monté : les pièces neuves gardent leur vraie couleur et se détachent, même
@@ -513,7 +533,7 @@ function noticeFade(fresh) {
   const pale = (m) => {
     if (!notice.pale.has(m)) {
       const c = m.clone()
-      if (c.color) c.color.lerp(new THREE.Color(0xffffff), m.isLineBasicMaterial || m.isLineMaterial ? 0.7 : 0.55)
+      if (c.color) c.color.lerp(new THREE.Color(0xffffff), m.isLineBasicMaterial || m.isLineMaterial ? 0.55 : 0.32)
       notice.pale.set(m, c)
     }
     return notice.pale.get(m)
@@ -583,8 +603,8 @@ window.__noticeStep = (n, opts = {}) => {
   N.view = best
   // Pièces neuves que d'autres pièces neuves cachent pour l'essentiel : à poser dans une image à part, avant.
   const covered = fresh.length < 2 ? [] : fresh.flatMap((p, k) => {
-    const solo = noticeMask([p], NOTICE_VIEWS[best]).among[0]
-    return solo && seen[best].among[k] / solo < 0.4 ? [k] : []
+    const solo = noticeSolo(p, NOTICE_VIEWS[best])
+    return solo && seen[best].among[k] / solo < 0.3 ? [k] : []
   })
   const restore = noticeFade(fresh)
   noticeLook(NOTICE_VIEWS[best])
