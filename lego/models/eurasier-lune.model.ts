@@ -9,7 +9,7 @@
 // est du côté -y, le mur du côté +y). On voit donc les flancs lisses des
 // briques, et chaque volume (collerette, museau, pattes) avance plus ou moins
 // vers le spectateur. Le dos de la sculpture est plan, contre le mur.
-import { Builder, hollow, lattice, mergeParts, retile, type Placement } from '../src/index.ts'
+import { Builder, hollow, lattice, mergeParts, retile, visible, type Placement } from '../src/index.ts'
 
 type P = [number, number, number] // x, y (épaisseur), u (hauteur), en tenons
 const PLATES_PER_UNIT = 2.5
@@ -679,7 +679,10 @@ b.place('slope_45_2x1', CREAM, [BELLY.x1, BELLY.y, BELLY.c * 3], 0)
 }
 // Au-dessus de la croix, une seule tuile fauve : posée avant les autres, sinon chaque tuile prendrait le brun du motif.
 if (BUTT_CROSS && !get(BUTT.x, BUTT.y, (BUTT.z + 6) / 3)) b.place('tile_1x3', COAT, [BUTT.x, BUTT.y - 1, BUTT.z + (BUTT_CROSS === 'C' ? 6 : 3)], 90)
-b.tileStuds((x, y, z) => !(x === HEAD[0] && y === NOSE_Y - 1 && z === NOSE_C * 3 + 1)) // pas sur le bout de la langue, qui reste fine
+// Tuiles lisses sur les tenons à découvert : abandonnées (une quarantaine de pièces en moins), les tenons restent
+// apparents sur les rebords et le dessus de la tête. EURASIER_TUILES=1 les remet.
+const TUILES = (typeof process !== 'undefined' ? process.env.EURASIER_TUILES : undefined) === '1'
+if (TUILES) b.tileStuds((x, y, z) => !(x === HEAD[0] && y === NOSE_Y - 1 && z === NOSE_C * 3 + 1)) // pas sur le bout de la langue, qui reste fine
 
 // Bonus « requin » : un aileron dorsal gris sous le dos, pointe vers la queue. Il se clipse sous le
 // ventre du croissant une fois le reste monté (étape imposée) et s'enlève d'un geste.
@@ -694,19 +697,26 @@ if (AILERON) {
   })
 }
 
-// Variantes allégées, sans rien changer de ce qu'on voit une fois la sculpture au mur. Par défaut le modèle
-// reste plein. EURASIER_VARIANTE=evide : les pièces cachées dont la structure peut se passer sont retirées ;
-// =piliers ou =croise : l'intérieur caché est refait en motif régulier bleu (briques 2×4 empilées à pas fixe,
-// ou nervures et poutres croisées). Les deux accroches gardent leur massif. Puis les petites pièces voisines de
-// même couleur sont réunies ou redécoupées en plus grandes.
-const VARIANTE = (typeof process !== 'undefined' ? process.env.EURASIER_VARIANTE : undefined) ?? ''
-if (VARIANTE) {
+// Allègement, sans rien changer de ce qu'on voit une fois la sculpture au mur. Les pièces cachées dont la
+// structure peut se passer sont retirées (pas autour des deux accroches, qui portent tout) ; celles qui restent
+// à l'intérieur passent en gris, pour s'y repérer pendant le montage ; puis les petites pièces voisines de même
+// couleur sont réunies ou redécoupées en plus grandes.
+// EURASIER_VARIANTE=plein garde le modèle plein ; =piliers ou =croise refont l'intérieur en motif régulier
+// (briques 2×4 empilées à pas fixe, ou nervures et poutres croisées).
+const INSIDE = 'light_gray'
+const VARIANTE = (typeof process !== 'undefined' ? process.env.EURASIER_VARIANTE : undefined) ?? 'evide'
+if (!['plein', 'evide', 'piliers', 'croise'].includes(VARIANTE)) throw new Error(`EURASIER_VARIANTE inconnue : ${VARIANTE} (plein, evide, piliers, croise)`)
+if (VARIANTE !== 'plein') {
   b.rework((ps) => {
     const holes = ps.filter((p) => p.part.startsWith('technic'))
     const keep = (p: Placement) => holes.some((h) => Math.abs(p.x - h.x) <= 3 && Math.abs(p.y - h.y) <= 2 && p.z >= h.z - 3 && p.z <= h.z + 6)
-    if (VARIANTE === 'evide') return mergeParts(retile(mergeParts(hollow(ps, { wall: '+y', keep }).placements).placements).placements).placements
-    if (VARIANTE !== 'piliers' && VARIANTE !== 'croise') throw new Error(`EURASIER_VARIANTE inconnue : ${VARIANTE} (evide, piliers, croise)`)
-    const inner = lattice(ps, { wall: '+y', keep, color: 'blue', pattern: VARIANTE === 'piliers' ? 'piliers' : 'croisé' })
+    if (VARIANTE === 'evide') {
+      const light = hollow(ps, { wall: '+y', keep }).placements
+      const seen = visible(light, { wall: '+y' })
+      const grey = light.map((p, i) => (seen[i] || p.step !== undefined || !/^(brick|plate|tile)_\d+x\d+$/.test(p.part) ? p : { ...p, color: INSIDE }))
+      return mergeParts(retile(mergeParts(grey).placements).placements).placements
+    }
+    const inner = lattice(ps, { wall: '+y', keep, color: INSIDE, pattern: VARIANTE === 'piliers' ? 'piliers' : 'croisé' })
     const id = (p: Placement) => `${p.part}|${p.x},${p.y},${p.z}`
     const ribs = new Set(inner.ribs.map(id))
     const fixed = (p: Placement) => ribs.has(id(p))
