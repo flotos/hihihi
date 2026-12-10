@@ -361,7 +361,7 @@ function noticeSetup() {
   for (const m of inks) if (String(m.userData?.code) === '0' && m.color) m.color.setHex(0x1a1a1a)
   const flat = (color) => new THREE.MeshBasicMaterial({ color, toneMapped: false })
   const tints = Array.from({ length: 12 }, (_, k) => flat(new THREE.Color().setRGB(1, 0, (k * 20) / 255, THREE.SRGBColorSpace)))
-  notice = { parts, box: new THREE.Box3(), upTo: 0, view: 0, old: flat(0xffffff), red: flat(0xe4002b), tints, pale: new Map(), pad: document.createElement('canvas') }
+  notice = { parts, box: new THREE.Box3(), upTo: 0, view: 0, old: flat(0xffffff), red: flat(0xe4002b), tints, pale: new Map(), paleNear: new Map(), pad: document.createElement('canvas') }
   return notice
 }
 /** Montre les pièces des étapes < step (ou seulement celles de l'étape `only`). */
@@ -525,25 +525,30 @@ function noticeSolo(p, view) {
 }
 /**
  * Estompe tout ce qui est déjà monté : les pièces neuves gardent leur vraie couleur et se détachent, même
- * posées sur des pièces de la même teinte. Rend de quoi tout remettre en l'état.
+ * posées sur des pièces de la même teinte. Les pièces qui touchent les neuves le sont moins et gardent leurs
+ * arêtes : ce sont les repères qui servent à compter les tenons. Rend de quoi tout remettre en l'état.
  */
 function noticeFade(fresh) {
   const keep = new Set(fresh)
+  const reach = fresh.map((p) => p.box.clone().expandByVector(new THREE.Vector3(22, 10, 22)))
   const saved = []
-  const pale = (m) => {
-    if (!notice.pale.has(m)) {
+  const pale = (near) => (m) => {
+    const cache = near ? notice.paleNear : notice.pale
+    if (!cache.has(m)) {
+      const line = m.isLineBasicMaterial || m.isLineMaterial
       const c = m.clone()
-      if (c.color) c.color.lerp(new THREE.Color(0xffffff), m.isLineBasicMaterial || m.isLineMaterial ? 0.5 : (window.__fade ?? 0.2))
-      notice.pale.set(m, c)
+      if (c.color) c.color.lerp(new THREE.Color(0xffffff), near ? (line ? 0 : 0.12) : (line ? 0.5 : 0.24))
+      cache.set(m, c)
     }
-    return notice.pale.get(m)
+    return cache.get(m)
   }
   for (const p of notice.parts) {
     if (!p.group.visible || keep.has(p)) continue
+    const to = pale(reach.some((b) => b.intersectsBox(p.box)))
     p.group.traverse((o) => {
       if (!o.material) return
       saved.push([o, o.material])
-      o.material = Array.isArray(o.material) ? o.material.map(pale) : pale(o.material)
+      o.material = Array.isArray(o.material) ? o.material.map(to) : to(o.material)
     })
   }
   return () => { for (const [o, m] of saved) o.material = m }
