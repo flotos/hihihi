@@ -157,8 +157,8 @@ server.registerTool(
       const report = validate(model)
       if (!report.ok) return [text(formatReport(report) + '\n\nModèle invalide : pas de notice.')]
       const { buildNotice } = await import('./render/notice.ts')
-      const file = await buildNotice(model, args.out ?? path.join(ROOT, 'out', slugify(model.name)), { secret: args.secret })
-      return [text(`Notice : ${file}`)]
+      const { file, hiddenSteps } = await buildNotice(model, args.out ?? path.join(ROOT, 'out', slugify(model.name)), { secret: args.secret })
+      return [text(`Notice : ${file}` + (hiddenSteps.length ? `\nÉtapes où l'image ne montre pas toutes les pièces neuves : ${hiddenSteps.join(', ')}.` : ''))]
     }),
 )
 

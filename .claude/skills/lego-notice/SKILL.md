@@ -9,7 +9,7 @@ Les étapes ne s'écrivent pas : `brick` les calcule à partir du modèle (`lego
 
 ## La règle
 
-> Une étape n'est pas une couche : c'est un petit lot de pièces voisines, deux à cinq en général. Chaque pièce doit tenir par des tenons à ce qui est déjà posé au moment où on la pose, et rien ne reste libre entre deux étapes. Si l'outil ne trouve pas d'ordre de montage, c'est le modèle qu'il faut corriger, par une pièce de liaison, un sous-modèle ou un retournement, et non la notice qu'il faut forcer.
+> Une étape n'est pas une couche : c'est un petit lot de pièces voisines, deux à cinq en général. Le montage reste **d'un seul bloc** : on part d'une pièce, et chaque pièce ajoutée tient par des tenons à ce qui est déjà monté. Deux morceaux qui ne se touchent pas ou ne se tiennent pas ne sont jamais posés dans la même étape. Si l'outil ne trouve pas d'ordre de montage, c'est le modèle qu'il faut corriger, par une pièce de liaison, un sous-modèle ou un retournement, et non la notice qu'il faut forcer.
 
 ## Commandes
 
@@ -27,10 +27,10 @@ node bin/brick.mjs notice models/<nom>.model.ts -o examples/<nom> [--secret]   #
 
 | Règle | Seuil | Appliquée par l'outil | Origine |
 |---|---|---|---|
-| Fondation | 1re étape : 1 à 3 pièces basses | oui (3 au plus) | BrickLink Designer Program |
+| Fondation | 1re étape : une seule pièce au sol ; tout le reste s'y accroche | oui | choix de l'outil (BrickLink Designer Program : 1 à 3 pièces) |
 | Plafond | 10 pièces et 5 références (forme + couleur) par étape | oui (`maxParts`, `maxKinds`) | BrickLink Designer Program |
-| Accroche | chaque pièce tient par un tenon à une pièce déjà posée, ou repose au sol | oui, en plus strict : posée *avant* l'étape | sources ; durcissement = choix de l'outil |
-| Rien d'empilé dans une étape | chaque pièce nouvelle reste visible et se presse sur du solide | oui | choix de l'outil |
+| Un seul bloc | chaque pièce tient par un tenon à une pièce déjà posée ; jamais deux morceaux séparés dans une étape | oui | demande d'utilisateur, après un premier montage sur notice |
+| Rien d'empilé dans une étape | chaque pièce nouvelle se presse sur du solide. Exception, la pièce à cheval : elle amène les pièces qu'elle couvre et qui ne tenaient à rien (une brique du premier niveau), et le PDF montre l'étape en deux images, a puis b | oui | choix de l'outil |
 | Insertion libre | tout ce qui est plus bas dans la colonne est déjà posé | oui | sources (trajet d'insertion) ; test par colonne = choix de l'outil |
 | Voisinage | 3 tenons d'écart au plus avec le reste de l'étape | oui (`maxGap`) | choix de l'outil (les sources disent « proches ») |
 | Enchaînement | l'étape démarre près de la précédente, au plus bas (2 tenons d'écart = 1 rang de hauteur) | oui | choix de l'outil |
@@ -47,13 +47,14 @@ Les seuls seuils chiffrés qui viennent d'une source sont ceux du BrickLink Desi
 `brick notice` écrit `notice.pdf` (A4, deux étapes par page) : couverture, « avant de commencer », une image par étape avec les pièces neuves entourées de rouge et l'encadré des pièces à prendre (vignette, nombre, taille), l'accessoire amovible monté à part puis clipsé, la page du résultat, l'inventaire. Il demande `brick setup`, Playwright et Chromium, et refuse un modèle invalide.
 
 - `--secret` : pour un cadeau ou une surprise. La couverture ne montre ni ne nomme le modèle, le titre du PDF non plus ; le résultat et l'inventaire ne viennent qu'après la dernière étape. Le montage reste progressif : passé la moitié, la forme se devine forcément.
+- Une étape où une pièce vient coiffer d'autres pièces neuves est montrée en deux images : « a » pose celles du dessous à leur place, « b » pose celle qui les tient. La commande liste les étapes où une pièce neuve reste cachée sur l'image.
 - Le cadrage suit ce qui est déjà monté (jamais le modèle fini) et ne change que par crans. La vue tourne seulement si les pièces neuves se voient nettement mieux d'ailleurs ; le livret le signale.
 - Toujours relire quelques pages (`pdftoppm -r 60 -png notice.pdf p` puis Read) : étapes où les pièces neuves sont cachées, vignettes, page de l'accessoire.
 
 ## Lire le bilan
 
 - `ÉTAPES — N pièces en E étapes : moyenne, maximum, première`. Une moyenne de 5 à 8 est courante ; une suite d'étapes d'une ou deux pièces signale une colonne étroite qui monte seule (une étape n'empile jamais deux de ses pièces).
-- `NOTE … posées libres` : pièces du premier niveau qu'aucun tenon ne tient à leur étape. Normal sans socle ; la toute première pièce l'est toujours.
+- `NOTE … posées libres` : pièces du premier niveau posées seules, sans tenon engagé. La toute première l'est toujours ; une autre signale un îlot que rien ne peut relier dans une seule étape (plus de dix pièces à amener d'un coup) : à corriger par une pièce de liaison.
 - `ATTENTION [single-stud]` : pièce de plus d'un tenon tenue par un seul à la pose, elle pivote sous le doigt.
 - `ATTENTION [hanging]` : pièces accrochées par-dessous, avec leur étape dans `--list`.
 - `ATTENTION [loose]` (pièce libre au-dessus du premier niveau) et `ERREUR [no-order]` : aucun ordre propre, le modèle est en cause. La commande sort alors en code 1.
@@ -64,7 +65,7 @@ Avec `--list`, vérifier aussi : la première étape est une vraie fondation, le
 
 | Constat | Correction |
 |---|---|
-| Beaucoup de pièces libres au premier niveau | une plaque de base d'un seul tenant sous le modèle ; sinon l'accepter et le dire (le rang suivant les relie) |
+| Plus d'une pièce libre au premier niveau | un îlot ne rejoint le reste que par un gros lot : ajouter une pièce de liaison basse, ou une plaque de base d'un seul tenant |
 | `single-stud` | décaler la pièce d'un tenon ; la remplacer par une plus longue à cheval sur deux appuis ; ou ajouter une pièce de liaison dessous. Avec `sculpt`, garder une peau de deux tenons dans la même couleur |
 | Colonne étroite, étapes d'une pièce | la relier plus tôt aux voisines par une pièce qui croise le joint |
 | Pièce pendue non voulue | lui donner un appui, ou `prune: true` dans `sculpt`. Voulue (langue, griffe) : la laisser, elle entre dans l'étape de la pièce qui la couvre |
