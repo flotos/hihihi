@@ -7,7 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { bom, type Lot } from '../bom.ts'
-import { findPart, footprint } from '../catalog.ts'
+import { findPart, footprint, studCells, underCells } from '../catalog.ts'
 import { buildSteps, stepReport } from '../steps.ts'
 import { validate } from '../validate.ts'
 import type { Model, Placement } from '../model.ts'
@@ -21,27 +21,35 @@ export interface NoticeOptions {
   progress?: (done: number, total: number) => void
   /** Reçoit, dans l'ordre du livret, ce que chaque image d'étape pose et sous quelle vue (essais de lisibilité). */
   onFrames?: (frames: NoticeFrame[]) => void
+  /** Dossier où écrire chaque image d'étape telle qu'elle paraît dans le livret (001.png, 002.png…). */
+  frameDir?: string
 }
 
-/** Une image d'étape du livret : l'étape, sa moitié éventuelle, la vue (rang) et les pièces qu'elle pose. */
-export interface NoticeFrame { n: number; part?: 'a' | 'b'; view: number; placements: Placement[] }
+/** Une image d'étape du livret : l'étape, sa lettre si l'étape a plusieurs images, la vue (rang) et les pièces qu'elle pose. */
+export interface NoticeFrame { n: number; part?: string; view: number; placements: Placement[] }
 
 interface Thumb { image: string; w: number; h: number; scale: number }
 interface StepLine { key: string; qty: number; label: string; colorName: string }
 const FAMILY: Record<string, string> = { brick: 'brique', plate: 'plate', tile: 'tuile', slope: 'pente', round: 'ronde', technic: 'brique Technic' }
 export interface NoticeStep {
   n: number
-  /** Étape montrée en deux images : « a » pose les pièces que la suite va recouvrir, « b » pose le reste. */
-  part?: 'a' | 'b'
+  /** Lettre de l'image quand l'étape en a plusieurs : une image par niveau, du plus bas au plus haut. */
+  part?: string
   image: string
+  /** Vignette du montage entier, pièces neuves en rouge, quand l'image est un gros plan. */
+  inset?: string | null
   lines: StepLine[]
-  /** Vue retenue (0 devant-droite, 1 devant-gauche, 2 et 3 de dos) et si elle vient de changer. */
+  /** Vue retenue (0 devant-droite, 1 devant-gauche, 2 et 3 de dos, 4 et 5 de plus haut) et si elle vient de changer. */
   view: number
   turned: boolean
-  /** Une pièce de l'étape se clipse par-dessous. */
+  /** Les pièces de l'image se clipsent par-dessous. */
   under: boolean
-  /** Pièces neuves que l'image ne montre pas (cachées par les autres). */
+  /** Pièces neuves que l'image ne montre pas (cachées par ce qui est déjà monté). */
   hidden?: number
+  /** Des pièces de l'image ne tiennent pas encore au montage : l'image suivante les relie. */
+  loose?: boolean
+  /** Les pièces de l'image relient au montage celles de l'image précédente. */
+  locks?: boolean
 }
 export interface NoticeData {
   name: string
@@ -58,12 +66,23 @@ export interface NoticeData {
   loose: number
 }
 
-/** `p` est posée directement sur `q` : juste au-dessus, emprises qui se recouvrent. */
-function sitsOn(p: Placement, q: Placement): boolean {
-  const a = findPart(p.part), b = findPart(q.part)
-  if (!a || !b || p.z !== q.z + b.h) return false
-  const fa = footprint(a, p.rot), fb = footprint(b, q.rot)
-  return p.x < q.x + fb.w && q.x < p.x + fa.w && p.y < q.y + fb.d && q.y < p.y + fa.d
+/** Pour chaque pièce, celles qui s'emboîtent avec elle par les tenons (dessus et dessous). */
+function studLinks(placements: Placement[]): Map<Placement, Placement[]> {
+  const studs = new Map<string, Placement>()
+  for (const p of placements) {
+    const part = findPart(p.part)
+    if (part) for (const [a, b] of studCells(part, p.rot)) studs.set(`${p.x + a},${p.y + b},${p.z + part.h}`, p)
+  }
+  const links = new Map<Placement, Placement[]>(placements.map((p) => [p, []]))
+  for (const p of placements) {
+    const part = findPart(p.part)
+    if (!part) continue
+    for (const [a, b] of underCells(part, p.rot)) {
+      const q = studs.get(`${p.x + a},${p.y + b},${p.z}`)
+      if (q && q !== p && !links.get(p)!.includes(q)) { links.get(p)!.push(q); links.get(q)!.push(p) }
+    }
+  }
+  return links
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -71,7 +90,16 @@ const lotKey = (part: string, color: string) => `${part}|${color}`
 /** « brick_2x4 » → « 2×4 » : la taille, pour distinguer deux pièces voisines sur l'image. */
 const sizeLabel = (id: string) => (/(\d+)x(\d+)/.exec(id) ? id.replace(/^.*?(\d+)x(\d+).*$/, '$1×$2') : '')
 const lines = (lots: Lot[]): StepLine[] =>
-  lots.map((l) => ({ key: lotKey(l.part.id, l.color.id), qty: l.qty, label: `${FAMILY[l.part.family] ?? ''} ${sizeLabel(l.part.id)}`.trim(), colorName: l.color.name }))
+  lots.map((l) => ({ key: lotKey(l.part.id, l.color.id), qty: l.qty, label: partLabel(l.part.id, l.part.family), colorName: l.color.name }))
+/** Le nom d'une pièce dans l'encadré : deux pièces différentes n'ont jamais le même. */
+function partLabel(id: string, family: string): string {
+  const kind = id.includes('teeth') ? 'plate à dents'
+    : id.endsWith('_inv') ? 'pente inversée'
+    : id.startsWith('curved_') ? 'pente courbe'
+    : id.startsWith('cheese_') ? 'petite pente'
+    : FAMILY[family] ?? ''
+  return `${kind} ${sizeLabel(id)}`.trim()
+}
 
 const ICON_TURN = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.6-5.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M17.5 2.5v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 const ICON_UNDER = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M12 21V11m-5 5 5-5 5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
@@ -90,15 +118,16 @@ export function noticeHtml(d: NoticeData): string {
   const total = new Set(d.steps.map((s) => s.n)).size + (d.accessory ? 1 : 0)
   const partsBox = (ls: StepLine[]) =>
     `<ul class="parts">${ls.map((l) => `<li>${thumb(d, l)}<span><b>${l.qty}×</b> <i>${l.label}</i><small>${esc(l.colorName)}</small></span></li>`).join('')}</ul>`
-  const stepBlock = (s: NoticeStep) => `
-  <section class="step">
+  const stepBlock = (s: NoticeStep, frame: number) => `
+  <section class="step" data-frame="${frame}">
     <div class="side">
-      <div class="num">${s.n}${s.part ? `<small>${s.part}</small>` : ''}</div>
+      <div class="head"><div class="num">${s.n}${s.part ? `<small>${s.part}</small>` : ''}</div>${s.inset ? `<img class="where" src="${s.inset}" alt="Où poser">` : ''}</div>
       ${partsBox(s.lines)}
-      ${s.part === 'a' ? '<p class="note">D\'abord ces pièces, à leur place.</p>' : s.part === 'b' ? '<p class="note">Puis celles-ci par-dessus : elles tiennent le tout.</p>' : ''}
+      ${s.under ? `<p class="note">${ICON_UNDER}${s.lines.reduce((n, l) => n + l.qty, 0) > 1 ? 'Ces pièces se clipsent' : 'Cette pièce se clipse'} par-dessous, sous une pièce déjà posée : soulevez le modèle.</p>` : ''}
+      ${s.loose ? '<p class="note"><b>Pas encore fixé :</b> mettez en place comme sur l\'image, l\'image suivante relie le tout au modèle.</p>' : ''}
+      ${s.locks ? '<p class="note">Coiffe les pièces de l\'image précédente et les fixe au modèle.</p>' : ''}
       ${s.turned || (s.view >= 2 && s.view < 4) ? `<p class="note turn">${ICON_TURN}Modèle ${VIEW_NAMES[s.view]}</p>` : ''}
       ${s.hidden ? `<p class="note">${s.hidden} pièce${s.hidden > 1 ? 's' : ''} de l'encadré ${s.hidden > 1 ? 'sont cachées' : 'est cachée'} sur l'image, derrière ce qui est déjà monté.</p>` : ''}
-      ${s.under ? `<p class="note">${ICON_UNDER}Une pièce se clipse par-dessous.</p>` : ''}
     </div>
     <img class="shot" src="${s.image}" alt="Étape ${s.n}">
   </section>`
@@ -118,23 +147,23 @@ export function noticeHtml(d: NoticeData): string {
 <div class="page intro">
   <h2>Avant de commencer</h2>
   <ul>
-    <li><b>Une étape, un petit lot de pièces.</b> L'encadré de gauche montre les pièces à prendre, avec leur nombre et leur taille en tenons.</li>
-    <li><b>Le liseré rouge</b> entoure les pièces que l'on vient de poser. Tout le reste est déjà monté.</li>
-    <li>${ICON_TURN} signale que le modèle est montré sous un autre angle qu'à l'étape précédente.</li>
-    <li>Chaque pièce s'emboîte sur des pièces déjà posées : rien ne se pose « en l'air ». Appuyez franchement, en soutenant par-dessous les parties en porte-à-faux.</li>
-    <li>Le montage reste <b>d'un seul bloc</b> à la fin de chaque étape. Quand une pièce vient à cheval, l'étape est montrée en deux images : <b>a</b> pose les pièces du dessous à leur place (elles ne tiennent pas encore), <b>b</b> pose la pièce qui les relie au modèle.</li>
-    ${d.loose > 1 ? `<li>${d.loose - 1} étape(s) commencent un nouveau morceau posé à côté du modèle : il sera relié quelques étapes plus loin.</li>` : ''}
+    <li><b>Une image, quelques pièces d'un même niveau.</b> L'encadré montre les pièces à prendre : leur nombre, leur nom, leur taille en tenons et leur couleur. Une étape qui pose des pièces sur plusieurs niveaux a plusieurs images (a, b, c…), du niveau le plus bas au plus haut.</li>
+    <li><b>Le liseré rouge</b> entoure chaque pièce que l'on vient de poser. Tout le reste est déjà monté.</li>
+    <li><b>L'image est un gros plan.</b> La vignette à côté du numéro montre le montage entier, avec en rouge l'endroit où l'on travaille.</li>
+    <li>${ICON_TURN} signale que le modèle est montré sous un autre angle qu'à l'image précédente.</li>
+    <li>Le montage reste <b>d'un seul bloc</b> à la fin de chaque étape. Seule exception en cours d'étape, signalée par « Pas encore fixé » : des pièces mises en place à côté ou sur le modèle, que l'image suivante coiffe et fixe.</li>
+    <li>Appuyez franchement, en soutenant par-dessous les parties en porte-à-faux.</li>
     <li>Le modèle se monte debout et repose sur une base étroite : calez-le contre un livre ou tenez-le d'une main en appuyant.</li>
     ${d.steps.some((s) => s.under) ? `<li>${ICON_UNDER} signale une pièce qui se clipse par-dessous, sous une pièce déjà posée.</li>` : ''}
     ${d.accessory ? '<li>La dernière étape est un <b>sous-ensemble</b> : on le monte à part, puis on le clipse sous le modèle.</li>' : ''}
     <li>L'inventaire complet des pièces est à la fin du livret${d.secret ? ', après la page du résultat' : ''}.</li>
   </ul>
 </div>`)
-  // --- étapes, deux par page
-  for (let i = 0; i < d.steps.length; i += 2) {
-    const pair = d.steps.slice(i, i + 2)
-    const ns = [...new Set(pair.map((s) => s.n))]
-    pages.push(`<div class="page steps">${pair.map(stepBlock).join('')}<footer>Étape${ns.length > 1 ? 's' : ''} ${ns.join(' et ')} sur ${total}</footer></div>`)
+  // --- étapes, trois images par page
+  for (let i = 0; i < d.steps.length; i += 3) {
+    const lot = d.steps.slice(i, i + 3)
+    const ns = [...new Set(lot.map((s) => s.n))]
+    pages.push(`<div class="page steps">${lot.map((s, k) => stepBlock(s, i + k)).join('')}<footer>Étape${ns.length > 1 ? `s ${ns[0]} à ${ns.at(-1)}` : ` ${ns[0]}`} sur ${total}</footer></div>`)
   }
   // --- sous-ensemble
   if (d.accessory) {
@@ -190,24 +219,26 @@ export function noticeHtml(d: NoticeData): string {
   .mystery { width: 90mm; height: 90mm; margin: 6mm 0 10mm; border-radius: 12mm; background: #1c2530; color: #ffd500; font-size: 200pt; font-weight: 800; line-height: 90mm; }
   .intro ul { padding-left: 6mm; max-width: 165mm; }
   .intro li { margin-bottom: 4mm; }
-  .steps { display: grid; grid-template-rows: 1fr 1fr auto; gap: 5mm; }
-  .step { display: grid; grid-template-columns: 46mm 1fr; gap: 5mm; align-items: start; min-height: 0; border-top: 0.4mm solid #d5dbe3; padding-top: 4mm; }
+  .steps { display: grid; grid-template-rows: repeat(3, 1fr) auto; gap: 3mm; padding-top: 9mm; padding-bottom: 8mm; }
+  .step { display: grid; grid-template-columns: 52mm 1fr; gap: 4mm; align-items: start; min-height: 0; overflow: hidden; border-top: 0.4mm solid #d5dbe3; padding-top: 3mm; }
   .step:first-child { border-top: 0; padding-top: 0; }
-  .num { font-size: 34pt; font-weight: 800; line-height: 1; margin-bottom: 3mm; }
-  .num small { font-size: 18pt; color: #5b6876; margin-left: 0.5mm; }
-  .shot { width: 100%; height: 126mm; object-fit: contain; }
-  .parts { list-style: none; margin: 0; padding: 3mm; border: 0.4mm solid #9aa7b4; border-radius: 3mm; background: #fff; display: grid; gap: 2.5mm; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 2mm; margin-bottom: 2mm; }
+  .num { font-size: 26pt; font-weight: 800; line-height: 1; white-space: nowrap; }
+  .num small { font-size: 15pt; color: #5b6876; margin-left: 0.5mm; }
+  .where { max-width: 27mm; max-height: 19mm; object-fit: contain; border: 0.3mm solid #9aa7b4; border-radius: 1.5mm; padding: 0.6mm; }
+  .shot { width: 100%; height: 84mm; object-fit: contain; }
+  .parts { list-style: none; margin: 0; padding: 1.8mm 2.2mm; border: 0.4mm solid #9aa7b4; border-radius: 2.5mm; background: #fff; display: grid; gap: 1.4mm; }
   .parts li, .inventory li { display: flex; align-items: center; gap: 2mm; }
-  .parts img { max-width: 18mm; max-height: 12mm; object-fit: contain; }
-  .parts span { line-height: 1.2; }
+  .parts img { max-width: 14mm; max-height: 8.5mm; object-fit: contain; }
+  .parts span { line-height: 1.15; }
   .parts i { white-space: nowrap; }
-  .parts small { display: block; color: #5b6876; font-size: 8pt; }
-  .parts b, .inventory b { font-size: 12pt; font-variant-numeric: tabular-nums; }
-  .parts i, .inventory i { font-style: normal; color: #5b6876; font-size: 9pt; }
-  .note { margin: 3mm 0 0; font-size: 9.5pt; color: #1c2530; }
+  .parts small { display: block; color: #5b6876; font-size: 7.5pt; }
+  .parts b, .inventory b { font-size: 11pt; font-variant-numeric: tabular-nums; }
+  .parts i, .inventory i { font-style: normal; color: #1c2530; font-size: 8.5pt; }
+  .note { margin: 1.6mm 0 0; font-size: 8.5pt; line-height: 1.25; color: #1c2530; }
   .ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; margin-right: 0.35em; }
   .note.turn { color: #c8102e; font-weight: 600; }
-  footer { grid-row: 3; font-size: 9pt; color: #5b6876; text-align: center; font-variant-numeric: tabular-nums; }
+  footer { grid-row: 4; font-size: 9pt; color: #5b6876; text-align: center; font-variant-numeric: tabular-nums; }
   .inventory ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm 4mm; }
   .inventory li { border-bottom: 0.3mm solid #d5dbe3; padding-bottom: 2mm; min-height: 14mm; flex-wrap: wrap; }
   .inventory .pic { width: 17mm; display: flex; justify-content: center; }
@@ -255,43 +286,51 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
     }
     // --- vignettes
     const thumbs: Record<string, Thumb> = {}
-    const sheetPage = await open(sheet, 'pieces.html', 360, 300)
+    const sheetPage = await open(sheet, 'pieces.html', 200, 170)
     for (let i = 0; i < lots.length; i++)
       thumbs[lotKey(lots[i].part.id, lots[i].color.id)] = (await sheetPage.evaluate(`window.__noticePart(${i + 1})`)) as Thumb
     await sheetPage.close()
     // --- étapes
-    const page = await open(model, 'modele.html', 1280, 960)
+    const pendingFrames: { n: number; part?: string; group: Placement[]; loose: boolean; locks: boolean; only: number[]; placed: number[]; split: boolean }[] = []
+    const page = await open(model, 'modele.html', 860, 645)
     const steps: NoticeStep[] = []
     const frames: NoticeFrame[] = []
-    type Shot = { image: string; view: number; turned: boolean; hidden: number[]; box: number[][] }
+    const isHanging = (p: Placement) => hanging.has(`${p.part}|${p.x},${p.y},${p.z}`)
+    const touching = studLinks(model.placements)
+    const done = new Set<Placement>()
+    type Shot = { image: string; inset: string | null; view: number; turned: boolean; hidden: number[] }
     for (let n = 1; n <= mainSteps.length; n++) {
       const ps = mainSteps[n - 1]
-      const under = (list: Placement[]) => list.some((p) => hanging.has(`${p.part}|${p.x},${p.y},${p.z}`))
-      const frame = (shot: Shot, list: Placement[], part?: 'a' | 'b'): NoticeStep => {
-        frames.push({ n, part, view: shot.view, placements: list })
-        return {
-          n, part, image: shot.image, view: shot.view, turned: shot.turned && steps.length > 0, hidden: shot.hidden.length,
-          lines: lines(bom({ ...model, placements: list })), under: under(list),
-        }
-      }
-      // Des pièces neuves cachées par d'autres pièces de la même étape ? On les pose d'abord, sur une image à part.
-      const probe = (await page.evaluate(`window.__noticeStep(${n}, { probe: true })`)) as { hidden: number[]; box: number[][] }
       // Le rang des pièces est celui du fichier LDraw (20 unités par tenon, 8 par plate) : on le vérifie.
-      const sameOrder = probe.box.length === ps.length && probe.box.every((b, k) => b[0] === 20 * ps[k].x && b[1] === 8 * ps[k].z)
-      // On pose aussi à part les pièces qu'une autre pièce de l'étape vient coiffer (une pièce à cheval et ce
-      // qu'elle relie) : d'abord celles du dessous, puis celle qui les tient.
-      const capped = ps.flatMap((q, k) => (ps.some((p) => p !== q && sitsOn(p, q)) ? [k] : []))
-      const wanted = [...new Set([...capped, ...probe.hidden])].sort((a, b) => a - b)
-      const first = sameOrder && wanted.length < ps.length ? wanted : []
-      if (first.length) {
-        const a = (await page.evaluate(`window.__noticeStep(${n}, { only: ${JSON.stringify(first)} })`)) as Shot
-        steps.push(frame(a, first.map((k) => ps[k]), 'a'))
-      }
-      const split = steps.at(-1)?.n === n
-      // Sur l'image « b », les pièces de l'image « a » sont déjà posées : elles ne sont plus entourées.
-      const shot = (await page.evaluate(`window.__noticeStep(${n}, { placed: ${JSON.stringify(split ? first : [])} })`)) as Shot
-      steps.push(frame(shot, split ? ps.filter((_, k) => !first.includes(k)) : ps, split ? 'b' : undefined))
-      opts.progress?.(n, mainSteps.length)
+      const boxes = (await page.evaluate(`window.__noticeBoxes(${n})`)) as number[][]
+      const sameOrder = boxes.length === ps.length && boxes.every((b, k) => b[0] === 20 * ps[k].x && b[1] === 8 * ps[k].z)
+      // Une image par niveau, du plus bas au plus haut : rien ne se pose sur une pièce de la même image, et la
+      // hauteur se lit. Les pièces qui se clipsent par-dessous viennent à la fin, une fois posée celle qui les tient.
+      const rest = ps.filter((p) => !isHanging(p))
+      const groups = sameOrder ? [...new Set(rest.map((p) => p.z))].sort((a, b) => a - b).map((z) => rest.filter((p) => p.z === z)) : [rest]
+      const clipped = ps.filter(isHanging)
+      if (clipped.length && sameOrder) groups.push(clipped)
+      else if (clipped.length) groups[0].push(...clipped)
+      let wasLoose = false
+      groups.filter((g) => g.length).forEach((group, k, list) => {
+        // Tient au montage : par les tenons, directement ou à travers une autre pièce de l'image.
+        const held = group.filter((p) => touching.get(p)!.some((q) => done.has(q)))
+        const seen = new Set(held)
+        while (held.length) for (const q of touching.get(held.pop()!)!) if (group.includes(q) && !seen.has(q)) { seen.add(q); held.push(q) }
+        const loose = done.size > 0 && seen.size < group.length
+        pendingFrames.push({ n, part: list.length > 1 ? 'abcdefghij'[k] : undefined, group, loose, locks: wasLoose, only: group.map((p) => ps.indexOf(p)), placed: list.slice(0, k).flat().map((p) => ps.indexOf(p)), split: sameOrder })
+        wasLoose = loose
+        for (const p of group) done.add(p)
+      })
+    }
+    for (const f of pendingFrames) {
+      const shot = (await page.evaluate(`window.__noticeStep(${f.n}, ${f.split ? JSON.stringify({ only: f.only, placed: f.placed }) : '{}'})`)) as Shot
+      frames.push({ n: f.n, part: f.part, view: shot.view, placements: f.group })
+      steps.push({
+        n: f.n, part: f.part, image: shot.image, inset: shot.inset, view: shot.view, turned: shot.turned && steps.length > 0, hidden: shot.hidden.length,
+        lines: lines(bom({ ...model, placements: f.group })), under: f.group.every(isHanging), loose: f.loose, locks: f.locks,
+      })
+      opts.progress?.(steps.length, pendingFrames.length)
     }
     opts.onFrames?.(frames)
     let accessory: NoticeData['accessory']
@@ -317,6 +356,14 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
     await print.goto(pathToFileURL(htmlFile).href)
     const out = path.join(outDir, 'notice.pdf')
     await print.pdf({ path: out, format: 'A4', printBackground: true, preferCSSPageSize: true })
+    if (opts.frameDir) {
+      fs.mkdirSync(opts.frameDir, { recursive: true })
+      const sharp = await browser.newPage({ viewport: { width: 794, height: 1123 }, deviceScaleFactor: 2 })
+      await sharp.goto(pathToFileURL(htmlFile).href)
+      for (let i = 0; i < steps.length; i++)
+        await sharp.locator(`section.step[data-frame="${i}"]`).screenshot({ path: path.join(opts.frameDir, `${String(i + 1).padStart(3, '0')}.png`) })
+      await sharp.close()
+    }
     return { file: out, hiddenSteps: [...new Set(steps.filter((s) => s.hidden).map((s) => s.n))] }
   } finally {
     await browser.close()

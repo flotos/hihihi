@@ -78,6 +78,11 @@ function setView(name) {
     sun.intensity = 0.8
     ambient.intensity = 1.6
   }
+  if (notice) {
+    // Notice : presque plus de reflets, les couleurs doivent se reconnaître d'une image à l'autre.
+    scene.environmentIntensity = 0.2
+    ambient.intensity = 1.9
+  }
 }
 
 function setStep(n) {
@@ -332,9 +337,10 @@ async function main() {
 // Images pour la notice de montage (src/render/notice.ts) : la page est pilotée de l'extérieur, la boucle
 // d'animation est arrêtée. Chaque image d'étape montre ce qui est monté, cadré sur ce qui existe déjà (jamais
 // sur le modèle fini), les pièces de l'étape entourées d'un liseré.
-// Devant-droite, devant-gauche, les deux de dos, puis deux vues plongeantes pour les pièces posées dans un creux.
-const NOTICE_VIEWS = [[35, 30], [-35, 30], [145, 30], [-145, 30], [35, 62], [-35, 62]]
-const NOTICE_WEIGHTS = [1, 1, 0.6, 0.6, 0.8, 0.8]
+// Devant-droite, devant-gauche, les deux de dos, puis deux vues plus hautes pour les pièces posées dans un creux.
+// Les vues hautes écrasent les niveaux : elles ne servent que si une pièce ne se voit nettement pas autrement.
+const NOTICE_VIEWS = [[35, 30], [-35, 30], [145, 30], [-145, 30], [35, 55], [-35, 55]]
+const NOTICE_WEIGHTS = [1, 1, 0.6, 0.6, 0.55, 0.55]
 const NOTICE_INK = [228, 0, 43]
 let notice = null
 function noticeSetup() {
@@ -349,9 +355,13 @@ function noticeSetup() {
     if (c.parent !== model && c.parent !== accessory) return
     parts.push({ group: c, step: c.userData.buildingStep, box: new THREE.Box3().setFromObject(c) })
   })
+  // Le noir LDraw tire sur le bleu sous une lumière forte : on le ramène à un noir neutre.
+  const inks = new Set()
+  model.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) inks.add(m) })
+  for (const m of inks) if (String(m.userData?.code) === '0' && m.color) m.color.setHex(0x1a1a1a)
   const flat = (color) => new THREE.MeshBasicMaterial({ color, toneMapped: false })
   const tints = Array.from({ length: 12 }, (_, k) => flat(new THREE.Color().setRGB(1, 0, (k * 20) / 255, THREE.SRGBColorSpace)))
-  notice = { parts, box: new THREE.Box3(), upTo: 0, view: 0, old: flat(0xffffff), tints, pad: document.createElement('canvas') }
+  notice = { parts, box: new THREE.Box3(), upTo: 0, view: 0, old: flat(0xffffff), red: flat(0xe4002b), tints, pad: document.createElement('canvas') }
   return notice
 }
 /** Montre les pièces des étapes < step (ou seulement celles de l'étape `only`). */
@@ -371,12 +381,12 @@ function noticePixels() {
   return ctx.getImageData(0, 0, pad.width, pad.height)
 }
 /**
- * Masque des pièces neuves `fresh` (une liste d'entrées de notice.parts), telles qu'on les voit sous cette
- * vue, et la part visible de chacune : ce qu'on en voit une fois le reste monté, rapporté à ce qu'on en
- * verrait seule.
+ * Les pièces neuves `fresh` (des entrées de notice.parts) sous cette vue. `label` : pour chaque pixel, le
+ * rang + 1 de la pièce neuve qu'on y voit (0 = aucune) ; `solid` : la même chose sans rien autour, donc la
+ * silhouette entière de chaque pièce ; `share` : la part visible de chacune.
  */
 function noticeMask(fresh, view) {
-  // Chaque pièce neuve a sa teinte (le bleu porte son rang), pour compter ce qu'on voit de chacune.
+  // Chaque pièce neuve a sa teinte (le bleu porte son rang).
   const rank = new Map(fresh.map((p, k) => [p, Math.min(k, notice.tints.length - 1)]))
   const saved = []
   for (const p of notice.parts) {
@@ -386,30 +396,30 @@ function noticeMask(fresh, view) {
       else if (o.isLine) { saved.push([o, 'visible', o.visible]); o.visible = false }
     })
   }
-  const count = (px, mask) => {
+  const read = (px) => {
+    const label = new Uint8Array(px.width * px.height)
     const each = new Array(fresh.length).fill(0)
-    for (let i = 0; i < px.width * px.height; i++) if (px.data[i * 4 + 1] < 128 && px.data[i * 4] > 128) {
-      if (mask) mask[i] = 1
-      const k = Math.round(px.data[i * 4 + 2] / 20)
-      if (k < each.length) each[k]++
+    for (let i = 0; i < label.length; i++) if (px.data[i * 4 + 1] < 128 && px.data[i * 4] > 128) {
+      const k = Math.min(Math.round(px.data[i * 4 + 2] / 20), fresh.length - 1)
+      label[i] = k + 1
+      each[k]++
     }
-    return each
+    return { label, each }
   }
   noticeLook(view)
   const px = noticePixels()
-  const mask = new Uint8Array(px.width * px.height)
-  const each = count(px, mask)
-  // Les mêmes pièces sans rien autour.
+  const seen = read(px)
   const others = notice.parts.filter((p) => p.group.visible && !rank.has(p))
   for (const p of others) p.group.visible = false
   noticeLook(view)
-  const alone = count(noticePixels())
+  const alone = read(noticePixels())
   for (const p of others) p.group.visible = true
   for (const [o, k, v] of saved) o[k] = v
-  const share = each.map((n, k) => (alone[k] ? n / alone[k] : 1))
+  const share = seen.each.map((n, k) => (alone.each[k] ? n / alone.each[k] : 1))
   // Une vue vaut par ce qu'elle montre de CHAQUE pièce : une pièce bien visible ne compense pas une cachée.
-  const score = share.reduce((sum, r) => sum + Math.min(r, 0.5) * 2, 0) + 0.2 * (each.reduce((a, b) => a + b, 0) / Math.max(1, alone.reduce((a, b) => a + b, 0)))
-  return { mask, share, score, w: px.width, h: px.height }
+  const total = (list) => list.reduce((a, b) => a + b, 0)
+  const score = share.reduce((sum, r) => sum + Math.min(r, 0.5) * 2, 0) + 0.2 * (total(seen.each) / Math.max(1, total(alone.each)))
+  return { label: seen.label, solid: alone.label, share, score, w: px.width, h: px.height }
 }
 /** Rectangle des pixels dessinés (tout ce qui n'est pas le fond blanc), ou null si l'image est vide. */
 function noticeBounds(px) {
@@ -442,63 +452,106 @@ function noticeCut(r, type, quality) {
   out.getContext('2d').drawImage(notice.pad, r.x0, r.y0, out.width, out.height, 0, 0, out.width, out.height)
   return out.toDataURL(type, quality)
 }
-/** Liseré autour du masque : les pixels hors de lui à moins de k pixels. Rend k. */
-function noticeOutline(px, mask) {
+/**
+ * Un liseré par pièce neuve : autour de chacune, et sur le joint entre deux pièces neuves qui se touchent.
+ * Là où une pièce déjà montée passe devant une pièce neuve, pas de liseré : il ferait croire à une autre pièce.
+ */
+function noticeOutline(px, { label, solid }) {
   const w = px.width, h = px.height
-  const k = Math.max(2, Math.round(w / 420))
-  const near = new Uint8Array(mask.length)
+  const k = Math.max(3, Math.round(w / 300))
+  const ink = new Uint8Array(label.length)
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    if (!mask[y * w + x]) continue
+    const i = y * w + x, L = label[i]
+    if (!L) continue
     for (let dy = -k; dy <= k; dy++) for (let dx = -k; dx <= k; dx++) {
       const xx = x + dx, yy = y + dy
-      if (xx >= 0 && yy >= 0 && xx < w && yy < h && dx * dx + dy * dy <= k * k) near[yy * w + xx] = 1
+      if (xx < 0 || yy < 0 || xx >= w || yy >= h || dx * dx + dy * dy > k * k) continue
+      const j = yy * w + xx
+      if (!label[j] && !solid[j]) ink[j] = 1
     }
+    if (x + 2 < w && label[i + 1] && label[i + 1] !== L) ink[i] = ink[i + 1] = ink[i + 2] = 1
+    if (y + 2 < h && label[i + w] && label[i + w] !== L) ink[i] = ink[i + w] = ink[i + 2 * w] = 1
   }
-  for (let i = 0; i < mask.length; i++) if (near[i] && !mask[i]) { px.data[i * 4] = NOTICE_INK[0]; px.data[i * 4 + 1] = NOTICE_INK[1]; px.data[i * 4 + 2] = NOTICE_INK[2] }
+  for (let i = 0; i < ink.length; i++) if (ink[i]) { px.data[i * 4] = NOTICE_INK[0]; px.data[i * 4 + 1] = NOTICE_INK[1]; px.data[i * 4 + 2] = NOTICE_INK[2] }
   notice.pad.getContext('2d').putImageData(px, 0, 0)
-  return k
 }
 /**
- * Image de l'étape n (1 = première) : JPEG en data URL, vue retenue, et rang des pièces neuves que l'image
- * ne montre pas (cachées par les autres). `opts.only` : ne poser que ces pièces de l'étape (par leur rang),
- * pour une image intermédiaire ; `opts.placed` : ces pièces de l'étape sont déjà posées (image suivante).
- * `opts.probe` : seulement chercher les pièces cachées, sans rien retenir.
+ * Cadre la vue sur les pièces `fresh` et un peu de ce qui les entoure, sans dépasser ce qui est montré.
+ * Rend vrai si le cadre est plus serré que l'ensemble (il faudra une vignette pour situer).
+ */
+function noticeZoom(fresh, whole) {
+  const box = new THREE.Box3()
+  for (const p of fresh) box.union(p.box)
+  const all = whole.getSize(new THREE.Vector3()).length() / 2
+  const near = Math.max(box.getSize(new THREE.Vector3()).length() / 2 * 1.9, 150)
+  if (near >= all * 0.8) {
+    whole.getCenter(center)
+    radius = Math.max(all, 60)
+    return false
+  }
+  box.getCenter(center)
+  radius = near
+  return true
+}
+/** Tout ce qui est montré, cadré en entier, les pièces `fresh` peintes en rouge : la vignette qui situe un gros plan. */
+function noticeInset(fresh, whole, view) {
+  whole.getCenter(center)
+  radius = whole.getSize(new THREE.Vector3()).length() / 2
+  const saved = []
+  for (const p of fresh) p.group.traverse((o) => { if (o.isMesh) { saved.push([o, o.material]); o.material = notice.red } })
+  noticeLook(view)
+  const px = noticePixels()
+  for (const [o, m] of saved) o.material = m
+  const b = noticeBounds(px)
+  const r = b ? noticeGrow(b, px.width, px.height, 0.03) : { x0: 0, y0: 0, x1: px.width - 1, y1: px.height - 1 }
+  const out = document.createElement('canvas')
+  const scale = Math.min(1, 230 / (r.x1 - r.x0 + 1))
+  out.width = Math.round((r.x1 - r.x0 + 1) * scale)
+  out.height = Math.round((r.y1 - r.y0 + 1) * scale)
+  const ctx = out.getContext('2d')
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(notice.pad, r.x0, r.y0, r.x1 - r.x0 + 1, r.y1 - r.y0 + 1, 0, 0, out.width, out.height)
+  return out.toDataURL('image/jpeg', 0.8)
+}
+/** Coin bas (LDraw, arrondi) de chaque pièce de l'étape n, dans l'ordre du fichier : pour vérifier le rang des pièces. */
+window.__noticeBoxes = (n) => noticeSetup().parts.filter((p) => p.step === n - 1).map((p) => [p.box.min.x, p.box.min.y, p.box.min.z].map(Math.round))
+/**
+ * Image de l'étape n (1 = première), en gros plan sur les pièces neuves : JPEG en data URL, vignette qui situe
+ * le gros plan (ou null si tout le montage est dans l'image), vue retenue, et rang des pièces neuves que l'image
+ * ne montre pas. `opts.only` : ne poser que ces pièces de l'étape (par leur rang) ; `opts.placed` : ces pièces de
+ * l'étape sont déjà posées.
  */
 window.__noticeStep = (n, opts = {}) => {
   const N = noticeSetup()
   const all = N.parts.filter((p) => p.step === n - 1)
   const before = (opts.placed ?? []).map((k) => all[k])
   const fresh = opts.only ? opts.only.map((k) => all[k]) : all.filter((p) => !before.includes(p))
-  for (const p of N.parts) if (p.step >= N.upTo && p.step < n) N.box.union(p.box)
-  N.upTo = Math.max(N.upTo, n)
-  // Cadrage : on garde le même tant que tout y tient, puis on l'élargit d'un cran. L'échelle ne saute pas à
-  // chaque étape, et l'image ne dit rien de la taille du modèle fini.
-  const c = N.box.getCenter(new THREE.Vector3())
-  const r = N.box.getSize(new THREE.Vector3()).length() / 2
-  if (!N.frame || N.frame.center.distanceTo(c) + r > N.frame.radius) { N.frame = { center: c, radius: Math.max(r * 1.35, 110) }; N.crop = [] }
-  center.copy(N.frame.center)
-  radius = N.frame.radius
-  for (const p of N.parts) p.group.visible = p.step < n - 1 || fresh.includes(p) || before.includes(p)
+  const whole = new THREE.Box3()
+  for (const p of N.parts) {
+    p.group.visible = p.step < n - 1 || fresh.includes(p) || before.includes(p)
+    if (p.group.visible) whole.union(p.box)
+  }
+  const zoomed = noticeZoom(fresh, whole)
   // La vue : celle où l'on voit le mieux chaque pièce neuve. On ne tourne le modèle que si l'on y gagne
   // nettement, et l'on préfère le voir de devant, sans plonger.
   const seen = NOTICE_VIEWS.map((v) => noticeMask(fresh, v))
   const score = seen.map((m, i) => m.score * NOTICE_WEIGHTS[i])
-  let best = score.indexOf(Math.max(...score))
-  if (score[N.view] >= 0.75 * score[best]) best = N.view
+  // Une pièce cachée coûte plus qu'un changement de vue : on ne garde que les vues qui en cachent le moins.
+  const lost = seen.map((m) => m.share.filter((share) => share < 0.12).length)
+  const least = Math.min(...lost)
+  let best = -1
+  for (let i = 0; i < score.length; i++) if (lost[i] === least && (best < 0 || score[i] > score[best])) best = i
+  if (lost[N.view] === least && score[N.view] >= 0.75 * score[best]) best = N.view
   const hidden = seen[best].share.flatMap((share, k) => (share < 0.12 ? [k] : []))
-  const box = all.map((p) => [p.box.min.x, p.box.min.y, p.box.min.z].map(Math.round))
-  if (opts.probe) return { hidden, box }
   const turned = best !== N.view
   N.view = best
-  const { mask, w, h } = seen[best]
   noticeLook(NOTICE_VIEWS[best])
   const px = noticePixels()
-  const k = noticeOutline(px, mask)
-  // Recadrage sur ce qui est monté, gardé d'une étape à l'autre tant que tout y tient (même vue, même cadre).
-  const b = noticeBounds(px) ?? { x0: 0, y0: 0, x1: w - 1, y1: h - 1 }
-  const crop = N.crop[best]
-  if (!crop || b.x0 - k < crop.x0 || b.y0 - k < crop.y0 || b.x1 + k > crop.x1 || b.y1 + k > crop.y1) N.crop[best] = noticeGrow(b, w, h, 0.14, 0.42)
-  return { image: noticeCut(N.crop[best], 'image/jpeg', 0.84), view: best, turned, hidden, box }
+  noticeOutline(px, seen[best])
+  const b = noticeBounds(px)
+  const image = noticeCut(b ? noticeGrow(b, px.width, px.height, 0.03) : { x0: 0, y0: 0, x1: px.width - 1, y1: px.height - 1 }, 'image/jpeg', 0.72)
+  const inset = zoomed ? noticeInset(fresh, whole, NOTICE_VIEWS[best]) : null
+  return { image, inset, view: best, turned, hidden }
 }
 /**
  * Tout le modèle sous la vue `view` (rang dans NOTICE_VIEWS), les pièces des étapes ≥ `first` entourées comme
@@ -507,16 +560,15 @@ window.__noticeStep = (n, opts = {}) => {
 window.__noticePreview = (first, view) => {
   const N = noticeSetup()
   const fresh = N.parts.filter((p) => p.step >= first)
-  const box = new THREE.Box3()
-  for (const p of N.parts) { p.group.visible = true; box.union(p.box) }
-  box.getCenter(center)
-  radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 60)
-  const { mask } = noticeMask(fresh, NOTICE_VIEWS[view])
+  const whole = new THREE.Box3()
+  for (const p of N.parts) { p.group.visible = true; whole.union(p.box) }
+  noticeZoom(fresh.length ? fresh : N.parts, whole)
+  const seen = noticeMask(fresh, NOTICE_VIEWS[view])
   noticeLook(NOTICE_VIEWS[view])
   const px = noticePixels()
-  noticeOutline(px, mask)
+  noticeOutline(px, seen)
   const b = noticeBounds(px)
-  return noticeCut(b ? noticeGrow(b, px.width, px.height, 0.08) : { x0: 0, y0: 0, x1: px.width - 1, y1: px.height - 1 }, 'image/jpeg', 0.88)
+  return noticeCut(b ? noticeGrow(b, px.width, px.height, 0.03) : { x0: 0, y0: 0, x1: px.width - 1, y1: px.height - 1 }, 'image/jpeg', 0.88)
 }
 /** La n-ième pièce (1 = première, le long de x) d'un modèle « planche de pièces », recadrée : PNG en data URL. */
 window.__noticePart = (n) => {

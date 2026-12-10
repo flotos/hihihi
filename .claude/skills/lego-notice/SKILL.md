@@ -30,7 +30,7 @@ node bin/brick.mjs notice models/<nom>.model.ts -o examples/<nom> [--secret]   #
 | Fondation | 1re étape : une seule pièce au sol ; tout le reste s'y accroche | oui | choix de l'outil (BrickLink Designer Program : 1 à 3 pièces) |
 | Plafond | 10 pièces et 5 références (forme + couleur) par étape | oui (`maxParts`, `maxKinds`) | BrickLink Designer Program |
 | Un seul bloc | chaque pièce tient par un tenon à une pièce déjà posée ; jamais deux morceaux séparés dans une étape | oui | demande d'utilisateur, après un premier montage sur notice |
-| Rien d'empilé dans une étape | chaque pièce nouvelle se presse sur du solide. Exception, la pièce à cheval : elle amène les pièces qu'elle couvre et qui ne tenaient à rien (une brique du premier niveau), et le PDF montre l'étape en deux images, a puis b | oui | choix de l'outil |
+| Rien d'empilé dans une étape | chaque pièce nouvelle se presse sur du solide. Exception, la pièce à cheval : elle amène les pièces qu'elle couvre et qui ne tenaient à rien (une brique du premier niveau), et le PDF montre l'étape niveau par niveau, en images a, b, c… | oui | choix de l'outil |
 | Insertion libre | tout ce qui est plus bas dans la colonne est déjà posé | oui | sources (trajet d'insertion) ; test par colonne = choix de l'outil |
 | Voisinage | 3 tenons d'écart au plus avec le reste de l'étape | oui (`maxGap`) | choix de l'outil (les sources disent « proches ») |
 | Enchaînement | l'étape démarre près de la précédente, au plus bas (2 tenons d'écart = 1 rang de hauteur) | oui | choix de l'outil |
@@ -44,11 +44,13 @@ Les seuls seuils chiffrés qui viennent d'une source sont ceux du BrickLink Desi
 
 ## Le livret PDF
 
-`brick notice` écrit `notice.pdf` (A4, deux étapes par page) : couverture, « avant de commencer », une image par étape avec les pièces neuves entourées de rouge et l'encadré des pièces à prendre (vignette, nombre, taille), l'accessoire amovible monté à part puis clipsé, la page du résultat, l'inventaire. Il demande `brick setup`, Playwright et Chromium, et refuse un modèle invalide.
+`brick notice` écrit `notice.pdf` (A4, trois images par page) : couverture, « avant de commencer », les images d'étape avec chaque pièce neuve entourée de rouge et l'encadré des pièces à prendre (vignette, nombre, nom, taille, couleur), l'accessoire amovible monté à part puis clipsé, la page du résultat, l'inventaire. Il demande `brick setup`, Playwright et Chromium, et refuse un modèle invalide.
 
 - `--secret` : pour un cadeau ou une surprise. La couverture ne montre ni ne nomme le modèle, le titre du PDF non plus ; le résultat et l'inventaire ne viennent qu'après la dernière étape. Le montage reste progressif : passé la moitié, la forme se devine forcément.
-- Une étape où une pièce vient coiffer d'autres pièces neuves est montrée en deux images : « a » pose celles du dessous à leur place, « b » pose celle qui les tient. La commande liste les étapes où une pièce neuve reste cachée sur l'image.
-- Le cadrage suit ce qui est déjà monté (jamais le modèle fini) et ne change que par crans. La vue tourne seulement si les pièces neuves se voient nettement mieux d'ailleurs ; le livret le signale.
+- Une image ne pose que des pièces d'un même niveau : une étape sur plusieurs niveaux donne les images a, b, c…, du plus bas au plus haut, et les pièces clipsées par-dessous viennent en dernier. Une image dont les pièces ne tiennent pas encore porte la note « Pas encore fixé », la suivante les coiffe.
+- L'image est un gros plan sur les pièces neuves, chacune avec son liseré ; une vignette à côté du numéro montre tout le montage, la zone de travail en rouge. Tant que le montage est petit, il est montré en entier, sans vignette.
+- La vue est celle qui cache le moins de pièces neuves ; à égalité elle ne tourne que si elles se voient nettement mieux d'ailleurs, et le livret le signale. La commande liste les étapes où une pièce neuve reste cachée.
+- Ces choix viennent d'un essai de montage à l'aveugle (`lego/reports/Essai de lisibilité de la notice.md`, banc dans `lego/explorations/outils/essai-notice/`) : à refaire après tout changement des images.
 - Toujours relire quelques pages (`pdftoppm -r 60 -png notice.pdf p` puis Read) : étapes où les pièces neuves sont cachées, vignettes, page de l'accessoire.
 
 ## Lire le bilan

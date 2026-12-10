@@ -5,7 +5,6 @@
 //   node preparer.mts poste <dossier coulisses> <dossier du poste> <première étape> <dernière étape>
 import fs from 'node:fs'
 import path from 'node:path'
-import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { loadModel } from '../../../src/load.ts'
 import { buildNotice, type NoticeFrame } from '../../../src/render/notice.ts'
@@ -16,25 +15,9 @@ const [cmd, ...args] = process.argv.slice(2)
 if (cmd === 'coulisses') {
   const [modelFile, dir] = args
   const model = await loadModel(path.resolve(modelFile))
-  fs.mkdirSync(path.join(dir, 'images'), { recursive: true })
   let frames: NoticeFrame[] = []
-  await buildNotice(model, dir, { secret: true, onFrames: (f) => (frames = f) })
-  // Une image par demi-page du livret : exactement ce que voit le lecteur (encadré des pièces, notes, image).
-  execFileSync('pdftoppm', ['-r', '100', '-f', '3', '-l', String(2 + Math.ceil(frames.length / 2)), '-png', path.join(dir, 'notice.pdf'), path.join(dir, 'images', 'page')], { stdio: 'ignore' })
-  const pages = fs.readdirSync(path.join(dir, 'images')).filter((f) => f.startsWith('page')).sort()
-  const cut = `
-from PIL import Image
-import sys
-src, top, out = sys.argv[1], sys.argv[2] == '0', sys.argv[3]
-im = Image.open(src); w, h = im.size
-box = (0, 0, w, round(h * 0.478)) if top else (0, round(h * 0.478), w, round(h * 0.925))
-im.crop(box).save(out)
-`
-  frames.forEach((f, i) => {
-    const out = path.join(dir, 'images', `${String(i + 1).padStart(3, '0')}.png`)
-    execFileSync('python3', ['-c', cut, path.join(dir, 'images', pages[Math.floor(i / 2)]), String(i % 2), out])
-  })
-  for (const p of pages) fs.rmSync(path.join(dir, 'images', p))
+  // Une image par bloc du livret : exactement ce que voit le lecteur (numéro, vignette, encadré, notes, image).
+  await buildNotice(model, dir, { secret: true, onFrames: (f) => (frames = f), frameDir: path.join(dir, 'images') })
   fs.writeFileSync(path.join(dir, 'solution.json'), JSON.stringify({ model: { ...model, name: 'essai' }, frames }))
   fs.mkdirSync(path.join(dir, 'postes'), { recursive: true })
   console.log(`${frames.length} images d'étape (${new Set(frames.map((f) => f.n)).size} étapes) dans ${dir}`)

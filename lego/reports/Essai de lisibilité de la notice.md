@@ -43,6 +43,22 @@ libres, niveaux occupés) qu'un lecteur du livret papier n'a pas. La note de cla
 9. **Changements de vue** rapprochés (9a, 9b) ; à l'inverse la vue plus basse des étapes 91 et 92 est jugée bien
    meilleure pour les hauteurs.
 
+## Ce qui a été changé depuis
+
+Le livret a été refait après cet essai ; les chiffres ci-dessus décrivent l'ancienne version (62 pages, 112 images).
+
+| Reproche | Changement |
+|---|---|
+| Tout le montage redessiné à chaque image, pièces minuscules | gros plan sur les pièces neuves, avec une vignette du montage entier où la zone de travail est en rouge |
+| Un seul liseré pour tout le lot | un liseré par pièce, joints compris ; pas de liseré là où une pièce déjà montée passe devant |
+| Hauteur illisible, trop de pièces sur plusieurs niveaux | une image par niveau (a, b, c…), du plus bas au plus haut : 248 images pour 104 étapes |
+| Pièces neuves cachées | la vue retenue est celle qui en cache le moins : plus aucune image n'en cache |
+| Libellés ambigus | « pente inversée », « pente courbe », « plate à dents », « petite pente », nom de couleur |
+| Noir et brun foncé qui virent au gris ou au bleu | reflets presque supprimés, noir ramené à un noir neutre |
+| Notes vagues | « Pas encore fixé » sur l'image concernée, « Coiffe les pièces de l'image précédente » sur la suivante |
+
+Non traité : les teintes voisines (Tan, Medium Nougat, Dark Orange) restent proches à l'écran comme en vrai ; pas de flèches de pose. La nouvelle version n'a pas encore été remise à l'essai.
+
 ## Limites de l'essai
 
 - Les monteurs avaient le plan chiffré et la liste des pièces de leur montage, et l'atelier leur disait quand une
