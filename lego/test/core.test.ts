@@ -413,3 +413,31 @@ test('notice secrète : ni le nom ni l\'image du résultat avant la page de fin'
   const open = noticeHtml({ ...data, secret: false })
   assert.ok(open.indexOf('Chien mystère') < open.indexOf('STEP1') && open.indexOf('FINAL') < open.indexOf('STEP1'))
 })
+
+test('fusion et redécoupage : même volume, moins de petites pièces, rien de défait', async () => {
+  const { mergeParts, retile } = await import('../src/merge.ts')
+  const cells = (ps: Model['placements']) => ps.flatMap((p) => {
+    const part = findPart(p.part)!, f = footprint(part, p.rot)
+    const out: string[] = []
+    for (let x = p.x; x < p.x + f.w; x++) for (let y = p.y; y < p.y + f.d; y++) for (let z = p.z; z < p.z + part.h; z++) out.push(`${x},${y},${z},${p.color}`)
+    return out
+  }).sort().join(' ')
+  // Deux 1×2 bout à bout : une 1×4. Une autre couleur ou une étape imposée ne fusionne pas.
+  const row = new Builder({ name: 'rang' }).place('brick_1x2', 'red', [0, 0, 0]).place('brick_1x2', 'red', [2, 0, 0]).place('brick_1x2', 'blue', [4, 0, 0]).build()
+  const merged = mergeParts(row.placements)
+  assert.deepEqual(merged.placements.map((p) => p.part), ['brick_1x4', 'brick_1x2'])
+  assert.equal(cells(merged.placements), cells(row.placements))
+  // Une 1×1 au bout d'une 1×4 (la 1×5 n'existe pas) : redécoupées en 1×2 et 1×3, posées sur la même base.
+  const b = new Builder({ name: 'bout' }).place('brick_2x6', 'red', [0, 0, 0]).place('brick_1x4', 'red', [0, 0, 3]).place('brick_1x1', 'red', [4, 0, 3])
+  const model = b.build()
+  const cut = retile(model.placements)
+  assert.equal(cut.changed, 1)
+  assert.deepEqual(cut.placements.map((p) => p.part).sort(), ['brick_1x2', 'brick_1x3', 'brick_2x6'])
+  assert.equal(cells(cut.placements), cells(model.placements))
+  assert.ok(validate({ ...model, placements: cut.placements }).ok)
+  // Un redécoupage qui déferait une liaison est refusé : la 1×4 du haut tient seule les deux moitiés du bas.
+  const bridge = new Builder({ name: 'pont' }).place('brick_1x2', 'red', [0, 0, 0]).place('brick_1x3', 'red', [2, 0, 0]).place('brick_1x4', 'red', [0, 0, 3]).place('brick_1x1', 'red', [4, 0, 3]).build()
+  const kept = retile(bridge.placements)
+  assert.ok(validate({ ...bridge, placements: kept.placements }).ok)
+  assert.equal(validate({ ...bridge, placements: kept.placements }).stats.assemblies, 1)
+})
