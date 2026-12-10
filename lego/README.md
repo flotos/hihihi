@@ -32,7 +32,7 @@ Les rendus PNG demandent Playwright et Chromium (`npm i -D playwright && npx pla
 | `brick check <modèle> [--layers]` | Validation, et vue texte niveau par niveau |
 | `brick steps <modèle> [--list]` | Bilan des étapes de montage : taille des étapes, pièces libres ou tenues par un seul tenon |
 | `brick build <modèle> [-o dossier] [--steps]` | Validation puis export complet |
-| `brick notice <modèle> [-o dossier] [--secret]` | Notice de montage en PDF : une image par étape en gros plan, chaque pièce neuve entourée, vignette de repérage, inventaire ; `--secret` ne montre le résultat qu'à la fin |
+| `brick notice <modèle> [-o dossier] [--secret]` | Notice de montage en PDF : une image par étape en gros plan, pièces neuves entourées et en vraie couleur sur le montage estompé, vignette de repérage, inventaire ; `--secret` ne montre le résultat qu'à la fin |
 | `brick guide` | Format des modèles ([`docs/guide-modelisation.md`](docs/guide-modelisation.md)) |
 | `brick setup` | Télécharge la bibliothèque de pièces LDraw |
 

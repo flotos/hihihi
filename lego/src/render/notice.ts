@@ -23,6 +23,8 @@ export interface NoticeOptions {
   onFrames?: (frames: NoticeFrame[]) => void
   /** Dossier où écrire chaque image d'étape telle qu'elle paraît dans le livret (001.png, 002.png…). */
   frameDir?: string
+  /** Ne rendre que ces étapes (numéros à partir de 1) : pour relire vite quelques images après un réglage. */
+  onlySteps?: number[]
 }
 
 /** Une image d'étape du livret : l'étape, sa lettre si l'étape a plusieurs images, la vue (rang) et les pièces qu'elle pose. */
@@ -314,6 +316,7 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
     const done = new Set<Placement>()
     type Shot = { image: string; inset: string | null; view: number; turned: boolean; hidden: number[]; covered: number[] }
     for (let n = 1; n <= mainSteps.length; n++) {
+      if (opts.onlySteps && !opts.onlySteps.includes(n)) continue
       const ps = mainSteps[n - 1]
       // Le rang des pièces est celui du fichier LDraw (20 unités par tenon, 8 par plate) : on le vérifie.
       const boxes = (await page.evaluate(`window.__noticeBoxes(${n})`)) as number[][]

@@ -533,7 +533,7 @@ function noticeFade(fresh) {
   const pale = (m) => {
     if (!notice.pale.has(m)) {
       const c = m.clone()
-      if (c.color) c.color.lerp(new THREE.Color(0xffffff), m.isLineBasicMaterial || m.isLineMaterial ? 0.55 : 0.32)
+      if (c.color) c.color.lerp(new THREE.Color(0xffffff), m.isLineBasicMaterial || m.isLineMaterial ? 0.5 : (window.__fade ?? 0.2))
       notice.pale.set(m, c)
     }
     return notice.pale.get(m)
@@ -604,7 +604,7 @@ window.__noticeStep = (n, opts = {}) => {
   // Pièces neuves que d'autres pièces neuves cachent pour l'essentiel : à poser dans une image à part, avant.
   const covered = fresh.length < 2 ? [] : fresh.flatMap((p, k) => {
     const solo = noticeSolo(p, NOTICE_VIEWS[best])
-    return solo && seen[best].among[k] / solo < 0.3 ? [k] : []
+    return solo && seen[best].among[k] / solo < 0.4 ? [k] : []
   })
   const restore = noticeFade(fresh)
   noticeLook(NOTICE_VIEWS[best])
