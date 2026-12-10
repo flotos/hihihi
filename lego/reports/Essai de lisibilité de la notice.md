@@ -232,7 +232,7 @@ change d'une image à l'autre ; les pièces déjà posées sombres, qui virent a
 d'une seule pièce évidente, que les monteurs auraient regroupées.
 
 
-## Après les essais : six pièces par image
+## Après les essais : six pièces par image, dix pour un lot simple
 
 À la lecture de la notice du sixième essai, l'auteur du modèle l'a trouvée trop hachée : des images d'une ou deux
 pièces se suivaient au même endroit (16a et 16b, 17a et 17b, 19a et 19b, 24b et 24c, 26a et 26b, 69a et 69b). Son
@@ -240,12 +240,15 @@ avis passe avant les notes des monteurs d'essai, qui comptent des tenons sur une
 
 | Règle | Avant | Maintenant |
 |---|---|---|
-| Pièces par image | quatre au plus | six au plus |
+| Pièces par image | quatre au plus | six au plus ; dix quand tout est au même niveau ou en piles de même emprise |
+| Piles de plates de même emprise (rayures en plates 1×1) | une étape de six pièces, puis une autre | une seule étape, une note qui donne les couleurs pile par pile |
+| Image qui laisse ses pièces libres | suivie de l'image suivante dans l'ordre du lot | suivie de l'image qui les relie au montage (étape 8) |
 | Pièce neuve cachée par d'autres pièces neuves sur la vue de trois quarts | image à part, avant | reste avec les autres, la vue de dessus la montre ; image à part seulement si le montage la couvre déjà pour moitié ou plus |
 | Coupe d'un lot trop gros ou trop étalé | au milieu, en nombre de pièces | au plus grand vide entre deux pièces |
 | Encadré et notes qui débordent du bloc | texte coupé | mise en page serrée, et la commande signale ce qui déborde encore |
 
-La notice passe de 90 à 61 pages et d'environ 240 images à environ 160 ; 62 étapes sur 108 tiennent en une image.
+La notice passe de 90 à 53 pages et d'environ 240 images à environ 135 ; 84 étapes sur 107 tiennent en une image
+(61 pages et 160 images avec six pièces partout).
 Ces réglages n'ont pas été soumis à un essai à l'aveugle : les notes de clarté ci-dessus valent pour quatre pièces
 par image.
 
