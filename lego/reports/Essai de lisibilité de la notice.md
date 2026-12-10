@@ -232,6 +232,23 @@ change d'une image à l'autre ; les pièces déjà posées sombres, qui virent a
 d'une seule pièce évidente, que les monteurs auraient regroupées.
 
 
+## Après les essais : six pièces par image
+
+À la lecture de la notice du sixième essai, l'auteur du modèle l'a trouvée trop hachée : des images d'une ou deux
+pièces se suivaient au même endroit (16a et 16b, 17a et 17b, 19a et 19b, 24b et 24c, 26a et 26b, 69a et 69b). Son
+avis passe avant les notes des monteurs d'essai, qui comptent des tenons sur une image sans avoir le modèle en main.
+
+| Règle | Avant | Maintenant |
+|---|---|---|
+| Pièces par image | quatre au plus | six au plus |
+| Pièce neuve cachée par d'autres pièces neuves sur la vue de trois quarts | image à part, avant | reste avec les autres, la vue de dessus la montre ; image à part seulement si le montage la couvre déjà pour moitié ou plus |
+| Coupe d'un lot trop gros ou trop étalé | au milieu, en nombre de pièces | au plus grand vide entre deux pièces |
+| Encadré et notes qui débordent du bloc | texte coupé | mise en page serrée, et la commande signale ce qui déborde encore |
+
+La notice passe de 90 à 61 pages et d'environ 240 images à environ 160 ; 62 étapes sur 108 tiennent en une image.
+Ces réglages n'ont pas été soumis à un essai à l'aveugle : les notes de clarté ci-dessus valent pour quatre pièces
+par image.
+
 ## Limites de l'essai
 
 - Les monteurs avaient le plan chiffré et la liste des pièces de leur montage, et l'atelier leur disait quand une
