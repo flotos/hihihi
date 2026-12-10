@@ -359,6 +359,11 @@ function noticeSetup() {
   const inks = new Set()
   model.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) inks.add(m) })
   for (const m of inks) if (String(m.userData?.code) === '0' && m.color) m.color.setHex(0x1a1a1a)
+  // Pièces sombres (noir, brun foncé) : arêtes claires, sinon ni tenon ni pan ne s'y lisent.
+  for (const m of inks) {
+    if (!m.color || m.color.r + m.color.g + m.color.b > 0.12) continue
+    for (const e of [m.userData?.edgeMaterial, m.userData?.edgeMaterial?.userData?.conditionalEdgeMaterial]) e?.color?.setHex(0xa8a8a8)
+  }
   const flat = (color) => new THREE.MeshBasicMaterial({ color, toneMapped: false })
   const tints = Array.from({ length: 12 }, (_, k) => flat(new THREE.Color().setRGB(1, 0, (k * 20) / 255, THREE.SRGBColorSpace)))
   notice = { parts, box: new THREE.Box3(), upTo: 0, view: 0, old: flat(0xffffff), red: flat(0xe4002b), tints, pale: new Map(), paleNear: new Map(), pad: document.createElement('canvas') }
@@ -456,8 +461,9 @@ function noticeCut(r, type, quality) {
  * Un liseré fermé par pièce neuve : autour de ce qu'on en voit, et sur le joint entre deux pièces neuves qui
  * se touchent. Ce qui est déjà monté est estompé : un liseré le long d'une pièce qui passe devant ne trompe pas.
  */
-function noticeOutline(px, { label }) {
+function noticeOutline(px, seen) {
   const w = px.width, h = px.height
+  const label = noticeClean(seen.label, w, h)
   const k = Math.max(3, Math.round(w / 300))
   const ink = new Uint8Array(label.length)
   const joints = []
@@ -482,8 +488,46 @@ function noticeOutline(px, { label }) {
       if (label[yy * w + xx]) ink[yy * w + xx] = 1
     }
   }
-  for (let i = 0; i < ink.length; i++) if (ink[i]) { px.data[i * 4] = NOTICE_INK[0]; px.data[i * 4 + 1] = NOTICE_INK[1]; px.data[i * 4 + 2] = NOTICE_INK[2] }
+  // Rouge sur orange se lit mal : le joint entre deux pièces neuves est bordé de blanc.
+  const halo = r + Math.max(2, Math.round(k / 2))
+  for (const i of joints) {
+    const x = i % w, y = (i - x) / w
+    for (let dy = -halo; dy <= halo; dy++) for (let dx = -halo; dx <= halo; dx++) {
+      const xx = x + dx, yy = y + dy
+      if (xx < 0 || yy < 0 || xx >= w || yy >= h || dx * dx + dy * dy > halo * halo) continue
+      const j = yy * w + xx
+      if (label[j] && !ink[j]) ink[j] = 2
+    }
+  }
+  for (let i = 0; i < ink.length; i++) if (ink[i]) {
+    const c = ink[i] === 2 ? [255, 255, 255] : NOTICE_INK
+    px.data[i * 4] = c[0]; px.data[i * 4 + 1] = c[1]; px.data[i * 4 + 2] = c[2]
+  }
   notice.pad.getContext('2d').putImageData(px, 0, 0)
+}
+/**
+ * Les étiquettes sans leurs éclats : un pixel isolé d'une autre pièce (une fente du maillage laisse voir
+ * celle de derrière) prend l'étiquette de ses voisins, sinon il sème un point rouge au milieu d'une face.
+ */
+function noticeClean(label, w, h) {
+  const out = label.slice()
+  const count = new Map()
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x, L = label[i]
+    count.clear()
+    let same = 0
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue
+      const M = label[i + dy * w + dx]
+      if (M === L) same++
+      else count.set(M, (count.get(M) || 0) + 1)
+    }
+    if (same > 2) continue
+    let best = L, most = 0
+    for (const [M, n] of count) if (n > most) { most = n; best = M }
+    if (most >= 5) out[i] = best
+  }
+  return out
 }
 /**
  * Cadre la vue sur les pièces `fresh` et un peu de ce qui les entoure, sans dépasser ce qui est montré.
@@ -563,12 +607,17 @@ function noticeTop(fresh, back) {
   box.getCenter(center)
   radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2 * 1.25, 75)
   const view = [back ? 180 : 0.01, 89.9]
+  // Vue presque à plat (objectif très long) : les pièces hautes et basses restent sur la même grille de tenons.
+  const fov = camera.fov
+  const lens = (f) => { camera.fov = f; camera.updateProjectionMatrix() }
+  lens(4)
   const seen = noticeMask(fresh, view)
-  if (seen.share.some((share) => share < 0.5)) return null
+  if (seen.share.some((share) => share < 0.5)) { lens(fov); return null }
   const restore = noticeFade(fresh)
   noticeLook(view)
   const px = noticePixels()
   restore()
+  lens(fov)
   noticeOutline(px, seen)
   // Cadré sur les pièces neuves et deux ou trois tenons autour : les voisines servent de repère.
   let x0 = px.width, y0 = px.height, x1 = -1, y1 = -1
@@ -635,7 +684,7 @@ window.__noticeStep = (n, opts = {}) => {
   // La vue : celle où l'on voit le mieux chaque pièce neuve. On ne tourne le modèle que si l'on y gagne
   // nettement, et l'on préfère le voir de devant, sans plonger.
   const seen = NOTICE_VIEWS.map((v) => noticeMask(fresh, v))
-  const score = seen.map((m, i) => m.score * NOTICE_WEIGHTS[i])
+  const score = seen.map((m, i) => m.score * NOTICE_WEIGHTS[i] * (opts.bias?.[i] ?? 1))
   // Une pièce cachée coûte plus qu'un changement de vue : on ne garde que les vues qui en cachent le moins.
   const lost = seen.map((m) => m.share.filter((share) => share < 0.12).length)
   const least = Math.min(...lost)

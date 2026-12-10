@@ -56,6 +56,8 @@ export interface NoticeStep {
   locks?: boolean
   /** Première étape à plusieurs pièces : posées côte à côte sur la table, l'étape suivante les relie. */
   base?: boolean
+  /** Pièces qui ne tiennent que par un ou deux tenons, le reste au-dessus du vide : [nom, tenons d'appui]. */
+  jut?: [string, number][]
 }
 export interface NoticeData {
   name: string
@@ -93,37 +95,41 @@ function studLinks(placements: Placement[]): Map<Placement, Placement[]> {
 
 /** Au-delà, une étape qui empile ses pièces est montrée couche par couche. */
 const MAX_STACKED = 6
-/** Pièces par image, au plus : au-delà, l'essai de montage à l'aveugle donne une image fausse sur trois. */
-const MAX_SHOWN = 6
+/** Pièces par image, au plus : à cinq ou six, les monteurs d'essai notent l'image 3 sur 5 ou moins deux fois sur trois. */
+const MAX_SHOWN = 4
 /** Tenons vides entre les emprises de `p` et `q` (0 : elles se touchent ou se recouvrent). */
 function apart(p: Placement, q: Placement): number {
   const fa = footprint(findPart(p.part)!, p.rot), fb = footprint(findPart(q.part)!, q.rot)
   return Math.max(p.x - (q.x + fb.w), q.x - (p.x + fa.w), p.y - (q.y + fb.d), q.y - (p.y + fa.d), 0)
 }
 /**
- * Découpe un lot de pièces en images : une zone de travail par image (deux pièces séparées de plus d'un tenon
- * ne sont pas de la même zone ; une pièce isolée rejoint la zone la plus proche), puis `MAX_SHOWN` pièces au
+ * Découpe un lot de pièces en images : une zone de travail par image (deux pièces séparées de plus d'un tenon,
+ * deux dans un petit lot, ne sont pas de la même zone ; une pièce isolée rejoint la zone voisine si elle est à
+ * trois tenons au plus), puis `MAX_SHOWN` pièces au
  * plus, la zone coupée en deux dans sa longueur. Une pièce reste après celles qui la portent.
  */
 function zones(group: Placement[]): Placement[][] {
   let lots: Placement[][] = []
-  if (group.length > 4) {
-    const left = new Set(group)
-    while (left.size) {
-      const [seed] = left
-      const lot = [seed], stack = [seed]
-      left.delete(seed)
-      while (stack.length) { const p = stack.pop()!; for (const q of [...left]) if (apart(p, q) <= 1) { left.delete(q); lot.push(q); stack.push(q) } }
-      lots.push(lot)
-    }
-    const far = (a: Placement[], b: Placement[]) => Math.min(...a.flatMap((p) => b.map((q) => apart(p, q))))
-    for (const one of lots.filter((l) => l.length === 1)) {
-      const others = lots.filter((l) => l !== one)
-      if (!others.length) break
-      others.reduce((a, b) => (far(b, one) < far(a, one) ? b : a)).push(one[0])
-      lots = others
-    }
-  } else lots = [group]
+  // Un petit lot tolère deux tenons d'écart ; au-delà, ou dès cinq pièces à un tenon près, chacun sa zone.
+  const reach = group.length > 4 ? 1 : 2
+  const left = new Set(group)
+  while (left.size) {
+    const [seed] = left
+    const lot = [seed], stack = [seed]
+    left.delete(seed)
+    while (stack.length) { const p = stack.pop()!; for (const q of [...left]) if (apart(p, q) <= reach) { left.delete(q); lot.push(q); stack.push(q) } }
+    lots.push(lot)
+  }
+  // Une pièce seule rejoint la zone voisine si elle en est à trois tenons au plus ; plus loin, elle a son image.
+  const far = (a: Placement[], b: Placement[]) => Math.min(...a.flatMap((p) => b.map((q) => apart(p, q))))
+  for (const one of lots.filter((l) => l.length === 1)) {
+    const others = lots.filter((l) => l !== one)
+    if (!others.length) break
+    const next = others.reduce((a, b) => (far(b, one) < far(a, one) ? b : a))
+    if (far(next, one) > 3) continue
+    next.push(one[0])
+    lots = others
+  }
   const order = (lot: Placement[]) => group.filter((p) => lot.includes(p))
   return lots.map(order).sort((a, b) => group.indexOf(a[0]) - group.indexOf(b[0])).flatMap((lot) => {
     if (lot.length <= MAX_SHOWN) return [lot]
@@ -138,6 +144,51 @@ function zones(group: Placement[]): Placement[][] {
       for (const p of [...first]) if (lot.some((q) => !first.has(q) && q.z < p.z && overlaps(p, q))) { first.delete(p); moved = true }
     }
     return [order([...first]), order(lot.filter((p) => !first.has(p)))].filter((l) => l.length)
+  })
+}
+/**
+ * Une image ne pose jamais une pièce avec celles qui la recouvrent à plus de la moitié : vue de dessus on ne la
+ * verrait plus. Elle passe dans une image d'avant, avec ce qui la porte. Un escalier qui laisse voir la moitié
+ * de chaque marche reste dans une seule image.
+ */
+function levels(group: Placement[]): Placement[][] {
+  const box = (p: Placement) => ({ ...footprint(findPart(p.part)!, p.rot), x: p.x, y: p.y })
+  const under = group.filter((p) => {
+    const a = box(p)
+    let covered = 0
+    for (let i = 0; i < a.w; i++) for (let j = 0; j < a.d; j++) {
+      if (group.some((q) => { const b = box(q); return q.z > p.z && a.x + i >= b.x && a.x + i < b.x + b.w && a.y + j >= b.y && a.y + j < b.y + b.d })) covered++
+    }
+    return covered * 2 > a.w * a.d
+  })
+  if (!under.length) return [group]
+  const first = new Set(under)
+  for (let grown = true; grown; ) {
+    grown = false
+    for (const p of [...first]) for (const q of group) if (!first.has(q) && q.z < p.z && overlaps(p, q)) { first.add(q); grown = true }
+  }
+  return [...levels(group.filter((p) => first.has(p))), ...levels(group.filter((p) => !first.has(p)))]
+}
+/** Azimut des vues du livret (voir NOTICE_VIEWS côté visionneuse). */
+const VIEW_AZ = [35, -35, 145, -145, 35, -35]
+/**
+ * Poids de chaque vue pour un lot de pièces : une pente se lit par son pan incliné, vue de dos elle passe pour
+ * une brique ; et l'on regarde un flanc du côté où il est. `mid` : le milieu du modèle en x.
+ */
+function viewBias(group: Placement[], mid: number): number[] {
+  const faces: [number, number][] = []
+  let cx = 0
+  for (const p of group) {
+    const part = findPart(p.part)!
+    const f = footprint(part, p.rot)
+    cx += (p.x + f.w / 2) / group.length
+    if (part.family === 'slope' && !part.id.endsWith('_inv')) faces.push(([[0, -1], [1, 0], [0, 1], [-1, 0]] as [number, number][])[p.rot / 90])
+  }
+  return VIEW_AZ.map((az) => {
+    const a = (az * Math.PI) / 180, c = [Math.sin(a), -Math.cos(a)]
+    const shown = faces.filter(([x, y]) => x * c[0] + y * c[1] > 0).length
+    const side = Math.abs(cx - mid) > 3 && Math.sign(cx - mid) === Math.sign(c[0]) ? 0.12 : 0
+    return 1 + (faces.length ? 0.45 * (shown / faces.length) : 0) + side
   })
 }
 /** Les emprises de `p` et `q` se recouvrent (l'une est au-dessus de l'autre). */
@@ -190,11 +241,12 @@ export function noticeHtml(d: NoticeData): string {
       ${s.loose ? '<p class="note"><b>Pas encore fixé :</b> mettez en place comme sur l\'image, l\'image suivante relie le tout au modèle.</p>' : ''}
       ${s.base ? '<p class="note"><b>Sur la table :</b> posez ces pièces côte à côte, comme sur l\'image. L\'étape suivante les relie.</p>' : ''}
       ${s.locks ? '<p class="note">Coiffe les pièces de l\'image précédente et les fixe au modèle.</p>' : ''}
-      ${s.turned || (s.view >= 2 && s.view < 4) ? `<p class="note turn">${ICON_TURN}Modèle ${VIEW_NAMES[s.view]}</p>` : ''}
+      ${s.jut?.length ? `<p class="note">${s.jut.length > 2 ? `${s.jut.length} pièces ne tiennent que par un ou deux tenons` : s.jut.map(([name, n]) => `La ${name} ne tient que par ${n} tenon${n > 1 ? 's' : ''}`).join(' ; ')} : le reste dépasse dans le vide.</p>` : ''}
+      ${s.turned || (s.view >= 2 && s.view < 4) ? `<p class="note turn">${ICON_TURN}Modèle ${VIEW_NAMES[s.view]}</p>` : `<p class="note view">Modèle ${VIEW_NAMES[s.view]}</p>`}
       ${s.hidden ? `<p class="note">${s.hidden} pièce${s.hidden > 1 ? 's' : ''} de l'encadré ${s.hidden > 1 ? 'sont cachées' : 'est cachée'} sur l'image, derrière ce qui est déjà monté.</p>` : ''}
     </div>
     <img class="shot" src="${s.image}" alt="Étape ${s.n}">
-    ${s.top ? `<figure class="top"><figcaption>Vu de dessus</figcaption><img src="${s.top}" alt="Vu de dessus"></figure>` : ''}
+    ${s.top ? `<figure class="top"><figcaption>Vu de dessus</figcaption><img src="${s.top}" alt="Vu de dessus"><small>▼ ${s.view === 2 || s.view === 3 ? 'dos' : 'devant'} du modèle</small></figure>` : ''}
   </section>`
   const pages: string[] = []
   // --- couverture
@@ -308,6 +360,8 @@ export function noticeHtml(d: NoticeData): string {
   .note { margin: 1.6mm 0 0; font-size: 8.5pt; line-height: 1.25; color: #1c2530; }
   .ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; margin-right: 0.35em; }
   .note.turn { color: #c8102e; font-weight: 600; }
+  .note.view { color: #5b6876; font-size: 7.5pt; }
+  .top small { display: block; text-align: center; font-size: 7pt; color: #5b6876; margin-top: 0.6mm; }
   footer { grid-row: 4; font-size: 9pt; color: #5b6876; text-align: center; font-variant-numeric: tabular-nums; }
   .inventory ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm 4mm; }
   .inventory li { border-bottom: 0.3mm solid #d5dbe3; padding-bottom: 2mm; min-height: 14mm; flex-wrap: wrap; }
@@ -414,13 +468,25 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
       return seen.size < group.length
     }
     type Frame = (typeof pendingFrames)[number]
+    const xs = model.placements.flatMap((p) => [p.x, p.x + footprint(findPart(p.part)!, p.rot).w])
+    const mid = (Math.min(...xs) + Math.max(...xs)) / 2
+    // Les tenons du modèle, pour savoir sur combien d'entre eux une pièce repose au moment où on la pose.
+    const studAt = new Map<string, Placement>()
+    for (const p of model.placements) { const part = findPart(p.part)!; for (const [a, b] of studCells(part, p.rot)) studAt.set(`${p.x + a},${p.y + b},${p.z + part.h}`, p) }
+    const jutting = (group: Placement[], n: number, placed: Placement[]): [string, number][] => group.flatMap((p) => {
+      const part = findPart(p.part)!
+      const cells = underCells(part, p.rot)
+      const held = cells.filter(([a, b]) => { const q = studAt.get(`${p.x + a},${p.y + b},${p.z}`); return q && ((stepOf.get(q) ?? Infinity) < n || placed.includes(q)) }).length
+      return held > 0 && cells.length - held >= 2 && held * 3 <= cells.length ? [[partLabel(part.id, part.family), held] as [string, number]] : []
+    })
     const shoot = async (f: Frame) =>
-      (await page.evaluate(`window.__noticeStep(${f.n}, ${JSON.stringify({ ...(f.split ? { only: f.only, placed: f.placed } : {}), prev: steps.at(-1)?.view ?? 0, top: true })})`)) as Shot
+      (await page.evaluate(`window.__noticeStep(${f.n}, ${JSON.stringify({ ...(f.split ? { only: f.only, placed: f.placed } : {}), prev: steps.at(-1)?.view ?? 0, top: true, bias: viewBias(f.group, mid) })})`)) as Shot
     const keep = (f: Frame, shot: Shot) => {
       frames.push({ n: f.n, part: f.part, view: shot.view, placements: f.group })
       steps.push({
         n: f.n, part: f.part, image: shot.image, inset: shot.inset, top: shot.top, view: shot.view, turned: shot.turned && steps.length > 0, hidden: shot.hidden.length,
         lines: lines(bom({ ...model, placements: f.group })), under: f.group.every(isHanging), loose: f.loose, locks: f.locks, base: f.n === 1 && !f.placed.length && f.group.length > 1,
+        jut: f.split ? jutting(f.group, f.n, f.placed.map((k) => mainSteps[f.n - 1][k])) : [],
       })
     }
     for (const [at, f] of pendingFrames.entries()) {
@@ -440,7 +506,7 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
         grown = false
         for (const p of f.group) if (!first.has(p) && !away.has(p) && [...away].some((q) => q.z < p.z && overlaps(p, q))) { away.add(p); grown = true }
       }
-      const cuts = [f.group.filter((p) => first.has(p)), f.group.filter((p) => !first.has(p) && !away.has(p)), f.group.filter((p) => away.has(p))].filter((c) => c.length).flatMap((c) => (can ? zones(c) : [c]))
+      const cuts = [f.group.filter((p) => first.has(p)), f.group.filter((p) => !first.has(p) && !away.has(p)), f.group.filter((p) => away.has(p))].filter((c) => c.length).flatMap((c) => (can ? levels(c).flatMap(zones) : [c]))
       if (cuts.length > 1) {
         const before = f.placed.map((k) => ps[k])
         let wasLoose = f.locks
