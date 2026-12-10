@@ -589,15 +589,27 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
       if (cuts.length > 1) {
         const before = f.placed.map((k) => ps[k])
         let wasLoose = f.locks
-        for (const group of cuts) {
+        const queue = [...cuts]
+        while (queue.length) {
+          const group = queue.shift()!
           const part: Frame = { ...f, group, only: group.map((p) => ps.indexOf(p)), placed: before.map((p) => ps.indexOf(p)), loose: isLoose(group, f.n, before), locks: wasLoose }
           keep(part, await shoot(part))
           wasLoose = part.loose
           before.push(...group)
+          // Des pièces laissées libres sont reliées au montage dès l'image suivante : celle qui les touche passe
+          // devant les autres (de préférence celle qui tient déjà au montage), si rien de ce qu'elle double ne la porte.
+          if (part.loose && queue.length > 1) {
+            const free = (k: number) => !queue[k].some((p) => queue.slice(0, k).flat().some((q) => q.z < p.z && overlaps(p, q)))
+            const ties = queue.map((c, k) => k).filter((k) => queue[k].some((p) => group.some((q) => touching.get(p)!.includes(q))) && free(k))
+            const next = ties.find((k) => !isLoose(queue[k], f.n, before)) ?? ties[0]
+            if (next) { if (process.env.BRICK_NOTICE_DEBUG) console.error(`ordre : étape ${f.n}, l'image qui relie passe devant ${next} autre(s)`); queue.unshift(...queue.splice(next, 1)) }
+          }
         }
       } else keep(f, shot)
       opts.progress?.(at + 1, pendingFrames.length)
     }
+    if (process.env.BRICK_NOTICE_DEBUG)
+      steps.forEach((st, k) => { if (st.loose && frames[k + 1] && !frames[k + 1].placements.some((p) => frames[k].placements.some((q) => touching.get(p)!.includes(q)))) console.error(`libre sans suite : image ${k + 1} (étape ${st.n}), la suivante est à l'étape ${frames[k + 1].n}`) })
     // Les images d'une même étape portent une lettre : a, b, c…
     for (const list of [steps, frames]) {
       const count = new Map<number, number>()
