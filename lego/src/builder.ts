@@ -172,6 +172,20 @@ export class Builder {
     return this
   }
 
+  /**
+   * Range les pièces par parties (une patte, la tête…) : la notice finit une partie avant d'entamer la suivante.
+   * `of` rend le numéro de la partie d'une pièce, ou rien si elle suit simplement celles qui la portent.
+   * À appeler en dernier : `place` et `rework` posent des pièces sans partie.
+   */
+  chapters(of: (p: Placement) => number | undefined): this {
+    for (const p of this.placements) {
+      const g = of(p)
+      if (g === undefined) delete p.group
+      else p.group = g
+    }
+    return this
+  }
+
   // ------------------------------------------------------------------- fill
 
   /**

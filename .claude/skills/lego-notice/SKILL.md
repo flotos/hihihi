@@ -21,7 +21,7 @@ node bin/brick.mjs build models/<nom>.model.ts --steps  # model.ldr, viewer.html
 node bin/brick.mjs notice models/<nom>.model.ts -o examples/<nom> [--secret]   # notice.pdf
 ```
 
-`--json` donne le bilan brut. Les PNG demandent `brick setup`, Playwright et Chromium ; sans eux, `viewer.html` suffit pour rejouer le montage. En script : `buildSteps(model, { maxParts, maxKinds, maxGap })` et `stepReport(model)`.
+`--json` donne le bilan brut. Les PNG demandent `brick setup`, Playwright et Chromium ; sans eux, `viewer.html` suffit pour rejouer le montage. En script : `buildSteps(model, { maxParts, maxKinds, maxGap, maxStack, maxStackParts })` et `stepReport(model)`.
 
 ## Règles appliquées
 
@@ -30,7 +30,8 @@ node bin/brick.mjs notice models/<nom>.model.ts -o examples/<nom> [--secret]   #
 | Fondation | 1re étape : une seule pièce au sol ; tout le reste s'y accroche | oui | choix de l'outil (BrickLink Designer Program : 1 à 3 pièces) |
 | Plafond | 10 pièces et 5 références (forme + couleur) par étape | oui (`maxParts`, `maxKinds`) | BrickLink Designer Program |
 | Un seul bloc | chaque pièce tient par un tenon à une pièce déjà posée ; jamais deux morceaux séparés dans une étape | oui | demande d'utilisateur, après un premier montage sur notice |
-| Rien d'empilé dans une étape | chaque pièce nouvelle se presse sur du solide. Exception, la pièce à cheval : elle amène les pièces qu'elle couvre et qui ne tenaient à rien (une brique du premier niveau), et le PDF montre l'étape niveau par niveau, en images a, b, c… | oui | choix de l'outil |
+| Peu d'empilé dans une étape | une étape n'empile ses propres pièces que par petit lot : 3 couches et 6 pièces au plus (`maxStack`, `maxStackParts` ; `maxStack: 1` l'interdit). Deux étapes voisines de la même partie sont réunies quand le lot reste sous ces plafonds : peu d'étapes d'une à trois pièces. Exception sans plafond, la pièce à cheval, qui amène les pièces qu'elle couvre et qui ne tenaient à rien | oui | demande d'utilisateur (trop d'étapes d'une à trois pièces) |
+| Partie par partie | `b.chapters((p) => n)` range les pièces en parties (base, patte, tête…) : une partie est finie avant d'entamer la suivante, et une étape ne mêle pas deux parties. Une pièce sans partie suit celles qui la portent ; une pièce qui doit en porter une d'une partie plus tardive y passe aussi | oui, si le modèle déclare ses parties | demande d'utilisateur (« si on entame une patte on la finit ») |
 | Insertion libre | tout ce qui est plus bas dans la colonne est déjà posé | oui | sources (trajet d'insertion) ; test par colonne = choix de l'outil |
 | Voisinage | 3 tenons d'écart au plus avec le reste de l'étape | oui (`maxGap`) | choix de l'outil (les sources disent « proches ») |
 | Enchaînement | l'étape démarre près de la précédente, au plus bas (2 tenons d'écart = 1 rang de hauteur) | oui | choix de l'outil |
@@ -47,7 +48,8 @@ Les seuls seuils chiffrés qui viennent d'une source sont ceux du BrickLink Desi
 `brick notice` écrit `notice.pdf` (A4, trois images par page) : couverture, « avant de commencer », les images d'étape avec chaque pièce neuve entourée de rouge et l'encadré des pièces à prendre (vignette, nombre, nom, taille, couleur), l'accessoire amovible monté à part puis clipsé, la page du résultat, l'inventaire. Il demande `brick setup`, Playwright et Chromium, et refuse un modèle invalide.
 
 - `--secret` : pour un cadeau ou une surprise. La couverture ne montre ni ne nomme le modèle, le titre du PDF non plus ; le résultat et l'inventaire ne viennent qu'après la dernière étape. Le montage reste progressif : passé la moitié, la forme se devine forcément.
-- Une image ne pose que des pièces d'un même niveau : une étape sur plusieurs niveaux donne les images a, b, c…, du plus bas au plus haut, et les pièces clipsées par-dessous viennent en dernier. Une image dont les pièces ne tiennent pas encore porte la note « Pas encore fixé », la suivante les coiffe.
+- Une étape, une image, toutes ses pièces entourées. Seule une étape de plus de six pièces qui en empile se découpe en images a, b, c…, du plus bas au plus haut ; les pièces clipsées par-dessous ont toujours leur image, en dernier. Une image dont les pièces ne tiennent pas encore porte la note « Pas encore fixé », la suivante les coiffe.
+- Les images sont rendues en 1500×1125, liseré rouge de 5 px : un livret d'une centaine d'étapes pèse une douzaine de Mo.
 - L'image est un gros plan sur les pièces neuves, chacune avec son liseré ; une vignette à côté du numéro montre tout le montage, la zone de travail en rouge. Tant que le montage est petit, il est montré en entier, sans vignette.
 - La vue est celle qui cache le moins de pièces neuves ; à égalité elle ne tourne que si elles se voient nettement mieux d'ailleurs, et le livret le signale. La commande liste les étapes où une pièce neuve reste cachée.
 - Ces choix viennent d'un essai de montage à l'aveugle (`lego/reports/Essai de lisibilité de la notice.md`, banc dans `lego/explorations/outils/essai-notice/`) : à refaire après tout changement des images.
@@ -55,7 +57,7 @@ Les seuls seuils chiffrés qui viennent d'une source sont ceux du BrickLink Desi
 
 ## Lire le bilan
 
-- `ÉTAPES — N pièces en E étapes : moyenne, maximum, première`. Une moyenne de 5 à 8 est courante ; une suite d'étapes d'une ou deux pièces signale une colonne étroite qui monte seule (une étape n'empile jamais deux de ses pièces).
+- `ÉTAPES — N pièces en E étapes : moyenne, maximum, première`. Une moyenne de 5 à 8 est courante ; une suite d'étapes d'une ou deux pièces signale une colonne étroite qui monte seule, ou des pièces coincées entre deux parties.
 - `NOTE … posées libres` : pièces du premier niveau posées seules, sans tenon engagé. La toute première l'est toujours ; une autre signale un îlot que rien ne peut relier dans une seule étape (plus de dix pièces à amener d'un coup) : à corriger par une pièce de liaison.
 - `ATTENTION [single-stud]` : pièce de plus d'un tenon tenue par un seul à la pose, elle pivote sous le doigt.
 - `ATTENTION [hanging]` : pièces accrochées par-dessous, avec leur étape dans `--list`.

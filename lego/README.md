@@ -32,7 +32,7 @@ Les rendus PNG demandent Playwright et Chromium (`npm i -D playwright && npx pla
 | `brick check <modèle> [--layers]` | Validation, et vue texte niveau par niveau |
 | `brick steps <modèle> [--list]` | Bilan des étapes de montage : taille des étapes, pièces libres ou tenues par un seul tenon |
 | `brick build <modèle> [-o dossier] [--steps]` | Validation puis export complet |
-| `brick notice <modèle> [-o dossier] [--secret]` | Notice de montage en PDF : gros plans niveau par niveau, chaque pièce neuve entourée, vignette de repérage, inventaire ; `--secret` ne montre le résultat qu'à la fin |
+| `brick notice <modèle> [-o dossier] [--secret]` | Notice de montage en PDF : une image par étape en gros plan, chaque pièce neuve entourée, vignette de repérage, inventaire ; `--secret` ne montre le résultat qu'à la fin |
 | `brick guide` | Format des modèles ([`docs/guide-modelisation.md`](docs/guide-modelisation.md)) |
 | `brick setup` | Télécharge la bibliothèque de pièces LDraw |
 
@@ -84,6 +84,10 @@ Trois passes retravaillent les pièces d'un modèle écrit avec le `Builder`, sa
 - `lattice` : refait l'intérieur caché en motif régulier d'une couleur à part, `piliers` (briques 2×4 empilées à pas fixe) ou `croisé` (nervures et poutres alternées), avec des cales sous les pièces visibles qui perdraient leur appui.
 
 Ces règles sont calculées, aucune n'a été confrontée à un montage réel. Sur un relief mince, l'intérieur est une petite poche : l'évider laisse vite une paroi de deux tenons. `models/eurasier-lune.model.ts` est évidé par défaut, intérieur en gris, sans tuiles sur les tenons (594 pièces au lieu de 718) ; `EURASIER_VARIANTE=plein|piliers|croise` et `EURASIER_TUILES=1` construisent les autres versions.
+
+## Monter partie par partie
+
+`b.chapters((piece) => numéro)`, appelé en dernier, range les pièces en parties du modèle (base, pattes, tête…). La notice finit une partie avant d'entamer la suivante, dans l'ordre des numéros ; une pièce sans numéro suit celles qui la portent, et une pièce qui doit en porter une autre d'une partie plus tardive passe avec elle. `models/eurasier-lune.model.ts` déclare six parties : corps et queue, patte avant, patte arrière, les deux pattes du fond, tête. L'ordre vient d'un essai des 120 possibles : celui-ci est celui où le moins de pièces changent de partie pour en porter d'autres.
 
 ## Ajouter une pièce
 

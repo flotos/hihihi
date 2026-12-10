@@ -9,7 +9,7 @@
 // est du côté -y, le mur du côté +y). On voit donc les flancs lisses des
 // briques, et chaque volume (collerette, museau, pattes) avance plus ou moins
 // vers le spectateur. Le dos de la sculpture est plan, contre le mur.
-import { Builder, hollow, lattice, mergeParts, retile, visible, type Placement } from '../src/index.ts'
+import { Builder, findPart, hollow, lattice, mergeParts, retile, visible, type Placement } from '../src/index.ts'
 
 type P = [number, number, number] // x, y (épaisseur), u (hauteur), en tenons
 const PLATES_PER_UNIT = 2.5
@@ -723,5 +723,30 @@ if (VARIANTE !== 'plein') {
     return mergeParts(retile(mergeParts(inner.placements, fixed).placements, fixed).placements, fixed).placements
   })
 }
+
+// Parties de la notice : le berceau (tronc, queue, panache), puis chaque patte d'une traite, puis la tête ;
+// l'aileron, à étape imposée, vient de toute façon en dernier. Cet ordre des pattes est celui qui renvoie le
+// moins de pièces à une partie ultérieure (18 : le bout d'une patte avant repose sur la collerette, quelques
+// briques du tronc sur la cuisse). Une pièce prend la partie de la région qui couvre le plus de ses cellules ;
+// celles posées hors de la grille (oreilles, griffes, jambe levée) suivent la pièce qui les porte.
+const PARTIE: Record<Region, number> = {
+  trunk: 1, tail: 1, plume: 1,
+  front: 2, paw: 2,
+  hind: 3, pawHind: 3,
+  hindFar: 4, pawHindFar: 4,
+  frontFar: 5, pawFar: 5,
+  ruff: 6, head: 6, muzzle: 6,
+}
+b.chapters((p) => {
+  if (p.step !== undefined) return undefined
+  const part = findPart(p.part)!
+  const [w, d] = p.rot === 90 || p.rot === 270 ? [part.d, part.w] : [part.w, part.d]
+  const votes = new Map<number, number>()
+  for (let x = p.x; x < p.x + w; x++) for (let y = p.y; y < p.y + d; y++) {
+    const r = get(x, y, Math.floor(p.z / 3))
+    if (r) votes.set(PARTIE[r], (votes.get(PARTIE[r]) ?? 0) + 1)
+  }
+  return votes.size ? [...votes].sort((u, v) => v[1] - u[1] || u[0] - v[0])[0][0] : undefined
+})
 
 export default b

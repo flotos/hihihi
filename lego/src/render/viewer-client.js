@@ -505,7 +505,7 @@ function noticeInset(fresh, whole, view) {
   const b = noticeBounds(px)
   const r = b ? noticeGrow(b, px.width, px.height, 0.03) : { x0: 0, y0: 0, x1: px.width - 1, y1: px.height - 1 }
   const out = document.createElement('canvas')
-  const scale = Math.min(1, 230 / (r.x1 - r.x0 + 1))
+  const scale = Math.min(1, 400 / (r.x1 - r.x0 + 1))
   out.width = Math.round((r.x1 - r.x0 + 1) * scale)
   out.height = Math.round((r.y1 - r.y0 + 1) * scale)
   const ctx = out.getContext('2d')
@@ -549,7 +549,7 @@ window.__noticeStep = (n, opts = {}) => {
   const px = noticePixels()
   noticeOutline(px, seen[best])
   const b = noticeBounds(px)
-  const image = noticeCut(b ? noticeGrow(b, px.width, px.height, 0.03) : { x0: 0, y0: 0, x1: px.width - 1, y1: px.height - 1 }, 'image/jpeg', 0.72)
+  const image = noticeCut(b ? noticeGrow(b, px.width, px.height, 0.03) : { x0: 0, y0: 0, x1: px.width - 1, y1: px.height - 1 }, 'image/jpeg', 0.8)
   const inset = zoomed ? noticeInset(fresh, whole, NOTICE_VIEWS[best]) : null
   return { image, inset, view: best, turned, hidden }
 }

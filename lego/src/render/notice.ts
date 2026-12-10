@@ -33,7 +33,7 @@ interface StepLine { key: string; qty: number; label: string; colorName: string 
 const FAMILY: Record<string, string> = { brick: 'brique', plate: 'plate', tile: 'tuile', slope: 'pente', round: 'ronde', technic: 'brique Technic' }
 export interface NoticeStep {
   n: number
-  /** Lettre de l'image quand l'étape en a plusieurs : une image par niveau, du plus bas au plus haut. */
+  /** Lettre de l'image quand l'étape en a plusieurs : une image par couche empilée, celle du dessous d'abord. */
   part?: string
   image: string
   /** Vignette du montage entier, pièces neuves en rouge, quand l'image est un gros plan. */
@@ -83,6 +83,16 @@ function studLinks(placements: Placement[]): Map<Placement, Placement[]> {
     }
   }
   return links
+}
+
+/** Au-delà, une étape qui empile ses pièces est montrée couche par couche. */
+const MAX_STACKED = 6
+/** Les emprises de `p` et `q` se recouvrent (l'une est au-dessus de l'autre). */
+function overlaps(p: Placement, q: Placement): boolean {
+  const a = findPart(p.part), b = findPart(q.part)
+  if (!a || !b) return false
+  const fa = footprint(a, p.rot), fb = footprint(b, q.rot)
+  return p.x < q.x + fb.w && q.x < p.x + fa.w && p.y < q.y + fb.d && q.y < p.y + fa.d
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -147,7 +157,8 @@ export function noticeHtml(d: NoticeData): string {
 <div class="page intro">
   <h2>Avant de commencer</h2>
   <ul>
-    <li><b>Une image, quelques pièces d'un même niveau.</b> L'encadré montre les pièces à prendre : leur nombre, leur nom, leur taille en tenons et leur couleur. Une étape qui pose des pièces sur plusieurs niveaux a plusieurs images (a, b, c…), du niveau le plus bas au plus haut.</li>
+    <li><b>Une étape, une image.</b> L'encadré montre les pièces à prendre : leur nombre, leur nom, leur taille en tenons et leur couleur. Quand une grosse étape pose des pièces les unes sur les autres, elle a plusieurs images (a, b…) : d'abord celles du dessous.</li>
+    <li>Le montage avance <b>partie par partie</b> : on finit ce qu'on a commencé avant de passer à la suite.</li>
     <li><b>Le liseré rouge</b> entoure chaque pièce que l'on vient de poser. Tout le reste est déjà monté.</li>
     <li><b>L'image est un gros plan.</b> La vignette à côté du numéro montre le montage entier, avec en rouge l'endroit où l'on travaille.</li>
     <li>${ICON_TURN} signale que le modèle est montré sous un autre angle qu'à l'image précédente.</li>
@@ -286,13 +297,13 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
     }
     // --- vignettes
     const thumbs: Record<string, Thumb> = {}
-    const sheetPage = await open(sheet, 'pieces.html', 200, 170)
+    const sheetPage = await open(sheet, 'pieces.html', 300, 255)
     for (let i = 0; i < lots.length; i++)
       thumbs[lotKey(lots[i].part.id, lots[i].color.id)] = (await sheetPage.evaluate(`window.__noticePart(${i + 1})`)) as Thumb
     await sheetPage.close()
     // --- étapes
     const pendingFrames: { n: number; part?: string; group: Placement[]; loose: boolean; locks: boolean; only: number[]; placed: number[]; split: boolean }[] = []
-    const page = await open(model, 'modele.html', 860, 645)
+    const page = await open(model, 'modele.html', 1500, 1125)
     const steps: NoticeStep[] = []
     const frames: NoticeFrame[] = []
     const isHanging = (p: Placement) => hanging.has(`${p.part}|${p.x},${p.y},${p.z}`)
@@ -304,10 +315,17 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
       // Le rang des pièces est celui du fichier LDraw (20 unités par tenon, 8 par plate) : on le vérifie.
       const boxes = (await page.evaluate(`window.__noticeBoxes(${n})`)) as number[][]
       const sameOrder = boxes.length === ps.length && boxes.every((b, k) => b[0] === 20 * ps[k].x && b[1] === 8 * ps[k].z)
-      // Une image par niveau, du plus bas au plus haut : rien ne se pose sur une pièce de la même image, et la
-      // hauteur se lit. Les pièces qui se clipsent par-dessous viennent à la fin, une fois posée celle qui les tient.
+      // Une image par étape tant que le lot reste petit. Une grosse étape qui empile ses pièces est montrée
+      // couche par couche : d'abord ce qui se pose sur le montage, puis ce qui se pose sur ces pièces-là. Les
+      // pièces qui se clipsent par-dessous viennent à la fin, une fois posée celle qui les tient.
       const rest = ps.filter((p) => !isHanging(p))
-      const groups = sameOrder ? [...new Set(rest.map((p) => p.z))].sort((a, b) => a - b).map((z) => rest.filter((p) => p.z === z)) : [rest]
+      const depth = new Map<Placement, number>()
+      const layerOf = (p: Placement): number => {
+        if (!depth.has(p)) depth.set(p, 1 + Math.max(0, ...rest.filter((q) => q.z < p.z && overlaps(p, q)).map(layerOf)))
+        return depth.get(p)!
+      }
+      const tall = Math.max(0, ...rest.map(layerOf))
+      const groups = sameOrder && tall > 1 && rest.length > MAX_STACKED ? Array.from({ length: tall }, (_, k) => rest.filter((p) => layerOf(p) === k + 1)) : [rest]
       const clipped = ps.filter(isHanging)
       if (clipped.length && sameOrder) groups.push(clipped)
       else if (clipped.length) groups[0].push(...clipped)

@@ -13,6 +13,11 @@ export interface Placement {
   rot: Rot
   /** Étape de montage imposée : la pièce vient après toutes celles qui n'en ont pas, par valeur croissante (accessoire suspendu). */
   step?: number
+  /**
+   * Partie du modèle (une patte, la tête…) : la notice finit une partie avant d'entamer la suivante, par numéro
+   * croissant. Une pièce sans partie suit celles sur lesquelles elle repose.
+   */
+  group?: number
 }
 
 export interface Model {

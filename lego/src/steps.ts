@@ -11,6 +11,10 @@ export interface StepOptions {
   maxKinds?: number
   /** Écart maximal, en tenons, entre une pièce et le reste de son étape (défaut 3). */
   maxGap?: number
+  /** Couches empilées dans une même étape, au plus (défaut 3 ; 1 = rien ne se pose sur une pièce de l'étape). */
+  maxStack?: number
+  /** Taille maximale d'une étape qui empile ses pièces (défaut 6). */
+  maxStackParts?: number
 }
 
 /** Emprise au sol : [x min, y min, x max, y max], bornes comprises. */
@@ -39,6 +43,11 @@ interface Graph {
   free: boolean[]
   /** Accrochée par-dessous : aucune chaîne de tenons ne la fait reposer sur le sol. */
   hangs: boolean[]
+  /**
+   * Partie de chaque pièce, une fois tenu compte de ce qui la porte : jamais avant la partie d'une pièce qui
+   * doit être posée avant elle. Une partie se monte donc d'une traite.
+   */
+  group: number[]
 }
 
 function studGraph(model: Model): Graph {
@@ -92,8 +101,19 @@ function studGraph(model: Model): Graph {
     if (free[i]) cells(i, (k) => { for (const c of columns.get(k) ?? []) if (P[c].z < p.z) below.add(c) })
     return [...below]
   })
+  // Parties : une pièce vient au plus tôt avec la dernière des pièces qui doivent la précéder (ce qui est plus
+  // bas dans sa colonne, ce sur quoi elle s'emboîte ; pour une pièce accrochée par-dessous, celle qui la tient).
+  const group = P.map((p) => p.group ?? -Infinity)
+  const order = P.map((_, i) => i).sort((a, b) => Number(hangs[a]) - Number(hangs[b]) || P[a].z - P[b].z)
+  for (const i of order) {
+    if (!free[i]) continue
+    const before = hangs[i] ? [...lower[i], ...upper[i]].filter((n) => !hangs[n]) : [...cover[i], ...lower[i]]
+    for (const n of before) if (free[n] && group[n] > group[i]) group[i] = group[n]
+  }
+  const first = Math.min(...group.filter((v, i) => free[i] && v > -Infinity), 0)
+  for (let i = 0; i < group.length; i++) if (group[i] === -Infinity) group[i] = first
   return {
-    P, pairs, cover, box, ground, free, hangs,
+    P, pairs, cover, box, ground, free, hangs, group,
     lower: lower.map((s) => [...s]),
     upper: upper.map((s) => [...s]),
     adj: pairs.map((m) => [...m.keys()]),
@@ -109,7 +129,7 @@ const LOOSE = 4 // posée au sol, reliée à rien : la toute première pièce, o
 type Rule = { rank: (i: number, step: Set<number>) => number; live: (i: number) => boolean }
 
 function plan(g: Graph, opts: StepOptions): { steps: number[][]; forced: Set<number> } {
-  const { maxParts = 10, maxKinds = 5, maxGap = 3 } = opts
+  const { maxParts = 10, maxKinds = 5, maxGap = 3, maxStack = 3, maxStackParts = 6 } = opts
   const { P, box } = g
   const kind = (i: number) => `${P[i].part}|${P[i].color}`
   /** Posé avant l'étape en cours. */
@@ -234,11 +254,53 @@ function plan(g: Graph, opts: StepOptions): { steps: number[][]; forced: Set<num
   // Étapes imposées (accessoire suspendu) : un sous-ensemble qui se monte de proche en proche.
   const chained: Rule = { live: () => true, rank: (i, step) => (g.adj[i].some((n) => placed.has(n) || step.has(n)) ? LINKED : 0) }
 
+  // Parties : on ne pose que des pièces de la partie en cours, la plus petite qui ait encore de quoi faire.
+  // On ne passe à la suivante que lorsqu'elle est finie, ou que rien n'y tient encore au montage.
+  let limit = Infinity
+  const gated = (rule: Rule): Rule => ({ live: (i) => g.group[i] <= limit && rule.live(i), rank: (i, step) => (g.group[i] <= limit ? rule.rank(i, step) : 0) })
+  const none = new Set<number>()
+  const open = () => {
+    const levels = [...new Set([...pending].map((i) => g.group[i]))].sort((a, b) => a - b)
+    for (const level of levels) {
+      limit = level
+      for (const i of pending) if (g.group[i] <= level) { const r = strict.rank(i, none); if (r && r !== LOOSE) return }
+    }
+    limit = Infinity
+  }
   const forced = new Set<number>()
   while (pending.size) {
+    open()
+    if (compose(pending, gated(strict))) continue
+    limit = Infinity
     if (compose(pending, strict)) continue
     if (!compose(pending, anyLink)) break
     for (const i of steps[steps.length - 1]) forced.add(i)
+  }
+  // Deux étapes qui se suivent n'en font qu'une quand elles tiennent sous les plafonds, restent voisines et sont
+  // de la même partie. Si la seconde se pose sur la première (une colonne étroite, une patte qui monte), le lot
+  // reste petit : `maxStackParts` pièces sur `maxStack` couches au plus, pour que l'image reste lisible.
+  const partOf = (step: number[]) => Math.max(...step.map((i) => g.group[i]))
+  const boxOf = (step: number[]) => step.map((i) => box[i]).reduce(union)
+  const layers = (step: number[]) => {
+    const inside = new Set(step), depth = new Map<number, number>()
+    const of = (i: number): number => {
+      if (!depth.has(i)) depth.set(i, 1 + Math.max(0, ...[...g.cover[i], ...g.lower[i]].filter((n) => inside.has(n) && !g.hangs[i]).map(of)))
+      return depth.get(i)!
+    }
+    return Math.max(...step.map(of))
+  }
+  for (let k = 2; k < steps.length; ) {
+    const a = steps[k - 1], b = steps[k]
+    const inA = new Set(a), both = [...a, ...b]
+    const stacked = b.some((i) => !g.hangs[i] && [...g.cover[i], ...g.lower[i]].some((n) => inA.has(n)))
+    const fits = both.length <= (stacked ? Math.min(maxStackParts, maxParts) : maxParts)
+      && new Set(both.map(kind)).size <= maxKinds
+      && !both.some((i) => forced.has(i))
+      && partOf(a) === partOf(b)
+      && gap(boxOf(a), boxOf(b)) <= maxGap
+      && (!stacked || layers(both) <= maxStack)
+    if (fits) steps.splice(k - 1, 2, both)
+    else k++
   }
   const imposed = new Map<number, number[]>()
   P.forEach((p, i) => {
@@ -257,6 +319,14 @@ function plan(g: Graph, opts: StepOptions): { steps: number[][]; forced: Set<num
 }
 
 const inOrder = (a: Placement, b: Placement) => a.z - b.z || a.y - b.y || a.x - b.x
+
+/**
+ * Partie effective de chaque pièce (dans l'ordre de `model.placements`) : celle qu'elle déclare, repoussée s'il
+ * le faut à la partie d'une pièce qui doit être posée avant elle.
+ */
+export function stepGroups(model: Model): number[] {
+  return studGraph(model).group
+}
 
 /**
  * Découpe le montage en étapes de notice. Une étape n'est pas une couche : c'est une poignée de
