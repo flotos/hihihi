@@ -56,6 +56,8 @@ export interface NoticeStep {
   locks?: boolean
   /** Première étape à plusieurs pièces : posées côte à côte sur la table, l'étape suivante les relie. */
   base?: boolean
+  /** Toutes les pièces de l'image se posent sur celles de l'image précédente : un niveau de plus. */
+  above?: boolean
   /** Pièces qui ne tiennent que par un ou deux tenons, le reste au-dessus du vide : [nom, tenons d'appui]. */
   jut?: [string, number][]
 }
@@ -147,9 +149,9 @@ function zones(group: Placement[]): Placement[][] {
   })
 }
 /**
- * Une image ne pose jamais une pièce avec celles qui la recouvrent à plus de la moitié : vue de dessus on ne la
- * verrait plus. Elle passe dans une image d'avant, avec ce qui la porte. Un escalier qui laisse voir la moitié
- * de chaque marche reste dans une seule image.
+ * Une image ne pose jamais une pièce avec celles qui la recouvrent pour moitié ou plus : vue de dessus on n'en
+ * verrait qu'un bout, qui ne ressemble à aucune pièce de l'encadré. Elle passe dans une image d'avant, avec ce
+ * qui la porte. Un escalier qui laisse voir plus de la moitié de chaque marche reste dans une seule image.
  */
 function levels(group: Placement[]): Placement[][] {
   const box = (p: Placement) => ({ ...footprint(findPart(p.part)!, p.rot), x: p.x, y: p.y })
@@ -159,7 +161,7 @@ function levels(group: Placement[]): Placement[][] {
     for (let i = 0; i < a.w; i++) for (let j = 0; j < a.d; j++) {
       if (group.some((q) => { const b = box(q); return q.z > p.z && a.x + i >= b.x && a.x + i < b.x + b.w && a.y + j >= b.y && a.y + j < b.y + b.d })) covered++
     }
-    return covered * 2 > a.w * a.d
+    return covered * 2 >= a.w * a.d
   })
   if (!under.length) return [group]
   const first = new Set(under)
@@ -240,7 +242,7 @@ export function noticeHtml(d: NoticeData): string {
       ${s.under ? `<p class="note">${ICON_UNDER}${s.lines.reduce((n, l) => n + l.qty, 0) > 1 ? 'Ces pièces se clipsent' : 'Cette pièce se clipse'} par-dessous, sous une pièce déjà posée : soulevez le modèle.</p>` : ''}
       ${s.loose ? '<p class="note"><b>Pas encore fixé :</b> mettez en place comme sur l\'image, l\'image suivante relie le tout au modèle.</p>' : ''}
       ${s.base ? '<p class="note"><b>Sur la table :</b> posez ces pièces côte à côte, comme sur l\'image. L\'étape suivante les relie.</p>' : ''}
-      ${s.locks ? '<p class="note">Coiffe les pièces de l\'image précédente et les fixe au modèle.</p>' : ''}
+      ${s.locks ? '<p class="note">Coiffe les pièces de l\'image précédente et les fixe au modèle.</p>' : s.above ? '<p class="note">Un niveau plus haut : sur les pièces de l\'image précédente.</p>' : ''}
       ${s.jut?.length ? `<p class="note">${s.jut.length > 2 ? `${s.jut.length} pièces ne tiennent que par un ou deux tenons` : s.jut.map(([name, n]) => `La ${name} ne tient que par ${n} tenon${n > 1 ? 's' : ''}`).join(' ; ')} : le reste dépasse dans le vide.</p>` : ''}
       ${s.turned || (s.view >= 2 && s.view < 4) ? `<p class="note turn">${ICON_TURN}Modèle ${VIEW_NAMES[s.view]}</p>` : `<p class="note view">Modèle ${VIEW_NAMES[s.view]}</p>`}
       ${s.hidden ? `<p class="note">${s.hidden} pièce${s.hidden > 1 ? 's' : ''} de l'encadré ${s.hidden > 1 ? 'sont cachées' : 'est cachée'} sur l'image, derrière ce qui est déjà monté.</p>` : ''}
@@ -482,10 +484,13 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
     const shoot = async (f: Frame) =>
       (await page.evaluate(`window.__noticeStep(${f.n}, ${JSON.stringify({ ...(f.split ? { only: f.only, placed: f.placed } : {}), prev: steps.at(-1)?.view ?? 0, top: true, bias: viewBias(f.group, mid) })})`)) as Shot
     const keep = (f: Frame, shot: Shot) => {
+      const prev = frames.at(-1)?.placements ?? []
+      const above = !f.group.some(isHanging) && f.group.every((p) => touching.get(p)!.some((q) => q.z < p.z && prev.includes(q)))
       frames.push({ n: f.n, part: f.part, view: shot.view, placements: f.group })
       steps.push({
         n: f.n, part: f.part, image: shot.image, inset: shot.inset, top: shot.top, view: shot.view, turned: shot.turned && steps.length > 0, hidden: shot.hidden.length,
         lines: lines(bom({ ...model, placements: f.group })), under: f.group.every(isHanging), loose: f.loose, locks: f.locks, base: f.n === 1 && !f.placed.length && f.group.length > 1,
+        above,
         jut: f.split ? jutting(f.group, f.n, f.placed.map((k) => mainSteps[f.n - 1][k])) : [],
       })
     }
