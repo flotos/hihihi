@@ -40,6 +40,8 @@ export interface NoticeStep {
   image: string
   /** Vignette du montage entier, pièces neuves en rouge, quand l'image est un gros plan. */
   inset?: string | null
+  /** Les pièces de l'image vues de dessus : sur quels tenons elles se posent. */
+  top?: string | null
   lines: StepLine[]
   /** Vue retenue (0 devant-droite, 1 devant-gauche, 2 et 3 de dos, 4 et 5 de plus haut) et si elle vient de changer. */
   view: number
@@ -91,6 +93,53 @@ function studLinks(placements: Placement[]): Map<Placement, Placement[]> {
 
 /** Au-delà, une étape qui empile ses pièces est montrée couche par couche. */
 const MAX_STACKED = 6
+/** Pièces par image, au plus : au-delà, l'essai de montage à l'aveugle donne une image fausse sur trois. */
+const MAX_SHOWN = 6
+/** Tenons vides entre les emprises de `p` et `q` (0 : elles se touchent ou se recouvrent). */
+function apart(p: Placement, q: Placement): number {
+  const fa = footprint(findPart(p.part)!, p.rot), fb = footprint(findPart(q.part)!, q.rot)
+  return Math.max(p.x - (q.x + fb.w), q.x - (p.x + fa.w), p.y - (q.y + fb.d), q.y - (p.y + fa.d), 0)
+}
+/**
+ * Découpe un lot de pièces en images : une zone de travail par image (deux pièces séparées de plus d'un tenon
+ * ne sont pas de la même zone ; une pièce isolée rejoint la zone la plus proche), puis `MAX_SHOWN` pièces au
+ * plus, la zone coupée en deux dans sa longueur. Une pièce reste après celles qui la portent.
+ */
+function zones(group: Placement[]): Placement[][] {
+  let lots: Placement[][] = []
+  if (group.length > 4) {
+    const left = new Set(group)
+    while (left.size) {
+      const [seed] = left
+      const lot = [seed], stack = [seed]
+      left.delete(seed)
+      while (stack.length) { const p = stack.pop()!; for (const q of [...left]) if (apart(p, q) <= 1) { left.delete(q); lot.push(q); stack.push(q) } }
+      lots.push(lot)
+    }
+    const far = (a: Placement[], b: Placement[]) => Math.min(...a.flatMap((p) => b.map((q) => apart(p, q))))
+    for (const one of lots.filter((l) => l.length === 1)) {
+      const others = lots.filter((l) => l !== one)
+      if (!others.length) break
+      others.reduce((a, b) => (far(b, one) < far(a, one) ? b : a)).push(one[0])
+      lots = others
+    }
+  } else lots = [group]
+  const order = (lot: Placement[]) => group.filter((p) => lot.includes(p))
+  return lots.map(order).sort((a, b) => group.indexOf(a[0]) - group.indexOf(b[0])).flatMap((lot) => {
+    if (lot.length <= MAX_SHOWN) return [lot]
+    const fp = (p: Placement) => footprint(findPart(p.part)!, p.rot)
+    const span = (k: 'x' | 'y') => Math.max(...lot.map((p) => p[k] + (k === 'x' ? fp(p).w : fp(p).d))) - Math.min(...lot.map((p) => p[k]))
+    const k = span('x') >= span('y') ? 'x' : 'y'
+    const mid = (p: Placement) => p[k] + (k === 'x' ? fp(p).w : fp(p).d) / 2
+    const sorted = [...lot].sort((a, b) => mid(a) - mid(b))
+    const first = new Set(sorted.slice(0, Math.ceil(lot.length / 2)))
+    for (let moved = true; moved; ) {
+      moved = false
+      for (const p of [...first]) if (lot.some((q) => !first.has(q) && q.z < p.z && overlaps(p, q))) { first.delete(p); moved = true }
+    }
+    return [order([...first]), order(lot.filter((p) => !first.has(p)))].filter((l) => l.length)
+  })
+}
 /** Les emprises de `p` et `q` se recouvrent (l'une est au-dessus de l'autre). */
 function overlaps(p: Placement, q: Placement): boolean {
   const a = findPart(p.part), b = findPart(q.part)
@@ -133,7 +182,7 @@ export function noticeHtml(d: NoticeData): string {
   const partsBox = (ls: StepLine[]) =>
     `<ul class="parts">${ls.map((l) => `<li>${thumb(d, l)}<span><b>${l.qty}×</b> <i>${l.label}</i><small>${esc(l.colorName)}</small></span></li>`).join('')}</ul>`
   const stepBlock = (s: NoticeStep, frame: number) => `
-  <section class="step" data-frame="${frame}">
+  <section class="step${s.top ? ' topped' : ''}" data-frame="${frame}">
     <div class="side">
       <div class="head"><div class="num">${s.n}${s.part ? `<small>${s.part}</small>` : ''}</div>${s.inset ? `<img class="where" src="${s.inset}" alt="Où poser">` : ''}</div>
       ${partsBox(s.lines)}
@@ -145,6 +194,7 @@ export function noticeHtml(d: NoticeData): string {
       ${s.hidden ? `<p class="note">${s.hidden} pièce${s.hidden > 1 ? 's' : ''} de l'encadré ${s.hidden > 1 ? 'sont cachées' : 'est cachée'} sur l'image, derrière ce qui est déjà monté.</p>` : ''}
     </div>
     <img class="shot" src="${s.image}" alt="Étape ${s.n}">
+    ${s.top ? `<figure class="top"><figcaption>Vu de dessus</figcaption><img src="${s.top}" alt="Vu de dessus"></figure>` : ''}
   </section>`
   const pages: string[] = []
   // --- couverture
@@ -165,7 +215,7 @@ export function noticeHtml(d: NoticeData): string {
     <li><b>Une étape, une image.</b> L'encadré montre les pièces à prendre : leur nombre, leur nom, leur taille en tenons et leur couleur. Quand des pièces d'une étape se cachent l'une l'autre, ou se posent sur une autre face du modèle, l'étape a plusieurs images (a, b…), à suivre dans l'ordre.</li>
     <li>Le montage avance <b>partie par partie</b> : on finit ce qu'on a commencé avant de passer à la suite.</li>
     <li><b>Le liseré rouge</b> entoure chaque pièce que l'on vient de poser, dans sa vraie couleur. Tout ce qui est déjà monté est dessiné <b>en plus pâle</b>.</li>
-    <li><b>L'image est un gros plan.</b> La vignette à côté du numéro montre le montage entier, avec en rouge l'endroit où l'on travaille.</li>
+    <li><b>L'image est un gros plan.</b> La vignette à côté du numéro montre le montage entier, avec en rouge l'endroit où l'on travaille. À droite, les mêmes pièces <b>vues de dessus</b> : comptez-y les tenons pour les caler.</li>
     <li>${ICON_TURN} signale que le modèle est montré sous un autre angle qu'à l'image précédente.</li>
     <li>Le montage reste <b>d'un seul bloc</b> à la fin de chaque étape. Seule exception en cours d'étape, signalée par « Pas encore fixé » : des pièces mises en place à côté ou sur le modèle, que l'image suivante coiffe et fixe.</li>
     <li>Appuyez franchement, en soutenant par-dessous les parties en porte-à-faux.</li>
@@ -243,6 +293,10 @@ export function noticeHtml(d: NoticeData): string {
   .num small { font-size: 15pt; color: #5b6876; margin-left: 0.5mm; }
   .where { max-width: 27mm; max-height: 19mm; object-fit: contain; border: 0.3mm solid #9aa7b4; border-radius: 1.5mm; padding: 0.6mm; }
   .shot { width: 100%; height: 84mm; object-fit: contain; }
+  .step.topped { grid-template-columns: 48mm 1fr 44mm; gap: 3mm; }
+  .top { margin: 0; align-self: center; }
+  .top figcaption { font-size: 7.5pt; color: #5b6876; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 1mm; }
+  .top img { width: 100%; max-height: 70mm; object-fit: contain; border: 0.3mm solid #9aa7b4; border-radius: 1.5mm; padding: 0.6mm; }
   .parts { list-style: none; margin: 0; padding: 1.8mm 2.2mm; border: 0.4mm solid #9aa7b4; border-radius: 2.5mm; background: #fff; display: grid; gap: 1.4mm; }
   .parts li, .inventory li { display: flex; align-items: center; gap: 2mm; }
   .parts img { max-width: 14mm; max-height: 8.5mm; object-fit: contain; }
@@ -314,7 +368,7 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
     const isHanging = (p: Placement) => hanging.has(`${p.part}|${p.x},${p.y},${p.z}`)
     const touching = studLinks(model.placements)
     const done = new Set<Placement>()
-    type Shot = { image: string; inset: string | null; view: number; turned: boolean; hidden: number[]; covered: number[] }
+    type Shot = { image: string; inset: string | null; top: string | null; view: number; turned: boolean; hidden: number[]; covered: number[] }
     for (let n = 1; n <= mainSteps.length; n++) {
       if (opts.onlySteps && !opts.onlySteps.includes(n)) continue
       const ps = mainSteps[n - 1]
@@ -361,12 +415,12 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
     }
     type Frame = (typeof pendingFrames)[number]
     const shoot = async (f: Frame) =>
-      (await page.evaluate(`window.__noticeStep(${f.n}, ${JSON.stringify({ ...(f.split ? { only: f.only, placed: f.placed } : {}), prev: steps.at(-1)?.view ?? 0 })})`)) as Shot
+      (await page.evaluate(`window.__noticeStep(${f.n}, ${JSON.stringify({ ...(f.split ? { only: f.only, placed: f.placed } : {}), prev: steps.at(-1)?.view ?? 0, top: true })})`)) as Shot
     const keep = (f: Frame, shot: Shot) => {
       frames.push({ n: f.n, part: f.part, view: shot.view, placements: f.group })
       steps.push({
-        n: f.n, part: f.part, image: shot.image, inset: shot.inset, view: shot.view, turned: shot.turned && steps.length > 0, hidden: shot.hidden.length,
-        lines: lines(bom({ ...model, placements: f.group })), under: f.group.every(isHanging), loose: f.loose, locks: f.locks, base: steps.length === 0 && f.group.length > 1,
+        n: f.n, part: f.part, image: shot.image, inset: shot.inset, top: shot.top, view: shot.view, turned: shot.turned && steps.length > 0, hidden: shot.hidden.length,
+        lines: lines(bom({ ...model, placements: f.group })), under: f.group.every(isHanging), loose: f.loose, locks: f.locks, base: f.n === 1 && !f.placed.length && f.group.length > 1,
       })
     }
     for (const [at, f] of pendingFrames.entries()) {
@@ -386,7 +440,7 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
         grown = false
         for (const p of f.group) if (!first.has(p) && !away.has(p) && [...away].some((q) => q.z < p.z && overlaps(p, q))) { away.add(p); grown = true }
       }
-      const cuts = [f.group.filter((p) => first.has(p)), f.group.filter((p) => !first.has(p) && !away.has(p)), f.group.filter((p) => away.has(p))].filter((c) => c.length)
+      const cuts = [f.group.filter((p) => first.has(p)), f.group.filter((p) => !first.has(p) && !away.has(p)), f.group.filter((p) => away.has(p))].filter((c) => c.length).flatMap((c) => (can ? zones(c) : [c]))
       if (cuts.length > 1) {
         const before = f.placed.map((k) => ps[k])
         let wasLoose = f.locks

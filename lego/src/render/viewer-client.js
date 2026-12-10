@@ -553,6 +553,45 @@ function noticeFade(fresh) {
   }
   return () => { for (const [o, m] of saved) o.material = m }
 }
+/**
+ * Les pièces `fresh` vues de dessus, de près : la vue qui dit sur quels tenons elles se posent, au tenon près.
+ * `back` : le modèle est montré de dos, le dos reste en bas de l'image. Null si le montage en cache une.
+ */
+function noticeTop(fresh, back) {
+  const box = new THREE.Box3()
+  for (const p of fresh) box.union(p.box)
+  box.getCenter(center)
+  radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2 * 1.25, 75)
+  const view = [back ? 180 : 0.01, 89.9]
+  const seen = noticeMask(fresh, view)
+  if (seen.share.some((share) => share < 0.5)) return null
+  const restore = noticeFade(fresh)
+  noticeLook(view)
+  const px = noticePixels()
+  restore()
+  noticeOutline(px, seen)
+  // Cadré sur les pièces neuves et deux ou trois tenons autour : les voisines servent de repère.
+  let x0 = px.width, y0 = px.height, x1 = -1, y1 = -1
+  for (let i = 0; i < seen.label.length; i++) if (seen.label[i]) {
+    const x = i % px.width, y = (i - x) / px.width
+    if (x < x0) x0 = x
+    if (x > x1) x1 = x
+    if (y < y0) y0 = y
+    if (y > y1) y1 = y
+  }
+  if (x1 < 0) return null
+  const size = box.getSize(new THREE.Vector3())
+  const side = Math.max(x1 - x0, y1 - y0) / Math.max(size.x, size.z, 20) * 56
+  const r = { x0: Math.max(0, Math.floor(x0 - side)), y0: Math.max(0, Math.floor(y0 - side)), x1: Math.min(px.width - 1, Math.ceil(x1 + side)), y1: Math.min(px.height - 1, Math.ceil(y1 + side)) }
+  const out = document.createElement('canvas')
+  const scale = Math.min(1, 520 / (r.x1 - r.x0 + 1))
+  out.width = Math.round((r.x1 - r.x0 + 1) * scale)
+  out.height = Math.round((r.y1 - r.y0 + 1) * scale)
+  const ctx = out.getContext('2d')
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(notice.pad, r.x0, r.y0, r.x1 - r.x0 + 1, r.y1 - r.y0 + 1, 0, 0, out.width, out.height)
+  return out.toDataURL('image/jpeg', 0.8)
+}
 /** Tout ce qui est montré, cadré en entier, les pièces `fresh` peintes en rouge : la vignette qui situe un gros plan. */
 function noticeInset(fresh, whole, view) {
   whole.getCenter(center)
@@ -619,7 +658,8 @@ window.__noticeStep = (n, opts = {}) => {
   const b = noticeBounds(px)
   const image = noticeCut(b ? noticeGrow(b, px.width, px.height, 0.03) : { x0: 0, y0: 0, x1: px.width - 1, y1: px.height - 1 }, 'image/jpeg', 0.8)
   const inset = zoomed ? noticeInset(fresh, whole, NOTICE_VIEWS[best]) : null
-  return { image, inset, view: best, turned, hidden, covered }
+  const top = opts.top ? noticeTop(fresh, best === 2 || best === 3) : null
+  return { image, inset, top, view: best, turned, hidden, covered }
 }
 /**
  * Tout le modèle sous la vue `view` (rang dans NOTICE_VIEWS), les pièces des étapes ≥ `first` entourées comme
