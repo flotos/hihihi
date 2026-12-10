@@ -170,7 +170,7 @@ try {
     fs.copyFileSync(path.join(dir, 'images', `${String(index! + 1).padStart(3, '0')}.png`), out)
     console.log(`Étape ${label(frame!)} (image ${state.done + 1} sur ${mine.length} de ce poste). Lis l'image : ${out}`)
     console.log(`Essais restants pour cette image : ${MAX_TRIES - state.tries}. Montage actuel : ${built.length} pièces.`)
-    if (index === 0) console.log('La table est vide : pose cette première pièce où tu veux, à z = 0.')
+    if (index === 0) console.log('La table est vide : pose ces premières pièces où tu veux, à z = 0 (seule leur disposition entre elles compte).')
   } else if (cmd === 'sac') {
     const left = [...bag()].filter(([, n]) => n > 0).sort()
     console.log('Dans le sac (identifiant couleur : nombre — taille à rot 0 en tenons x×y, hauteur en plates) :')
@@ -228,8 +228,12 @@ try {
     if (![1, 2, 3, 4, 5].includes(clarity) || !note.trim()) throw new Error('usage : valider "<poses>" <clarté 1-5> "<avis>"')
     const { errors } = feel(trial)
     if (errors.length) throw new Error(`impossible :\n  ${errors.join('\n  ')}\n(rien n'est validé : corrige et recommence)`)
-    // La toute première pièce se pose où l'on veut sur la table : on la ramène à l'endroit de la solution.
-    if (index === 0 && trial.length === 1) Object.assign(trial[0], { x: frame!.placements[0].x, y: frame!.placements[0].y })
+    // Les premières pièces se posent où l'on veut sur la table : on ramène le lot, d'un bloc, à l'endroit de la solution.
+    if (index === 0 && trial.length) {
+      const low = (ps: Placement[], k: 'x' | 'y') => Math.min(...ps.map((p) => p[k]))
+      const dx = low(frame!.placements, 'x') - low(trial, 'x'), dy = low(frame!.placements, 'y') - low(trial, 'y')
+      for (const p of trial) { p.x += dx; p.y += dy }
+    }
     const want = frame!.placements
     const wanted = new Map<string, number>()
     for (const p of want) wanted.set(keyOf(p), (wanted.get(keyOf(p)) ?? 0) + 1)
