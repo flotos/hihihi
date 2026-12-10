@@ -141,11 +141,12 @@ async function main(): Promise<number> {
       console.log(formatStepReport(steps))
       const outDir = values.out ?? path.join(ROOT, 'out', slugify(model.name))
       const { buildNotice } = await import('./render/notice.ts')
-      const { file, hiddenSteps } = await buildNotice(model, outDir, {
+      const { file, hiddenSteps, cramped } = await buildNotice(model, outDir, {
         secret: values.secret,
         progress: (n, total) => { if (n % 10 === 0 || n === total) console.log(`  étape ${n} / ${total}`) },
       })
       if (hiddenSteps.length) console.log(`ATTENTION ${hiddenSteps.length} étape(s) où l'image ne montre pas toutes les pièces neuves : ${hiddenSteps.join(', ')}.`)
+      if (cramped.length) console.log(`ATTENTION ${cramped.length} image(s) dont l'encadré ou les notes débordent du bloc : ${cramped.join(', ')}.`)
       console.log(`\nNotice : ${path.relative(process.cwd(), file)}`)
       return steps.forced ? 1 : 0
     }

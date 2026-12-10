@@ -106,8 +106,11 @@ function studLinks(placements: Placement[]): Map<Placement, Placement[]> {
 
 /** Au-delà, une étape qui empile ses pièces est montrée couche par couche. */
 const MAX_STACKED = 6
-/** Pièces par image, au plus : à cinq ou six, les monteurs d'essai notent l'image 3 sur 5 ou moins deux fois sur trois. */
-const MAX_SHOWN = 4
+/**
+ * Pièces par image, au plus. Les monteurs d'essai notaient mieux les images de quatre pièces, mais la notice en
+ * devenait hachée (une soixantaine d'images d'une seule pièce) : six, tant que le lot tient dans une zone.
+ */
+const MAX_SHOWN = 6
 /** Étendue d'une image, en tenons : au-delà le gros plan recule et la vue de dessus ne se compte plus. */
 const MAX_SPAN = 12
 /** Tenons vides entre les emprises de `p` et `q` (0 : elles se touchent ou se recouvrent). */
@@ -119,12 +122,12 @@ function apart(p: Placement, q: Placement): number {
  * Découpe un lot de pièces en images : une zone de travail par image (deux pièces séparées de plus d'un tenon,
  * deux dans un petit lot, ne sont pas de la même zone ; une pièce isolée rejoint la zone voisine si elle est à
  * trois tenons au plus), puis `MAX_SHOWN` pièces au
- * plus, la zone coupée en deux dans sa longueur. Une pièce reste après celles qui la portent.
+ * plus, la zone coupée en deux dans sa longueur, au plus grand vide entre deux pièces. Une pièce reste après celles qui la portent.
  */
 function zones(group: Placement[]): Placement[][] {
   let lots: Placement[][] = []
-  // Un petit lot tolère deux tenons d'écart ; au-delà, ou dès cinq pièces à un tenon près, chacun sa zone.
-  const reach = group.length > 4 ? 1 : 2
+  // Un lot qui tient dans une image tolère deux tenons d'écart ; plus gros, à un tenon près, chacun sa zone.
+  const reach = group.length > MAX_SHOWN ? 1 : 2
   const left = new Set(group)
   while (left.size) {
     const [seed] = left
@@ -153,7 +156,15 @@ function zones(group: Placement[]): Placement[][] {
     if (lot.length < 2 || (lot.length <= MAX_SHOWN && span(k) <= MAX_SPAN)) return [lot]
     const mid = (p: Placement) => p[k] + (k === 'x' ? fp(p).w : fp(p).d) / 2
     const sorted = [...lot].sort((a, b) => mid(a) - mid(b))
-    const first = new Set(sorted.slice(0, Math.ceil(lot.length / 2)))
+    // La coupe passe au plus grand vide entre deux pièces voisines (au plus près du milieu à égalité), sans
+    // laisser plus de `MAX_SHOWN` pièces d'un côté quand le lot en a trop.
+    const half = Math.ceil(lot.length / 2)
+    const lo = lot.length > MAX_SHOWN ? Math.max(1, lot.length - MAX_SHOWN) : 1
+    const hi = lot.length > MAX_SHOWN ? Math.min(lot.length - 1, MAX_SHOWN) : lot.length - 1
+    const gap = (j: number) => mid(sorted[j]) - mid(sorted[j - 1])
+    let cut = Math.min(hi, Math.max(lo, half))
+    for (let i = lo; i <= hi; i++) if (gap(i) > gap(cut) || (gap(i) === gap(cut) && Math.abs(i - half) < Math.abs(cut - half))) cut = i
+    const first = new Set(sorted.slice(0, cut))
     for (let moved = true; moved; ) {
       moved = false
       for (const p of [...first]) if (lot.some((q) => !first.has(q) && q.z < p.z && overlaps(p, q))) { first.delete(p); moved = true }
@@ -171,14 +182,15 @@ function zones(group: Placement[]): Placement[][] {
  */
 function levels(group: Placement[]): Placement[][] {
   const box = (p: Placement) => ({ ...footprint(findPart(p.part)!, p.rot), x: p.x, y: p.y })
-  const under = group.filter((p) => {
+  const buried = (p: Placement, lot: Placement[]) => {
     const a = box(p)
     let covered = 0
     for (let i = 0; i < a.w; i++) for (let j = 0; j < a.d; j++) {
-      if (group.some((q) => { const b = box(q); return q.z > p.z && !(b.x === a.x && b.y === a.y && b.w === a.w && b.d === a.d) && a.x + i >= b.x && a.x + i < b.x + b.w && a.y + j >= b.y && a.y + j < b.y + b.d })) covered++
+      if (lot.some((q) => { const b = box(q); return q.z > p.z && !(b.x === a.x && b.y === a.y && b.w === a.w && b.d === a.d) && a.x + i >= b.x && a.x + i < b.x + b.w && a.y + j >= b.y && a.y + j < b.y + b.d })) covered++
     }
     return covered * 2 >= a.w * a.d
-  })
+  }
+  const under = group.filter((p) => buried(p, group))
   if (!under.length) return [group]
   const first = new Set(under)
   for (let grown = true; grown; ) {
@@ -380,6 +392,11 @@ export function noticeHtml(d: NoticeData): string {
   .note { margin: 1.3mm 0 0; font-size: 8pt; line-height: 1.22; color: #1c2530; }
   .ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; margin-right: 0.35em; }
   .note.turn { color: #c8102e; font-weight: 600; }
+  .step.dense .parts { gap: 0.5mm; padding: 1.2mm 2mm; }
+  .step.dense .parts img { max-width: 11mm; max-height: 6mm; }
+  .step.dense .parts span { line-height: 1.05; }
+  .step.dense .where { max-height: 15mm; }
+  .step.dense .note { margin-top: 0.9mm; font-size: 7.5pt; line-height: 1.15; }
   .note.view { color: #5b6876; font-size: 7.5pt; }
   .top small { display: block; text-align: center; font-size: 7pt; color: #5b6876; margin-top: 0.6mm; }
   footer { grid-row: 4; font-size: 9pt; color: #5b6876; text-align: center; font-variant-numeric: tabular-nums; }
@@ -400,8 +417,9 @@ ${pages.join('\n')}
 /**
  * Rend les images puis écrit `<outDir>/notice.pdf`. Demande la bibliothèque LDraw, Playwright et Chromium.
  * `hiddenSteps` : les étapes dont l'image ne montre pas toutes les pièces neuves (à relire).
+ * `cramped` : les images dont l'encadré et les notes débordent encore du bloc, même en mise en page serrée.
  */
-export async function buildNotice(model: Model, outDir: string, opts: NoticeOptions = {}): Promise<{ file: string; hiddenSteps: number[] }> {
+export async function buildNotice(model: Model, outDir: string, opts: NoticeOptions = {}): Promise<{ file: string; hiddenSteps: number[]; cramped: string[] }> {
   const built = buildSteps(model)
   const report = stepReport(model)
   const lots = bom(model)
@@ -475,8 +493,9 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
         for (const p of group) done.add(p)
       })
     }
-    // Une pièce neuve que d'autres pièces neuves de l'image cachent pour l'essentiel passe dans une image à part,
-    // avant, avec ce qui la porte dans l'étape : on ne pose jamais dans la même image une pièce et celle qui la cache.
+    // Une pièce neuve que d'autres pièces neuves cachent sur l'image reste avec elles : la vue de dessus la montre.
+    // Sauf si le montage la couvre déjà pour moitié ou plus (elle se glisse sous un surplomb) : aucune vue ne la
+    // montrerait, elle passe alors dans une image d'avant, avec ce qui la porte dans l'étape.
     const stepOf = new Map<Placement, number>()
     mainSteps.forEach((ps, k) => ps.forEach((p) => stepOf.set(p, k + 1)))
     const isLoose = (group: Placement[], n: number, placed: Placement[]) => {
@@ -488,6 +507,14 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
       return seen.size < group.length
     }
     type Frame = (typeof pendingFrames)[number]
+    const columns = new Map<string, Placement[]>()
+    for (const p of mainSteps.flat()) { const a = footprint(findPart(p.part)!, p.rot); for (let i = 0; i < a.w; i++) for (let j = 0; j < a.d; j++) { const k = `${p.x + i},${p.y + j}`; columns.set(k, [...(columns.get(k) ?? []), p]) } }
+    const roofed = (p: Placement, n: number) => {
+      const a = footprint(findPart(p.part)!, p.rot)
+      let covered = 0
+      for (let i = 0; i < a.w; i++) for (let j = 0; j < a.d; j++) if (columns.get(`${p.x + i},${p.y + j}`)!.some((q) => q.z > p.z && stepOf.get(q)! < n)) covered++
+      return covered * 2 >= a.w * a.d
+    }
     const ground = Math.min(...mainSteps.flat().map((p) => p.z))
     const xs = model.placements.flatMap((p) => [p.x, p.x + footprint(findPart(p.part)!, p.rot).w])
     const mid = (Math.min(...xs) + Math.max(...xs)) / 2
@@ -544,11 +571,11 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
     for (const [at, f] of pendingFrames.entries()) {
       const ps = mainSteps[f.n - 1]
       const shot = await shoot(f)
-      // Trois lots au plus : d'abord les pièces que d'autres pièces neuves cachent (avec ce qui les porte), puis
-      // celles qui se voient, enfin celles que le montage cache sous cette vue (l'autre flanc, le dos), qui ont
-      // leur image sous un autre angle, avec ce qui se pose dessus.
+      // Trois lots au plus : d'abord les pièces que d'autres pièces neuves cachent et qu'on ne verrait pas non
+      // plus de dessus (avec ce qui les porte), puis celles qui se voient, enfin celles que le montage cache sous
+      // cette vue (l'autre flanc, le dos), qui ont leur image sous un autre angle, avec ce qui se pose dessus.
       const can = f.split && !f.group.some(isHanging)
-      const first = new Set(can ? shot.covered.map((k) => f.group[k]) : [])
+      const first = new Set(can ? shot.covered.map((k) => f.group[k]).filter((p) => roofed(p, f.n)) : [])
       for (let grown = first.size > 0; grown; ) {
         grown = false
         for (const p of [...first]) for (const q of f.group) if (!first.has(q) && q.z < p.z && overlaps(p, q)) { first.add(q); grown = true }
@@ -602,19 +629,28 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
     })
     const htmlFile = path.join(tmp, 'notice.html')
     fs.writeFileSync(htmlFile, html)
+    // Une colonne de gauche qui déborde de son bloc (cinq références et deux notes) passe en mise en page serrée ;
+    // celles qui débordent encore sont signalées.
+    const fit = `[...document.querySelectorAll('section.step[data-frame]')].flatMap((s) => {
+      const side = s.querySelector('.side'), over = () => side.getBoundingClientRect().bottom > s.getBoundingClientRect().bottom + 1
+      if (side && over()) s.classList.add('dense')
+      return side && over() ? [Number(s.dataset.frame)] : []
+    })`
     const print = await browser.newPage({ viewport: { width: 794, height: 1123 } })
     await print.goto(pathToFileURL(htmlFile).href)
+    const cramped = ((await print.evaluate(fit)) as number[]).map((k) => `${steps[k].n}${steps[k].part ?? ''}`)
     const out = path.join(outDir, 'notice.pdf')
     await print.pdf({ path: out, format: 'A4', printBackground: true, preferCSSPageSize: true })
     if (opts.frameDir) {
       fs.mkdirSync(opts.frameDir, { recursive: true })
       const sharp = await browser.newPage({ viewport: { width: 794, height: 1123 }, deviceScaleFactor: 2 })
       await sharp.goto(pathToFileURL(htmlFile).href)
+      await sharp.evaluate(fit)
       for (let i = 0; i < steps.length; i++)
         await sharp.locator(`section.step[data-frame="${i}"]`).screenshot({ path: path.join(opts.frameDir, `${String(i + 1).padStart(3, '0')}.png`) })
       await sharp.close()
     }
-    return { file: out, hiddenSteps: [...new Set(steps.filter((s) => s.hidden).map((s) => s.n))] }
+    return { file: out, hiddenSteps: [...new Set(steps.filter((s) => s.hidden).map((s) => s.n))], cramped }
   } finally {
     await browser.close()
     fs.rmSync(tmp, { recursive: true, force: true })
