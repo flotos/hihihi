@@ -725,6 +725,20 @@ if (VARIANTE !== 'plein') {
   })
 }
 
+// EURASIER_STOCK=pab : quatre références étaient indisponibles chez LEGO Pick a Brick (relevé de l'acheteur,
+// décembre 2026). Elles sont remplacées par des pièces de même aspect : les briques 1×2 brun foncé du masque et
+// la 1×2 brun-rouge du front par trois plates 1×2 de la même couleur empilées, la plate 1×4 de la langue par
+// la même en rose foncé (la teinte courante la plus proche ; deux plates 1×2 lavande laisseraient le bout de la
+// langue tenu par un seul tenon), et les briques 2×6 grises de l'intérieur (cachées) par des beiges.
+if ((typeof process !== 'undefined' ? process.env.EURASIER_STOCK : undefined) === 'pab') {
+  b.rework((ps) => ps.flatMap((p): Placement[] => {
+    if (p.part === 'brick_2x6' && p.color === INSIDE) return [{ ...p, color: CREAM }]
+    if (p.part === 'brick_1x2' && (p.color === MASK || p.color === 'reddish_brown')) return [0, 1, 2].map((k) => ({ ...p, part: 'plate_1x2', z: p.z + k }))
+    if (p.part === 'plate_1x4' && p.color === 'medium_lavender') return [{ ...p, color: 'dark_pink' }]
+    return [p]
+  }))
+}
+
 // Parties de la notice : le berceau (tronc, queue, panache), puis chaque patte d'une traite, puis la tête ;
 // l'aileron, à étape imposée, vient de toute façon en dernier. Cet ordre des pattes est celui qui renvoie le
 // moins de pièces à une partie ultérieure (18 : le bout d'une patte avant repose sur la collerette, quelques
