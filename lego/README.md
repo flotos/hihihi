@@ -83,7 +83,7 @@ Trois passes retravaillent les pièces d'un modèle écrit avec le `Builder`, sa
 - `hollow` (`src/hollow.ts`) : retire des pièces cachées (`wall: '+y'` pour une sculpture murale, dont le dos ne se voit pas) tant que chaque pièce garde son appui, ses liaisons, et chaque plan horizontal 60 % de ses tenons. `coreOnly` ne retire que le cœur.
 - `lattice` : refait l'intérieur caché en motif régulier d'une couleur à part, `piliers` (briques 2×4 empilées à pas fixe) ou `croisé` (nervures et poutres alternées), avec des cales sous les pièces visibles qui perdraient leur appui.
 
-Ces règles sont calculées, aucune n'a été confrontée à un montage réel. Sur un relief mince, l'intérieur est une petite poche : l'évider laisse vite une paroi de deux tenons. `models/eurasier-lune.model.ts` est évidé par défaut, intérieur en gris, sans tuiles sur les tenons (594 pièces au lieu de 718) ; `EURASIER_VARIANTE=plein|piliers|croise` et `EURASIER_TUILES=1` construisent les autres versions.
+Ces règles sont calculées, aucune n'a été confrontée à un montage réel. Sur un relief mince, l'intérieur est une petite poche : l'évider laisse vite une paroi de deux tenons. `models/eurasier-lune.model.ts` est évidé par défaut, intérieur en gris, sans tuiles sur les tenons (594 pièces au lieu de 718 ; 612 avec les quatre références indisponibles chez Pick a Brick remplacées par des plates empilées, ce qui est le défaut, `EURASIER_STOCK=catalogue` garde les pièces d'origine) ; `EURASIER_VARIANTE=plein|piliers|croise` et `EURASIER_TUILES=1` construisent les autres versions.
 
 ## Monter partie par partie
 

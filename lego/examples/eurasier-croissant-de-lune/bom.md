@@ -1,6 +1,6 @@
 # Pièces — Eurasier croissant de lune
 
-**594 pièces, 86 références**
+**612 pièces, 84 références**
 
 | Qté | Pièce | Couleur | BrickLink | Élément LEGO | Sets | Dernière année |
 |---:|---|---|---|---|---:|---:|
@@ -9,6 +9,7 @@
 | 50 | Brick 1 x 2 (`brick_1x2`) | Dark Orange | 3004 / 68 | 4579659 | 126 | 2026 |
 | 34 | Brick 1 x 4 (`brick_1x4`) | Dark Orange | 3010 / 68 | 6223040 | 65 | 2026 |
 | 34 | Brick 2 x 3 (`brick_2x3`) | Dark Orange | 3002 / 68 | 6536259 | 13 | 2026 |
+| 28 | Plate 1 x 2 (`plate_1x2`) | Dark Brown | 3023 / 120 | 6058221 | 172 | 2026 |
 | 28 | Slope Brick 45 2 x 2 (`slope_45_2x2`) | Dark Orange | 3039 / 68 | 6248859 | 37 | 2026 |
 | 19 | Brick 2 x 4 (`brick_2x4`) | Light Bluish Gray | 3001 / 86 | 4211385 | 666 | 2026 |
 | 16 | Brick 1 x 3 (`brick_1x3`) | Medium Nougat | 3622 / 150 | 6192922 | 78 | 2026 |
@@ -17,10 +18,9 @@
 | 14 | Brick 1 x 3 (`brick_1x3`) | Light Bluish Gray | 3622 / 86 | 4211428 | 523 | 2026 |
 | 14 | Plate 1 x 1 (`plate_1x1`) | Dark Orange | 3024 / 68 | 6186012 | 129 | 2026 |
 | 13 | Brick 2 x 4 (`brick_2x4`) | Dark Orange | 3001 / 68 | 6487946 | 23 | 2026 |
+| 12 | Brick 2 x 6 (`brick_2x6`) | Tan | 2456 / 2 | 4181134 | 218 | 2026 |
 | 11 | Brick 2 x 2 (`brick_2x2`) | Dark Orange | 3003 / 68 | 6212081 | 61 | 2026 |
 | 10 | Plate 1 x 1 (`plate_1x1`) | Dark Brown | 3024 / 120 | 6194729 | 95 | 2026 |
-| 8 | Brick 1 x 2 (`brick_1x2`) | Dark Brown | 3004 / 120 | 6058257 | 54 | 2026 |
-| 8 | Brick 2 x 6 (`brick_2x6`) | Tan | 2456 / 2 | 4181134 | 218 | 2026 |
 | 8 | Slope Brick 45 2 x 1 (`slope_45_2x1`) | Dark Brown | 3040 / 120 | 4518557 | 80 | 2026 |
 | 8 | Slope Brick 45 2 x 1 (`slope_45_2x1`) | Tan | 3040 / 2 | 4121972 | 261 | 2026 |
 | 7 | Brick 1 x 4 (`brick_1x4`) | Light Bluish Gray | 3010 / 86 | 4211394 | 691 | 2026 |
@@ -38,9 +38,7 @@
 | 4 | Brick 1 x 8 (`brick_1x8`) | Dark Orange | 3008 / 68 | 6264069 | 29 | 2026 |
 | 4 | Brick 2 x 2 (`brick_2x2`) | Medium Nougat | 3003 / 150 | 6058085 | 135 | 2026 |
 | 4 | Brick 2 x 3 (`brick_2x3`) | Light Bluish Gray | 3002 / 86 | 4211386 | 417 | 2026 |
-| 4 | Brick 2 x 6 (`brick_2x6`) | Light Bluish Gray | 2456 / 86 | 4274668 | 352 | 2026 |
 | 4 | Plate 1 x 1 (`plate_1x1`) | Black | 3024 / 11 | 302426 | 1461 | 2026 |
-| 4 | Plate 1 x 2 (`plate_1x2`) | Dark Brown | 3023 / 120 | 6058221 | 172 | 2026 |
 | 4 | Slope Brick 45 2 x 1 Inverted with Inner Stopper Ring (`slope_45_2x1_inv`) | Tan | 3665 / 2 | 4159196 | 180 | 2026 |
 | 4 | Slope Brick 45 2 x 2 Inverted with Flat Bottom Pin with Inner Stopper Ring (`slope_45_2x2_inv`) | Tan | 3660 / 2 | 6622621 | 222 | 2026 |
 | 3 | Brick 1 x 1 (`brick_1x1`) | Tan | 3005 / 2 | 4113915 | 521 | 2026 |
@@ -49,6 +47,7 @@
 | 3 | Brick 1 x 6 (`brick_1x6`) | Tan | 3009 / 2 | 4112982 | 329 | 2026 |
 | 3 | Brick 2 x 8 (`brick_2x8`) | Light Bluish Gray | 3007 / 86 | 6037399 | 185 | 2026 |
 | 3 | Slope Brick 31 1 x 2 x 0.667 (`cheese_1x2`) | Tan | 85984 / 2 | 4624086 | 345 | 2026 |
+| 3 | Plate 1 x 2 (`plate_1x2`) | Reddish Brown | 3023 / 88 | 4211150 | 1010 | 2026 |
 | 3 | Plate 2 x 3 (`plate_2x3`) | Medium Nougat | 3021 / 150 | 6334099 | 95 | 2026 |
 | 2 | Brick 1 x 1 (`brick_1x1`) | Medium Nougat | 3005 / 150 | 6057986 | 251 | 2026 |
 | 2 | Brick 1 x 6 (`brick_1x6`) | Medium Nougat | 3009 / 150 | 6099341 | 79 | 2026 |
@@ -72,7 +71,6 @@
 | 2 | Tile 1 x 2 with Groove (`tile_1x2`) | Medium Nougat | 3069 / 150 | 6021997 | 262 | 2026 |
 | 1 | Brick 1 x 1 (`brick_1x1`) | Light Bluish Gray | 3005 / 86 | 4211389 | 800 | 2026 |
 | 1 | Brick 1 x 2 (`brick_1x2`) | Dark Bluish Gray | 3004 / 85 | 4211088 | 696 | 2026 |
-| 1 | Brick 1 x 2 (`brick_1x2`) | Reddish Brown | 3004 / 88 | 4613963 | 566 | 2026 |
 | 1 | Brick 1 x 3 (`brick_1x3`) | Black | 3622 / 11 | 362226 | 710 | 2026 |
 | 1 | Brick 1 x 8 (`brick_1x8`) | Light Bluish Gray | 3008 / 86 | 4211392 | 305 | 2026 |
 | 1 | Brick 2 x 2 (`brick_2x2`) | Dark Brown | 3003 / 120 | 6092677 | 29 | 2025 |
@@ -83,7 +81,7 @@
 | 1 | Brick 2 x 4 (`brick_2x4`) | Dark Bluish Gray | 3001 / 85 | 4211085 | 508 | 2026 |
 | 1 | Brick 2 x 4 (`brick_2x4`) | Reddish Brown | 3001 / 88 | 4211201 | 392 | 2026 |
 | 1 | Plate 1 x 4 (`plate_1x4`) | Dark Orange | 3710 / 68 | 6074892 | 163 | 2026 |
-| 1 | Plate 1 x 4 (`plate_1x4`) | Medium Lavender | 3710 / 157 | 6015108 | 114 | 2026 |
+| 1 | Plate 1 x 4 (`plate_1x4`) | Dark Pink | 3710 / 47 | 6161222 | 73 | 2026 |
 | 1 | Plate 1 x 4 (`plate_1x4`) | Tan | 3710 / 2 | 4113233 | 840 | 2026 |
 | 1 | Plate 2 x 3 (`plate_2x3`) | Tan | 3021 / 2 | 4118790 | 642 | 2026 |
 | 1 | Plate 2 x 4 (`plate_2x4`) | Tan | 3020 / 2 | 4114309 | 879 | 2026 |
