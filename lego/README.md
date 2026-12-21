@@ -87,7 +87,7 @@ Ces règles sont calculées, aucune n'a été confrontée à un montage réel. S
 
 ## Monter partie par partie
 
-`b.chapters((piece) => numéro)`, appelé en dernier, range les pièces en parties du modèle (base, pattes, tête…). La notice finit une partie avant d'entamer la suivante, dans l'ordre des numéros ; une pièce sans numéro suit celles qui la portent, et une pièce qui doit en porter une autre d'une partie plus tardive passe avec elle. `models/eurasier-lune.model.ts` déclare six parties : corps et queue, patte avant, patte arrière, les deux pattes du fond, tête. L'ordre vient d'un essai des 120 possibles : celui-ci est celui où le moins de pièces changent de partie pour en porter d'autres.
+`b.chapters((piece) => numéro)`, appelé en dernier, range les pièces en parties du modèle (base, pattes, tête…). La notice finit une partie avant d'entamer la suivante, dans l'ordre des numéros ; une pièce sans numéro suit celles qui la portent, et une pièce qui doit en porter une autre d'une partie plus tardive passe avec elle. `models/eurasier-lune.model.ts` déclare cinq parties : tout le corps, tête comprise, puis chaque patte ; ce qui dépasse et se heurte facilement vient en dernier. Son appareillage a été recalculé à inventaire égal pour mieux tenir pendant le montage : voir `reports/Solidité du croissant.md`.
 
 ## Ajouter une pièce
 

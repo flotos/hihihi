@@ -9,6 +9,7 @@
 // est du côté -y, le mur du côté +y). On voit donc les flancs lisses des
 // briques, et chaque volume (collerette, museau, pattes) avance plus ou moins
 // vers le spectateur. Le dos de la sculpture est plan, contre le mur.
+import fs from 'node:fs'
 import { Builder, findPart, hollow, lattice, mergeParts, retile, visible, type Placement } from '../src/index.ts'
 
 type P = [number, number, number] // x, y (épaisseur), u (hauteur), en tenons
@@ -739,21 +740,34 @@ if ((typeof process !== 'undefined' ? process.env.EURASIER_STOCK : undefined) !=
   }))
 }
 
-// Parties de la notice : le berceau (tronc, queue, panache), puis chaque patte d'une traite, puis la tête ;
-// l'aileron, à étape imposée, vient de toute façon en dernier. Cet ordre des pattes est celui qui renvoie le
-// moins de pièces à une partie ultérieure (18 : le bout d'une patte avant repose sur la collerette, quelques
-// briques du tronc sur la cuisse). Une pièce prend la partie de la région qui couvre le plus de ses cellules ;
-// celles posées hors de la grille (oreilles, griffes, jambe levée) suivent la pièce qui les porte.
-const PARTIE: Record<Region, number> = {
-  trunk: 1, tail: 1, plume: 1,
-  front: 2, paw: 2,
-  hind: 3, pawHind: 3,
-  hindFar: 4, pawHindFar: 4,
-  frontFar: 5, pawFar: 5,
-  ruff: 6, head: 6, muzzle: 6,
+// Appareillage solide (défaut) : exactement les mêmes pièces, disposées autrement pour que chaque pièce tienne mieux
+// pendant le montage. Le découpage ci-dessus empile des colonnes côte à côte ; celui-ci, calculé par
+// scripts/solidite (voir reports/Solidité du croissant.md), croise les joints d'un rang à l'autre et déplace le
+// remplissage caché là où il lie la coque. EURASIER_MONTAGE=origine garde le premier découpage.
+if (VARIANTE === 'evide' && (typeof process !== 'undefined' ? process.env.EURASIER_MONTAGE : undefined) !== 'origine' && (typeof process !== 'undefined' ? process.env.EURASIER_STOCK : undefined) !== 'catalogue' && COAT === 'dark_orange') {
+  type Row = [string, string, number, number, number, Placement['rot']]
+  const rows: Row[] = JSON.parse(fs.readFileSync(new URL('./eurasier-lune.pieces.json', import.meta.url), 'utf8'))
+  const count = (ps: { part: string; color: string }[]) => ps.map((p) => `${p.part}|${p.color}`).sort().join('\n')
+  b.rework((ps) => {
+    const next = [...rows.map(([part, color, x, y, z, rot]) => ({ part, color, x, y, z, rot })), ...ps.filter((p) => p.step !== undefined)]
+    if (count(next) !== count(ps)) throw new Error("l'appareillage solide n'utilise pas exactement les mêmes pièces : recalculer eurasier-lune.pieces.json")
+    return next
+  })
 }
+
+// Parties de la notice : d'abord tout le corps (tronc, panache, cuisses, collerette, tête), rang par rang, pour que
+// chaque rang verrouille le précédent sur toute la longueur ; puis chaque patte d'une traite, en dernier : elles
+// dépassent, et on les heurterait en montant la tête. L'aileron, à étape imposée, vient de toute façon à la fin.
+const PARTIE: Record<Region, number> = {
+  trunk: 1, tail: 1, plume: 1, ruff: 1, head: 1, muzzle: 1, hind: 1, hindFar: 1, pawHind: 1, pawHindFar: 1,
+  front: 2, paw: 2,
+  frontFar: 3, pawFar: 3,
+}
+const JAMBE_LEVEE = 4, JAMBE_DRESSEE = 5
 b.chapters((p) => {
   if (p.step !== undefined) return undefined
+  if (p.x >= HIND_X && p.x <= HIND_X + 1 && p.y <= -7 && p.z >= (HIND_C + 2) * 3) return JAMBE_LEVEE
+  if (p.x >= KNEE_X - 1 && p.y >= LEG_Y && p.z >= cut * 3) return JAMBE_DRESSEE
   const part = findPart(p.part)!
   const [w, d] = p.rot === 90 || p.rot === 270 ? [part.d, part.w] : [part.w, part.d]
   const votes = new Map<number, number>()
