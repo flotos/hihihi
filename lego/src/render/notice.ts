@@ -536,10 +536,20 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
     // Les tenons du modèle, pour savoir sur combien d'entre eux une pièce repose au moment où on la pose.
     const studAt = new Map<string, Placement>()
     for (const p of model.placements) { const part = findPart(p.part)!; for (const [a, b] of studCells(part, p.rot)) studAt.set(`${p.x + a},${p.y + b},${p.z + part.h}`, p) }
-    // Une pièce tenue par un seul tenon : l'étape où une autre pièce vient la coiffer, d'ici là on la soutient.
-    const hold = (p: Placement, n: number): string => {
-      const next = Math.min(...touching.get(p)!.filter((q) => q.z > p.z).map((q) => stepOf.get(q) ?? Infinity))
-      return next > n && Number.isFinite(next) ? ` Soutenez-la : l'étape ${next} la bloque.` : ''
+    // Pièces de plus d'un tenon qui ne tiennent que par un seul à la pose, et qu'une étape ultérieure vient coiffer :
+    // une seule note pour l'image, avec l'étape à partir de laquelle on peut les lâcher.
+    const engaged = (p: Placement, n: number, placed: Placement[], group: Placement[]) => underCells(findPart(p.part)!, p.rot)
+      .filter(([a, b]) => { const q = studAt.get(`${p.x + a},${p.y + b},${p.z}`); return q && ((stepOf.get(q) ?? Infinity) < n || placed.includes(q) || group.includes(q)) }).length
+    const lockStep = (p: Placement) => Math.min(...touching.get(p)!.filter((q) => q.z > p.z).map((q) => stepOf.get(q) ?? Infinity))
+    const isFrail = (p: Placement, n: number, placed: Placement[], group: Placement[]) => {
+      const part = findPart(p.part)!, lock = lockStep(p)
+      return part.w * part.d > 1 && engaged(p, n, placed, group) === 1 && lock > n && Number.isFinite(lock)
+    }
+    const frail = (group: Placement[], n: number, placed: Placement[]): string[] => {
+      const list = group.filter((p) => isFrail(p, n, placed, group))
+      if (!list.length) return []
+      const names = [...new Set(list.map((p) => { const part = findPart(p.part)!; return `${partLabel(part.id, part.family)} ${findColor(p.color)?.name ?? ''}` }))]
+      return [`Un seul tenon tient ${list.length > 1 ? 'ces pièces' : 'cette pièce'} : ${names.join(', ')}. À soutenir jusqu'à l'étape ${Math.max(...list.map(lockStep))}.`]
     }
     // Pièces posées à moitié (ou plus) au-dessus du vide, et de quel côté elles dépassent sur l'image.
     const jutting = (group: Placement[], n: number, placed: Placement[], view: number): string[] => group.flatMap((p) => {
@@ -547,7 +557,7 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
       const cells = underCells(part, p.rot)
       const on = cells.filter(([a, b]) => { const q = studAt.get(`${p.x + a},${p.y + b},${p.z}`); return q && ((stepOf.get(q) ?? Infinity) < n || placed.includes(q) || group.includes(q)) })
       const off = cells.filter((c) => !on.includes(c))
-      if (!on.length || off.length < 2 || on.length >= off.length) return []
+      if (!on.length || off.length < 2 || on.length >= off.length || isFrail(p, n, placed, group)) return []
       const mean = (list: [number, number][], k: 0 | 1) => list.reduce((sum, c) => sum + c[k], 0) / list.length
       const dx = mean(off, 0) - mean(on, 0), dy = mean(off, 1) - mean(on, 1)
       const back = view === 2 || view === 3
@@ -555,7 +565,7 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
         : Math.abs(dx) >= Math.abs(dy) ? `dépasse vers la ${(dx > 0) !== back ? 'droite' : 'gauche'} de l'image`
         : `dépasse vers ${dy < 0 ? "l'avant" : 'le dos'} du modèle`
       const twin = group.some((q) => q !== p && q.part === p.part && q.color === p.color)
-      return [`${twin ? 'Une' : 'La'} ${partLabel(part.id, part.family)} ${findColor(p.color)?.name ?? ''} ne tient que par ${on.length} tenon${on.length > 1 ? 's' : ''} : le reste ${side}.${on.length === 1 ? hold(p, n) : ''}`]
+      return [`${twin ? 'Une' : 'La'} ${partLabel(part.id, part.family)} ${findColor(p.color)?.name ?? ''} ne tient que par ${on.length} tenon${on.length > 1 ? 's' : ''} : le reste ${side}.`]
     })
     // Pentes d'un lot : leur rang dans l'étape et le sens où elles descendent (pour une pente inversée, le côté
     // qui déborde), pour la flèche de la vue de dessus.
@@ -592,7 +602,7 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
         n: f.n, part: f.part, image: shot.image, inset: shot.inset, top: shot.top, view: shot.view, turned: shot.turned && steps.length > 0, hidden: shot.hidden.length,
         lines: lines(bom({ ...model, placements: f.group })), under: f.group.every(isHanging), inverted: !!shot.top && f.group.some((p) => p.part.endsWith('_inv') && findPart(p.part)?.family === 'slope'), loose: f.loose, table: !!f.loose && f.group.every((p) => p.z === ground), locks, base: f.n === 1 && !f.placed.length && f.group.length > 1,
         above: above && !locks, piles: pileNotes, ranked: !!shot.top && ranksOf(f).length > 0,
-        jut: f.group.some(isHanging) ? [] : jutting(f.group, f.n, f.placed.map((k) => mainSteps[f.n - 1][k]), shot.view).slice(0, 2),
+        jut: f.group.some(isHanging) ? [] : ((placed) => [...frail(f.group, f.n, placed), ...jutting(f.group, f.n, placed, shot.view)].slice(0, 2))(f.placed.map((k) => mainSteps[f.n - 1][k])),
       })
     }
     for (const [at, f] of pendingFrames.entries()) {
