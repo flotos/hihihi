@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadModel } from '../../../src/load.ts'
+import { buildStages } from '../../../src/steps.ts'
 import { buildNotice, type NoticeFrame } from '../../../src/render/notice.ts'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -18,7 +19,7 @@ if (cmd === 'coulisses') {
   let frames: NoticeFrame[] = []
   // Une image par bloc du livret : exactement ce que voit le lecteur (numéro, vignette, encadré, notes, image).
   await buildNotice(model, dir, { secret: true, onFrames: (f) => (frames = f), frameDir: path.join(dir, 'images') })
-  fs.writeFileSync(path.join(dir, 'solution.json'), JSON.stringify({ model: { ...model, name: 'essai' }, frames }))
+  fs.writeFileSync(path.join(dir, 'solution.json'), JSON.stringify({ model: { ...model, name: 'essai' }, frames, stages: model.forms?.length ? buildStages(model).map((s) => ({ kind: s.kind, before: s.before ?? [], source: s.source.flat() })) : undefined }))
   fs.mkdirSync(path.join(dir, 'postes'), { recursive: true })
   console.log(`${frames.length} images d'étape (${new Set(frames.map((f) => f.n)).size} étapes) dans ${dir}`)
 } else if (cmd === 'poste') {

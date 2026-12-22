@@ -169,8 +169,18 @@ export function validate(model: Model, opts: { year?: number } = {}): Report {
   // --- Pièces qui ne reposent sur rien : elles tiennent par le dessus, à clipser par-dessous.
   if (groups.length === 1) {
     const hanging: number[] = []
+    // Une forme montée à l'envers se renverse : ce qui pend dans le modèle fini s'y pose par-dessus, sur ses tenons.
+    const flipped = new Set((model.forms ?? []).filter((f) => f.flip).map((f) => f.id))
+    const laid = new Set<number>()
     model.placements.forEach((p, i) => {
-      if (!valid[i] || p.z <= ground) return
+      if (!valid[i] || p.form === undefined || !flipped.has(p.form)) return
+      for (const [dx, dy] of underCells(findPart(p.part)!, p.rot)) {
+        const under = studs.get(key(p.x + dx, p.y + dy, p.z))
+        if (under !== undefined && under !== i && model.placements[under].form === p.form) laid.add(under)
+      }
+    })
+    model.placements.forEach((p, i) => {
+      if (!valid[i] || p.z <= ground || laid.has(i)) return
       for (const [dx, dy] of underCells(findPart(p.part)!, p.rot)) {
         const under = studs.get(key(p.x + dx, p.y + dy, p.z))
         if (under !== undefined && under !== i) return

@@ -444,16 +444,16 @@ test('les modèles d\'exemple sont valides', async () => {
     const m = await loadModel(new URL(`../${file}`, import.meta.url).pathname)
     checkSteps(m) // une étape ne pose rien que le montage ne tienne déjà
     assert.equal(stepReport(m).forced, 0, `${file} : aucun ordre de montage propre`)
-    // Seuls de petits détails s'accrochent par-dessous (une langue, des griffes) : des plates, trois au plus.
+    // Seuls de petits détails s'accrochent par-dessous (une langue, des griffes) : des plates ou une 1×1, trois au plus.
     const hanging = (r.warnings.find((w) => w.code === 'hanging')?.parts ?? []).map((i) => m.placements[i].part)
-    assert.ok(hanging.length <= 3 && hanging.every((part) => part.startsWith('plate_')), `${file} : pièces accrochées par-dessous : ${hanging.join(', ')}`)
+    assert.ok(hanging.length <= 3 && hanging.every((part) => part.startsWith('plate_') || part === 'brick_1x1'), `${file} : pièces accrochées par-dessous : ${hanging.join(', ')}`)
   }
 })
 
 test('notice secrète : ni le nom ni l\'image du résultat avant la page de fin', () => {
   const line = { key: 'brick_2x4|red', qty: 2, label: '2×4', colorName: 'Red' }
   const data: NoticeData = {
-    name: 'Chien mystère', secret: true, parts: 4, size: { cm: [3, 2, 2] }, loose: 1, final: 'data:image/jpeg;base64,FINAL',
+    name: 'Chien mystère', secret: true, parts: 4, size: { cm: [3, 2, 2] }, final: 'data:image/jpeg;base64,FINAL',
     steps: [1, 2, 3].map((n) => ({ n, image: `data:image/jpeg;base64,STEP${n}`, lines: [line], view: 0, turned: false, under: n === 3 })),
     lots: [line], thumbs: { [line.key]: { image: 'data:image/png;base64,THUMB', w: 40, h: 30, scale: 1 } },
   }

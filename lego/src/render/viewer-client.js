@@ -699,6 +699,17 @@ function noticeTop(fresh, back, slopes = [], ranks = []) {
   }
   return out.toDataURL('image/jpeg', 0.8)
 }
+/** Une flèche rouge bordée de blanc, de `a` à `b` (pixels). */
+function noticeArrow(ctx, [ax, ay], [bx, by], width) {
+  const len = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / len, uy = (by - ay) / len, head = Math.min(len * 0.5, width * 3.2)
+  for (const [w, color] of [[width * 2, '#ffffff'], [width, '#e4002b']]) {
+    ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+    ctx.beginPath()
+    ctx.moveTo(ax, ay); ctx.lineTo(bx, by)
+    ctx.moveTo(bx - ux * head - uy * head * 0.8, by - uy * head + ux * head * 0.8); ctx.lineTo(bx, by); ctx.lineTo(bx - ux * head + uy * head * 0.8, by - uy * head - ux * head * 0.8)
+    ctx.stroke()
+  }
+}
 /** Tout ce qui est montré, cadré en entier, les pièces `fresh` peintes en rouge : la vignette qui situe un gros plan. */
 function noticeInset(fresh, whole, view) {
   whole.getCenter(center)
@@ -771,10 +782,10 @@ window.__noticeStep = (n, opts = {}) => {
 /**
  * Assemblage : les lots 1 à k-1 déjà réunis (estompés), le lot k soulevé juste au-dessus de sa place. JPEG et vue.
  */
-window.__noticeJoin = (k, prev = 0) => {
+window.__noticeJoin = (k, prev = 0, contacts = []) => {
   const N = noticeSetup()
   const fresh = N.parts.filter((p) => p.step === k - 1)
-  const lift = 72 // trois briques : assez pour voir où il va
+  const lift = 96 // quatre briques : assez pour voir où il va et loger les flèches
   const whole = new THREE.Box3()
   for (const p of fresh) { p.group.position.y -= lift; p.box.translate(new THREE.Vector3(0, lift, 0)) }
   model.updateMatrixWorld(true)
@@ -789,6 +800,13 @@ window.__noticeJoin = (k, prev = 0) => {
   const px = noticePixels()
   restore()
   const b = noticeBounds(px)
+  // Une flèche par bout du joint : du dessous de la forme soulevée jusqu'au tenon qui la reçoit.
+  const ctx = notice.pad.getContext('2d')
+  const spot = ([x, y, z], up) => {
+    const v = new THREE.Vector3((x + 0.5) * 20, z * 8 + up, -(y + 0.5) * 20).project(camera)
+    return [((v.x + 1) / 2) * px.width, ((1 - v.y) / 2) * px.height]
+  }
+  for (const c of contacts) noticeArrow(ctx, spot(c, lift - 8), spot(c, 4), px.width / 110)
   const image = noticeCut(b ? noticeGrow(b, px.width, px.height, 0.03) : { x0: 0, y0: 0, x1: px.width - 1, y1: px.height - 1 }, 'image/jpeg', 0.85)
   for (const p of fresh) { p.group.position.y += lift; p.box.translate(new THREE.Vector3(0, -lift, 0)) }
   model.updateMatrixWorld(true)
@@ -832,7 +850,13 @@ window.__noticeShot = (view, opts = {}) => {
   const N = noticeSetup()
   if (opts.accessory) setAccessory(ACC_MODES.indexOf(opts.accessory))
   else { noticeShow(Infinity); frame(model) }
-  if (opts.only !== undefined) noticeShow(0, opts.only)
+  if (opts.only !== undefined) {
+    noticeShow(0, opts.only)
+    const box = new THREE.Box3()
+    for (const p of N.parts) if (p.group.visible) box.union(p.box)
+    box.getCenter(center)
+    radius = box.getSize(new THREE.Vector3()).length() / 2
+  }
   noticeLook(view)
   const px = noticePixels()
   const b = noticeBounds(px)

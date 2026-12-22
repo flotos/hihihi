@@ -13,7 +13,7 @@ import type { NoticeFrame } from '../../../src/render/notice.ts'
 const MAX_TRIES = 8
 const VIEWS = ['devant-droite', 'devant-gauche', 'dos-gauche', 'dos-droite', 'haut-droite', 'haut-gauche']
 const [dir, poste, cmd, ...args] = process.argv.slice(2)
-const { model, frames } = JSON.parse(fs.readFileSync(path.join(dir, 'solution.json'), 'utf8')) as { model: Model; frames: NoticeFrame[] }
+const { model, frames, stages } = JSON.parse(fs.readFileSync(path.join(dir, 'solution.json'), 'utf8')) as { model: Model; frames: NoticeFrame[]; stages?: { kind: string; before: Placement[]; source: Placement[] }[] }
 const stateFile = path.join(dir, 'postes', `${poste}.json`)
 const state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as { from: number; to: number; done: number; tries: number; travail: string }
 const save = () => fs.writeFileSync(stateFile, JSON.stringify(state))
@@ -24,7 +24,17 @@ const index = mine[state.done] // rang de l'image en cours dans le livret
 const frame = index === undefined ? undefined : frames[index]
 const label = (f: NoticeFrame) => `${f.n}${f.part ?? ''}`
 /** Ce qui est monté avant l'image en cours : la solution des images précédentes (le montage est remis d'aplomb après chaque validation). */
-const built = frames.slice(0, index ?? frames.length).flatMap((f) => f.placements)
+// Par formes : seul ce qui est monté de la forme en cours est sur la table ; à l'assemblage, ce qui est déjà réuni.
+const stage = stages && frame?.stage !== undefined ? stages[frame.stage] : undefined
+const lower = (ps: Placement[], k: 'x' | 'y' | 'z') => Math.min(...ps.map((p) => p[k]))
+/** Page d'assemblage : la forme à clipser, ramenée à l'origine, et l'endroit où elle va. */
+const lot = stage?.kind === 'join' ? stages![frame!.stage! - 1].source : []
+const home = lot.length ? { x: lower(lot, 'x'), y: lower(lot, 'y'), z: lower(lot, 'z') } : { x: 0, y: 0, z: 0 }
+const built = !stage ? frames.slice(0, index ?? frames.length).flatMap((f) => f.placements)
+  : lot.length ? stages!.slice(0, frame!.stage! - 1).flatMap((s) => s.source)
+  : [...stage.before, ...frames.slice(0, index).filter((f) => f.stage === frame!.stage).flatMap((f) => f.placements)]
+/** Première image d'une forme : la table est vide, les pièces se posent où l'on veut. */
+const fresh = !built.length
 
 const cellsOf = (p: Placement) => {
   const part = findPart(p.part)!
@@ -43,6 +53,11 @@ const keyOf = (p: Placement) => {
 }
 
 function parse(text: string): Placement[] {
+  if (lot.length) {
+    const n = text.trim().split(/\s+/).map(Number)
+    if (n.length !== 3 || n.some((v) => !Number.isInteger(v))) throw new Error('assemblage : donne « x y z », le coin (x min, y min, z min) où va la forme entière')
+    return lot.map((p) => ({ ...p, form: undefined, x: p.x - home.x + n[0], y: p.y - home.y + n[1], z: p.z - home.z + n[2] }))
+  }
   return text.split(/[;\n]/).map((s) => s.trim()).filter(Boolean).map((s) => {
     const [part, color, x, y, z, rot = '0'] = s.split(/\s+/)
     if (!findPart(part)) throw new Error(`pièce inconnue « ${part} » (voir : atelier sac)`)
@@ -57,7 +72,8 @@ function parse(text: string): Placement[] {
 function bag(): Map<string, number> {
   const left = new Map<string, number>()
   for (const p of model.placements) if (p.step === undefined) left.set(`${p.part} ${p.color}`, (left.get(`${p.part} ${p.color}`) ?? 0) + 1)
-  for (const p of built) left.set(`${p.part} ${p.color}`, left.get(`${p.part} ${p.color}`)! - 1)
+  const used = stage ? [...built, ...stages!.slice(0, frame!.stage!).flatMap((s) => s.kind === 'join' || stage.kind !== 'form' ? [] : s.source)] : built
+  for (const p of used) { const k = `${p.part.replace('~', '')} ${p.color}`; left.set(k, (left.get(k) ?? 0) - 1) }
   return left
 }
 
@@ -65,8 +81,9 @@ function bag(): Map<string, number> {
 function feel(trial: Placement[]): { errors: string[]; notes: string[] } {
   const errors: string[] = [], notes: string[] = []
   const left = bag()
-  for (const p of trial) {
-    const k = `${p.part} ${p.color}`
+  if (lot.length) left.clear()
+  for (const p of lot.length ? [] : trial) {
+    const k = `${p.part.replace('~', '')} ${p.color}`
     left.set(k, (left.get(k) ?? 0) - 1)
     if (left.get(k)! < 0) errors.push(`il ne reste pas assez de « ${k} » dans le sac`)
   }
@@ -84,7 +101,8 @@ function feel(trial: Placement[]): { errors: string[]; notes: string[] } {
   const st = (p: Placement) => studCells(findPart(p.part)!, p.rot).map(([a, b]) => `${p.x + a},${p.y + b},${p.z + findPart(p.part)!.h}`)
   const un = (p: Placement) => underCells(findPart(p.part)!, p.rot).map(([a, b]) => `${p.x + a},${p.y + b},${p.z}`)
   for (const p of all) { for (const c of st(p)) studs.add(c); for (const c of un(p)) unders.add(c) }
-  for (const p of trial) {
+  if (lot.length && !trial.some((p) => un(p).some((c) => built.some((q) => st(q).includes(c))))) notes.push('la forme ne se clipse à rien')
+  for (const p of lot.length ? [] : trial) {
     const held = un(p).some((c) => studs.has(c)) || st(p).some((c) => unders.has(c))
     if (!held) notes.push(`${show(p)} : ne tient à rien par les tenons${p.z === 0 ? ' (posée sur la table)' : ' (elle tomberait)'}`)
   }
@@ -94,8 +112,9 @@ function feel(trial: Placement[]): { errors: string[]; notes: string[] } {
 async function render(trial: Placement[], view: number, out: string, title: string) {
   const { viewerHtml } = await import('../../../src/render/viewer.ts')
   const { launchChromium } = await import('../../../src/render/png.ts')
-  const m: Model = { name: 'essai', placements: [...built, ...trial.map((p) => ({ ...p, step: 9000 }))] }
-  const first = built.length ? buildSteps({ name: 'essai', placements: built }).length : 0
+  const bare = built.map((p) => ({ ...p, form: undefined, order: undefined, step: undefined }))
+  const m: Model = { name: 'essai', placements: [...bare, ...trial.map((p) => ({ ...p, order: undefined, step: 9000 }))] }
+  const first = bare.length ? buildSteps({ name: 'essai', placements: bare }).length : 0
   const tmp = fs.mkdtempSync(path.join(state.travail, '.rendu-'))
   const browser = await launchChromium()
   try {
@@ -126,6 +145,7 @@ Commandes (toutes commencent par ./atelier) :
   etape                  l'image de la notice pour l'étape en cours (un fichier PNG à lire)
   sac                    les pièces qui restent dans le sac (identifiant, couleur, nombre) et leurs dimensions
   plan [zmin zmax]       ton montage actuel, niveau par niveau, avec les coordonnées
+  bloc                   (assemblage) les pièces du bloc entier à clipser
   pieces [zmin zmax]     la liste des pièces de ton montage actuel (identifiant couleur x y z rot)
   essai "<poses>" [vue]  pose provisoire : rend ton montage avec ces pièces entourées de rouge, à côté de
                          l'image de la notice, sous le même angle (ou sous la vue demandée). ${MAX_TRIES} essais au plus par image.
@@ -145,6 +165,9 @@ La grille
   Une pièce se repère par son coin (x le plus petit, y le plus petit) et par le z de son dessous.
   rot 0 : la pièce est couchée le long de x (brick_2x4 : 4 tenons en x, 2 en y). rot 90 : le long de y
   (2 en x, 4 en y). rot 180 et 270 : pareil, tournée d'un demi-tour (ne compte que pour les pièces en biais).
+  Une pièce tenue à l'envers (tenons vers la table) s'écrit avec un ~ : brick_2x4~, slope_45_2x2~. Son x, y, z restent
+  ceux du coin de la place qu'elle occupe. Une pente ~ est pleine en haut, et son pan regarde la table. Sa partie qui
+  descend jusqu'en bas est, à rot 0, devant (y petit) ; rot 90 : à droite ; rot 180 : au fond ; rot 270 : à gauche.
   Pentes (slope_…, cheese_…, curved_…) : à rot 0 le côté haut est au fond (y grand) et la pente descend
   vers l'avant ; rot 90 : côté haut à gauche (x petit) ; rot 180 : côté haut devant ; rot 270 : côté haut à
   droite. slope_45_2x1 à rot 0 fait 1 tenon en x et 2 en y. Une pente inversée (…_inv) est pleine en haut et
@@ -170,7 +193,9 @@ try {
     fs.copyFileSync(path.join(dir, 'images', `${String(index! + 1).padStart(3, '0')}.png`), out)
     console.log(`Étape ${label(frame!)} (image ${state.done + 1} sur ${mine.length} de ce poste). Lis l'image : ${out}`)
     console.log(`Essais restants pour cette image : ${MAX_TRIES - state.tries}. Montage actuel : ${built.length} pièces.`)
-    if (index === 0) console.log('La table est vide : pose ces premières pièces où tu veux, à z = 0 (seule leur disposition entre elles compte).')
+    if (frame!.act === 'flip') console.log('Cette image ne pose aucune pièce. Dis dans l\'avis ce qu\'elle te demande de faire : ./atelier valider "" <clarté> "<avis>"')
+    if (lot.length) console.log(`Cette image assemble un bloc entier (${lot.length} pièces : ./atelier bloc) sur ce qui est déjà réuni (./atelier plan). Réponds par « x y z », le coin (x min, y min, z min) où va le bloc : ./atelier essai "x y z", puis valider "x y z" <clarté> "<avis>".`)
+    else if (fresh && frame!.act !== 'flip') console.log('La table est vide : pose ces premières pièces où tu veux, à z = 0 (seule leur disposition entre elles compte).')
   } else if (cmd === 'sac') {
     const left = [...bag()].filter(([, n]) => n > 0).sort()
     console.log('Dans le sac (identifiant couleur : nombre — taille à rot 0 en tenons x×y, hauteur en plates) :')
@@ -178,6 +203,11 @@ try {
       const part = findPart(k.split(' ')[0])!
       console.log(`  ${k} : ${n} — ${part.w}×${part.d}, h ${part.h}${part.studs === 'all' ? '' : `, tenons seulement en ${JSON.stringify(part.studs)}`}`)
     }
+  } else if (cmd === 'bloc') {
+    if (!lot.length) throw new Error('pas de bloc à assembler sur cette image')
+    const under = lot.filter((p) => p.z === home.z)
+    console.log(`Le bloc, coin ramené à 0 0 0 (dessous d'abord). Taille : ${['x', 'y', 'z'].map((k) => Math.max(...lot.flatMap((p) => cellsOf(p).map((c) => Number(c.split(',')['xyz'.indexOf(k)])))) - home[k as 'x'] + 1).join(' × ')}.`)
+    console.log([...under, ...lot.filter((p) => p.z !== home.z)].map((p) => show({ ...p, x: p.x - home.x, y: p.y - home.y, z: p.z - home.z })).join('\n'))
   } else if (cmd === 'pieces') {
     const [z0, z1] = levels(args[0], args[1])
     const list = built.filter((p) => p.z >= z0 && p.z <= z1).sort((a, b) => a.z - b.z || a.y - b.y || a.x - b.x)
@@ -229,12 +259,12 @@ try {
     const { errors } = feel(trial)
     if (errors.length) throw new Error(`impossible :\n  ${errors.join('\n  ')}\n(rien n'est validé : corrige et recommence)`)
     // Les premières pièces se posent où l'on veut sur la table : on ramène le lot, d'un bloc, à l'endroit de la solution.
-    if (index === 0 && trial.length) {
+    if (fresh && trial.length) {
       const low = (ps: Placement[], k: 'x' | 'y') => Math.min(...ps.map((p) => p[k]))
       const dx = low(frame!.placements, 'x') - low(trial, 'x'), dy = low(frame!.placements, 'y') - low(trial, 'y')
       for (const p of trial) { p.x += dx; p.y += dy }
     }
-    const want = frame!.placements
+    const want = lot.length ? lot : frame!.placements
     const wanted = new Map<string, number>()
     for (const p of want) wanted.set(keyOf(p), (wanted.get(keyOf(p)) ?? 0) + 1)
     const wrong: Placement[] = []

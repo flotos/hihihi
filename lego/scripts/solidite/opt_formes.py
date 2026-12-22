@@ -6,7 +6,7 @@ import opt_sens as opt,sys,random,time,json
 from opt_sens import *
 from secousse import poids,secousse,appui,lin
 R='reddish_brown';RECOL.update({(5,-5,52):R,(9,-5,52):R})
-FINP=[]
+FINP=[{k:p[k] for k in ('part','color','x','y','z','rot')} for p in ORIG.P if p['z']<0]
 def charge(f):
     d=json.load(open(f));P=d['placements'] if isinstance(d,dict) else [dict(part=r[0],color=r[1],x=r[2],y=r[3],z=r[4],rot=r[5]) for r in d]+FINP
     return M({'parts':PARTS,'placements':[{k:p[k] for k in('part','color','x','y','z','rot') if k in p}|({'step':999} if p['z']<0 else {}) for p in P]})
@@ -34,7 +34,12 @@ def decoupe(m):
     for C in comp([i for i in tout if P[i]['z']>=ZT]):
         if len(C)>60: F.append(('tête',C,False));hors|=set(C)
     for C in comp(tout):
-        x=np.mean([P[i]['x'] for i in C]);F.append(('avant' if len(C)>50 and x<16 else 'arrière' if len(C)>40 else 'petit',C,False))
+        x=np.mean([P[i]['x'] for i in C]);nom='avant' if len(C)>50 and x<16 else 'arrière' if len(C)>40 else 'petit'
+        if nom=='petit' and not any(P[v]['z']<Z and P[v]['z']>=0 for u in C for v in GR[u]):
+            # aucun tenon sur la coque : il part avec la forme à laquelle il tient
+            V={v for u in C for v in GR[u]}-set(C);k=max(range(len(F)),key=lambda k:len(V&set(F[k][1])))
+            F[k]=(F[k][0],sorted(F[k][1]+C),F[k][2]);continue
+        F.append((nom,C,False))
     return F
 def zone(x0,x1,y0,y1,n): return lambda Q:len(Q)>=n and all(x0<=p['x']<=x1 and y0<=p['y']<=y1 for p in Q)
 PATTES=[('patte avant mur',27,zone(15,24,-1,1,8)),('patte avant',33,zone(13,20,-6,-4,5)),('patte levée',30,zone(22,25,-11,-7,5)),('patte dressée',36,zone(24,29,-4,1,10))]

@@ -128,10 +128,29 @@ const BRIDGE = 3 // à cheval : elle arrive avec les pièces qu'elle relie par-d
 const LOOSE = 4 // posée au sol, reliée à rien : la toute première pièce, ou faute de mieux
 type Rule = { rank: (i: number, step: Set<number>) => number; live: (i: number) => boolean; flat?: boolean }
 
+/** Les étapes que le modèle donne lui-même (`Placement.order`), ou null s'il ne les donne pas toutes. */
+function ordered(g: Graph, before: number[]): number[][] | null {
+  const placed = new Set(before)
+  const rest = g.P.flatMap((_, i) => (placed.has(i) ? [] : [i]))
+  if (!rest.length || rest.some((i) => g.P[i].order === undefined)) return null
+  const steps = [...new Set(rest.map((i) => g.P[i].order!))].sort((a, b) => a - b).map((n) => rest.filter((i) => g.P[i].order === n))
+  for (const step of steps) {
+    for (const i of step) placed.add(i)
+    for (const i of step) {
+      const late = g.cover[i].find((n) => !placed.has(n))
+      if (late !== undefined) throw new Error(`ordre imposé : ${where(g.P[late])} se poserait sous ${where(g.P[i])}, déjà en place`)
+      if (!g.adj[i].some((n) => placed.has(n)) && g.P[i].z !== g.ground) throw new Error(`ordre imposé : rien ne tient ${where(g.P[i])} à son étape`)
+    }
+  }
+  return steps
+}
+
 /** `before` : pièces déjà montées (les formes réunies) ; les étapes rendues ne portent que sur les autres. */
 function plan(g: Graph, opts: StepOptions, before: number[] = []): { steps: number[][]; forced: Set<number> } {
   const { maxParts = 10, maxKinds = 5, maxGap = 3, maxStack = 3, maxStackParts = 6 } = opts
   const { P, box } = g
+  const given = ordered(g, before)
+  if (given) return { steps: given, forced: new Set() }
   const kind = (i: number) => `${P[i].part}|${P[i].color}`
   /** Posé avant l'étape en cours. */
   const placed = new Set<number>()

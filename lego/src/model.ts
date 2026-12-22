@@ -20,6 +20,11 @@ export interface Placement {
   group?: number
   /** Forme à laquelle la pièce appartient (`Model.forms`) ; sans forme, elle se pose à la fin, sur le tout assemblé. */
   form?: number
+  /**
+   * Rang de l'étape dans sa forme, calculé ailleurs (scripts/solidite/repare.py) : si toutes les pièces d'une forme en
+   * ont un, la notice suit cet ordre au lieu de le chercher.
+   */
+  order?: number
 }
 
 /**

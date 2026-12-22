@@ -32,7 +32,7 @@ Les rendus PNG demandent Playwright et Chromium (`npm i -D playwright && npx pla
 | `brick check <modèle> [--layers]` | Validation, et vue texte niveau par niveau |
 | `brick steps <modèle> [--list]` | Bilan des étapes de montage : taille des étapes, pièces libres ou tenues par un seul tenon |
 | `brick build <modèle> [-o dossier] [--steps]` | Validation puis export complet |
-| `brick notice <modèle> [-o dossier] [--secret]` | Notice de montage en PDF : une image par étape en gros plan, pièces neuves entourées et en vraie couleur sur le montage estompé, vignette de repérage, vue de dessus pour compter les tenons, inventaire ; `--secret` ne montre le résultat qu'à la fin |
+| `brick notice <modèle> [-o dossier] [--secret]` | Notice de montage en PDF, tout en images et pictogrammes, sans phrase : une image par étape en gros plan, pièces neuves entourées et en vraie couleur sur le montage estompé, vignette de repérage, vue de dessus pour compter les tenons, inventaire ; `--secret` ne montre le résultat qu'à la fin |
 | `brick guide` | Format des modèles ([`docs/guide-modelisation.md`](docs/guide-modelisation.md)) |
 | `brick setup` | Télécharge la bibliothèque de pièces LDraw |
 
@@ -89,7 +89,7 @@ Ces règles sont calculées, aucune n'a été confrontée à un montage réel. S
 
 `b.chapters((piece) => numéro)`, appelé en dernier, range les pièces en parties du modèle (base, pattes, tête…). La notice finit une partie avant d'entamer la suivante, dans l'ordre des numéros ; une pièce sans numéro suit celles qui la portent, et une pièce qui doit en porter une autre d'une partie plus tardive passe avec elle. `models/eurasier-lune.model.ts` déclare cinq parties : tout le corps, tête comprise, puis chaque patte ; ce qui dépasse et se heurte facilement vient en dernier. Son appareillage a été recalculé à inventaire égal pour mieux tenir pendant le montage : voir `reports/Solidité du croissant.md`.
 
-`b.forms([{ id: 1, name: 'Forme A', flip: true }, { id: 2, name: 'Forme B' }], (piece) => id)`, appelé en dernier, fait monter le modèle **par formes** : chacune seule et à plat sur la table, puis clipsée d'un bloc sur les précédentes, dans l'ordre de la liste. `flip` monte la forme à l'envers (une coque qui s'évase devient une pyramide, sans porte-à-faux). `onto: true` désigne des pièces posées une à une sur ce qui est déjà assemblé ; une pièce sans forme se pose à la fin. Couper entre deux rangs de briques ne coûte rien : le modèle fini est le même. Notice, visionneuse et bilan des étapes suivent.
+`b.forms([{ id: 1, name: 'Forme A', flip: true }, { id: 2, name: 'Forme B' }], (piece) => id)`, appelé en dernier, fait monter le modèle **par formes** : chacune seule et à plat sur la table, puis clipsée d'un bloc sur les précédentes, dans l'ordre de la liste. `flip` monte la forme à l'envers (une coque qui s'évase devient une pyramide, sans porte-à-faux). `onto: true` désigne des pièces posées une à une sur ce qui est déjà assemblé ; une pièce sans forme se pose à la fin. Couper entre deux rangs de briques ne coûte rien : le modèle fini est le même. Si toutes les pièces d'une forme portent un `order` (rang de leur étape), la notice suit cet ordre au lieu de le chercher ; un ordre impossible est refusé. Notice, visionneuse et bilan des étapes suivent.
 
 ## Ajouter une pièce
 

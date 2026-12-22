@@ -31,9 +31,6 @@ def table(m,keep,new,W):
         if u in ks: nb[w]+=len(c)
     F=np.zeros((6*len(keep),len(new)));F[2::6]=-(W[keep]/500)[:,None]
     for j,i in enumerate(new): F[6*idx[i]+2,j]-=min(4,max(1,nb[i]))
-    for j,i in enumerate(new): # appui au-dessus des tenons engagés, pas au milieu de la pièce
-        c=[q for (u,w),cc in m.pairs.items() if w==i and u in ks for q in cc]
-        if c: r=np.array(c,float)[:,:2].mean(0)+.5-m.cen[i][:2];f=min(4,max(1,nb[i]));F[6*idx[i]+3,j]-=r[1]*f;F[6*idx[i]+4,j]+=r[0]*f
     U=lu.solve(F);out=[];S=(J@U)*k[:,None];B=m.B[ok][v][::4];Jg=J[np.where(gv)[0]]
     G=None
     for j,i in enumerate(new):

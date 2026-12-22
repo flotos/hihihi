@@ -147,7 +147,7 @@ async function main(): Promise<number> {
       })
       if (hiddenSteps.length) console.log(`ATTENTION ${hiddenSteps.length} étape(s) où l'image ne montre pas toutes les pièces neuves : ${hiddenSteps.join(', ')}.`)
       if (adrift.length) console.log(`ATTENTION ${adrift.length} image(s) qui laissent des pièces libres sans que la suivante les relie : ${adrift.join(', ')}.`)
-      if (cramped.length) console.log(`ATTENTION ${cramped.length} image(s) dont l'encadré ou les notes débordent du bloc : ${cramped.join(', ')}.`)
+      if (cramped.length) console.log(`ATTENTION ${cramped.length} image(s) dont l'encadré déborde du bloc : ${cramped.join(', ')}.`)
       console.log(`\nNotice : ${path.relative(process.cwd(), file)}`)
       return steps.forced ? 1 : 0
     }

@@ -45,18 +45,21 @@ Ces valeurs supposent une secousse d'une fois le poids ; elles servent à compar
 
 Les briques sont toutes sur des rangs horizontaux : couper le modèle entre deux rangs ne change rien au modèle fini. Il se monte donc en huit formes, chacune à plat sur la table, puis clipsées. La coque (les sept premiers rangs) s'évase vers le haut : montée à l'envers, elle ne surplombe plus rien. `ordre.py` simule chaque appui dans l'ordre des étapes ; `joints.py` simule la réunion des formes, pressées entre deux mains face à face.
 
-| | d'un seul tenant | par formes |
-|---|---|---|
-| Cales demandées | oui | aucune |
-| Poses qui tirent ailleurs plus d'un tenon, appui au milieu de la pièce | 94 | 23 |
-| Pire pose, même appui | 5,1 | 3,2 |
-| Poses à plus d'un tenon, appui au-dessus des tenons engagés | non mesuré | 18 |
-| Pire pose, même appui | non mesuré | 1,9 |
-| Pire effort en clipsant une forme sur les autres | sans objet | 1,2 |
+| | d'un seul tenant | par formes | par formes, ordre et agencement repris |
+|---|---|---|---|
+| Cales demandées | oui | aucune | aucune |
+| Poses qui tirent ailleurs plus d'un tenon, appui au milieu de la pièce | 94 | 23 | 5 |
+| Pire pose, même appui | 5,1 | 3,2 | 1,4 |
+| Pire effort en clipsant une forme sur les autres | sans objet | 1,2 | 1,3 |
+| Pire effort dans le modèle fini | 126 | 126 | 122 |
 
-La notice demande donc de presser là où les tenons s'emboîtent. Pendant le montage d'une forme, le plus gros morceau pendu à un seul tenon pèse 0,9 g. Quinze pièces étroites du bord ne tiennent encore que par un tenon à la pose ; la notice dit quelle étape les fixe.
+Personne ne lit de consigne dans une notice : le montage doit donc supporter un appui au milieu de chaque pièce, là où le doigt tombe. Trois changements y mènent.
 
-L'agencement des pièces, lui, n'a pas changé. Plusieurs recherches (`opt_formes.py`) ont trouvé des variantes à 20 poses au lieu de 23, mais où trois à huit briques ne sont plus tenues que par le dessus : écartées. Une fois assemblé, le modèle a donc la même solidité qu'avant ; c'est le montage qui change. Les quatre petites formes tiennent au reste par 6 à 9 tenons et restent le point faible du modèle fini.
+1. **L'ordre** (`repare.py`) : une pièce qui ferait levier attend que ses voisines la calent, ou arrive avec celle qui la coiffe. L'ordre est écrit dans le fichier des pièces (huitième colonne) et la notice le suit. Une pièce tenue par un seul tenon est coiffée dans l'étape même ou la suivante, sauf une qui attend trois étapes.
+2. **L'agencement** (`opt_ordre.py`) : mêmes pièces, déplacées là où l'ordre seul ne suffisait pas.
+3. **La forme F** se monte à l'envers, comme la forme A.
+
+En contrepartie, huit briques de la coque (une 2×6, trois 1×3, deux 1×2, deux 1×1) ne reposent sur rien une fois la forme retournée : elles pendent aux pièces du dessus, chacune par tous ses tenons sauf un pour la 2×6. Le poids d'une telle brique est très loin de ce que ses tenons retiennent. Les quatre petites formes tiennent au reste par 6 à 9 tenons et restent le point faible du modèle fini.
 
 ## Méthode
 
@@ -65,7 +68,7 @@ L'agencement des pièces, lui, n'a pas changé. Plusieurs recherches (`opt_forme
 3. On garde le résultat si la mesure globale s'améliore, et on recommence.
 4. Les zones en plates (yeux, mâchoire, croix) ont été reprises à part, avec quelques positions imposées à la main.
 
-Le résultat est figé dans `models/eurasier-lune.pieces.json` ; le modèle refuse de se construire si ce fichier n'utilise pas exactement le même inventaire. `EURASIER_MONTAGE=origine` redonne l'ancien découpage. Les scripts de `scripts/solidite` sont ceux de cette recherche (Python, `scipy`, `networkx`, `ortools`), pas une commande de l'outil : `dump.mts` exporte un modèle en JSON, `montage.py` et `voir.py` le mesurent, `opt.py` le réagence ; `secousse.py` et `opt_poids.py` font de même en tenant compte du poids ; `formes.py`, `ordre.py` et `joints.py` simulent le montage par formes, `opt_formes.py` réagence pour lui et `formes_json.py` écrit le fichier du modèle.
+Le résultat est figé dans `models/eurasier-lune.pieces.json` ; le modèle refuse de se construire si ce fichier n'utilise pas exactement le même inventaire. `EURASIER_MONTAGE=origine` redonne l'ancien découpage. Les scripts de `scripts/solidite` sont ceux de cette recherche (Python, `scipy`, `networkx`, `ortools`), pas une commande de l'outil : `dump.mts` exporte un modèle en JSON, `montage.py` et `voir.py` le mesurent, `opt.py` le réagence ; `secousse.py` et `opt_poids.py` font de même en tenant compte du poids ; `formes.py`, `ordre.py` et `joints.py` simulent le montage par formes, `opt_formes.py` réagence pour lui, `tard.py` et `opt_ordre.py` réagencent en jugeant chaque pièce posée le plus tard possible, `repare.py` fixe l'ordre (`ordonner.sh` enchaîne le tout) et `formes_json.py` écrit le fichier du modèle.
 
 ## Ce qui se voit
 
