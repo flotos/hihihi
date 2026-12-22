@@ -89,6 +89,8 @@ Ces règles sont calculées, aucune n'a été confrontée à un montage réel. S
 
 `b.chapters((piece) => numéro)`, appelé en dernier, range les pièces en parties du modèle (base, pattes, tête…). La notice finit une partie avant d'entamer la suivante, dans l'ordre des numéros ; une pièce sans numéro suit celles qui la portent, et une pièce qui doit en porter une autre d'une partie plus tardive passe avec elle. `models/eurasier-lune.model.ts` déclare cinq parties : tout le corps, tête comprise, puis chaque patte ; ce qui dépasse et se heurte facilement vient en dernier. Son appareillage a été recalculé à inventaire égal pour mieux tenir pendant le montage : voir `reports/Solidité du croissant.md`.
 
+`b.forms([{ id: 1, name: 'Forme A', flip: true }, { id: 2, name: 'Forme B' }], (piece) => id)`, appelé en dernier, fait monter le modèle **par formes** : chacune seule et à plat sur la table, puis clipsée d'un bloc sur les précédentes, dans l'ordre de la liste. `flip` monte la forme à l'envers (une coque qui s'évase devient une pyramide, sans porte-à-faux). `onto: true` désigne des pièces posées une à une sur ce qui est déjà assemblé ; une pièce sans forme se pose à la fin. Couper entre deux rangs de briques ne coûte rien : le modèle fini est le même. Notice, visionneuse et bilan des étapes suivent.
+
 ## Ajouter une pièce
 
 Ajouter une ligne dans `scripts/catalog-spec.ts` (id lisible, numéro LDraw, famille), puis `npm run build:data`. La géométrie et les identifiants des autres systèmes sont déduits automatiquement ; le script signale ce qui ne tombe pas sur la grille. Seules les pièces à empreinte rectangulaire sont gérées.
@@ -106,7 +108,7 @@ Le rapport de recherche est dans [`reports/Création sets LEGO par agent IA.md`]
 - **Pas de prix.** Aucune source de prix n'est branchée (l'API BrickLink est réservée aux vendeurs ; celle de BrickOwl demande une clé).
 - **Périmètre de pièces** : 59 pièces sur la grille (briques, plates, tuiles, pentes droites et inversées, rondes 1×1, une plate à griffes, une brique à trou 1×2 pour suspendre), 35 couleurs. Pas de portes, fenêtres, minifigs, mécanismes Technic ni construction latérale.
 - **Stabilité** : vérifiée par le graphe de connexions et le centre de gravité, pas par un calcul de forces. Une pente compte comme un bloc plein pour les collisions.
-- **Notice** : étapes dans `viewer.html`, images `--steps` et livret PDF (`brick notice`) ; pas de sous-modèles ni de retournement automatique.
+- **Notice** : étapes dans `viewer.html`, images `--steps` et livret PDF (`brick notice`) ; sous-ensembles et retournement par `b.forms` (à déclarer, l'outil ne choisit pas la découpe).
 - **Données** : `data/availability.json` est extrait des exports publics de Rebrickable (daté dans le fichier). Leurs conditions d'utilisation n'ont pas pu être relues pendant la recherche : à vérifier avant toute redistribution publique. La bibliothèque LDraw (CC BY 4.0) n'est pas versionnée, elle est téléchargée par `setup`.
 
 ## Suite proposée
@@ -114,5 +116,5 @@ Le rapport de recherche est dans [`reports/Création sets LEGO par agent IA.md`]
 1. Commander pour de bon la petite maison (ou un modèle plus petit) et monter le set : c'est le seul test qui valide la chaîne d'achat et la solidité.
 2. Brancher BrickOwl (clé d'API) : estimation de prix et panier créé par API pour la France.
 3. Élargir le catalogue : portes, fenêtres, plaques à tenon décalé, arches ; puis une couche à connecteurs pour la construction latérale.
-4. Notice : sous-modèles et retournement du modèle (MPD, `ROTSTEP`), flèches de pose dans le PDF.
+4. Notice : formes proposées automatiquement, exportées en sous-modèles LDraw (MPD, `ROTSTEP`).
 5. Conversion volume ou image → briques en s'appuyant sur `fill`.

@@ -37,10 +37,13 @@ Elle a montré que le point critique est la taille du modèle (x 10 à 24, rangs
 | Pire étape | 200 | 133 |
 | Appuis qui tirent ailleurs plus d'un tenon | 111 | 94 |
 | Les mêmes, étapes 1 à 20 | 38 | 29 |
-| Les mêmes, étapes 1 à 20, débords calés | 2 | 0 |
 | Pièces de plus d'un tenon posées sur un seul | 13 | 14 |
 
-Ces valeurs supposent une secousse d'une fois le poids ; elles servent à comparer, pas à prédire une rupture. Ce que l'agencement ne peut pas changer : tout le modèle repose sur les 32 tenons du premier rang, et la patte avant côté mur, le bout de la patte levée et la patte dressée tiennent par 4 à 6 tenons. D'où les cales : la notice donne une hauteur à glisser sous chaque débord bas, et demande un doigt dessous là où une cale est impossible.
+Ces valeurs supposent une secousse d'une fois le poids ; elles servent à comparer, pas à prédire une rupture. Ce que l'agencement ne peut pas changer : tout le modèle repose sur les 32 tenons du premier rang, et la patte avant côté mur, le bout de la patte levée et la patte dressée tiennent par 4 à 6 tenons. C'est ce que règle le montage par formes, ci-dessous.
+
+## Montage par formes, sans cale
+
+Les briques sont toutes sur des rangs horizontaux : couper le modèle entre deux rangs ne change rien au modèle fini. Il se monte donc en huit formes, chacune à plat sur la table, puis clipsées. La coque (les sept premiers rangs) s'évase vers le haut : montée à l'envers, elle ne surplombe plus rien. `ordre.py` simule chaque appui dans l'ordre des étapes ; `joints.py` simule la réunion des formes, pressées entre deux mains face à face.
 
 ## Méthode
 
@@ -49,7 +52,7 @@ Ces valeurs supposent une secousse d'une fois le poids ; elles servent à compar
 3. On garde le résultat si la mesure globale s'améliore, et on recommence.
 4. Les zones en plates (yeux, mâchoire, croix) ont été reprises à part, avec quelques positions imposées à la main.
 
-Le résultat est figé dans `models/eurasier-lune.pieces.json` ; le modèle refuse de se construire si ce fichier n'utilise pas exactement le même inventaire. `EURASIER_MONTAGE=origine` redonne l'ancien découpage. Les scripts de `scripts/solidite` sont ceux de cette recherche (Python, `scipy`, `networkx`, `ortools`), pas une commande de l'outil : `dump.mts` exporte un modèle en JSON, `montage.py` et `voir.py` le mesurent, `opt.py` le réagence ; `secousse.py` et `opt_poids.py` font de même en tenant compte du poids.
+Le résultat est figé dans `models/eurasier-lune.pieces.json` ; le modèle refuse de se construire si ce fichier n'utilise pas exactement le même inventaire. `EURASIER_MONTAGE=origine` redonne l'ancien découpage. Les scripts de `scripts/solidite` sont ceux de cette recherche (Python, `scipy`, `networkx`, `ortools`), pas une commande de l'outil : `dump.mts` exporte un modèle en JSON, `montage.py` et `voir.py` le mesurent, `opt.py` le réagence ; `secousse.py` et `opt_poids.py` font de même en tenant compte du poids ; `formes.py`, `ordre.py` et `joints.py` simulent le montage par formes, `opt_formes.py` réagence pour lui et `formes_json.py` écrit le fichier du modèle.
 
 ## Ce qui se voit
 
@@ -59,6 +62,6 @@ Le résultat est figé dans `models/eurasier-lune.pieces.json` ; le modèle refu
 
 ## Ordre de montage
 
-Tout le corps monte rang par rang, tête comprise, puis chaque patte d'une traite. Les pattes sont ce qu'il y a de plus fragile : montées avant la tête, on les heurtait en appuyant.
+Forme A (à l'envers), les neuf petites pièces qui se posent dessus une fois retournée, puis B, C et D, et enfin les quatre petites formes E à H : ce sont les plus fragiles, plus rien ne vient s'appuyer à côté après elles. Le support gris reste un accessoire à part, en dernier.
 
 Aucune de ces améliorations n'a encore été confrontée à un montage réel.

@@ -786,7 +786,9 @@ b.chapters((p) => {
 // rangs de briques : le modèle fini est exactement le même.
 if (FORME.size) {
   const form = (id: number, letter: string) => ({ id, name: `Forme ${letter}` })
-  b.forms([{ ...form(1, 'A'), flip: true }, { id: 9, name: 'Sur la forme A', onto: true }, form(2, 'B'), form(3, 'C'), form(5, 'D'), form(6, 'E'), form(7, 'F'), form(8, 'G'), form(4, 'H')],
+  b.forms([{ ...form(1, 'A'), flip: true }, { id: 9, name: 'Sur la forme A', onto: true }, form(2, 'B'), form(3, 'C'), form(4, 'D'),
+    // Le plus fragile en dernier : rien ne vient plus s'appuyer à côté.
+    form(5, 'E'), form(6, 'F'), form(7, 'G'), form(8, 'H')],
     (p) => (p.z < 0 ? undefined : FORME.get(`${p.x},${p.y},${p.z}`) || 9))
 }
 

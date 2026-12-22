@@ -745,14 +745,14 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
         if (stage.kind === 'join') {
           const turn = first.flip && !turned ? turnNote : ''
           turned = true
-          // Une petite forme se pince ; une grande se presse à deux mains, zone par zone.
+          // Une petite forme se presse d'un geste ; une grande zone par zone.
           const small = stage.source.length && jobs[k - 1].stage.source.flat().length <= 25
           if (!opts.onlySteps || opts.onlySteps.includes(offset + 1)) {
             const shot = (await joinPage.evaluate(`window.__noticeJoin(${rank}, ${steps.at(-1)?.view ?? 0})`)) as { image: string; view: number; top: string }
             steps.push({
               n: offset + 1, form: 'Assemblage', image: shot.image, view: shot.view, top: shot.top, turned: false, under: false, lines: [],
               join: [turn, `Posez <b>« ${esc(stage.form!.name)} »</b> sur ${before}, tenons en face (${stage.studs} tenons).`,
-                small ? '<b>Pincez</b> entre le pouce et l\'index : un doigt dessus, l\'autre juste en face dessous, jusqu\'à ne plus voir de jour.'
+small ? '<b>Une main dessous</b>, juste en face ; de l\'autre, pressez la base de la forme, jamais son bout, jusqu\'à ne plus voir de jour.'
                   : 'Prenez le tout <b>dans les mains</b>, une paume dessus, l\'autre juste en face dessous, et pressez zone par zone jusqu\'à ne plus voir de jour.'].filter(Boolean),
             })
             frames.push({ n: offset + 1, view: shot.view, placements: [] })
