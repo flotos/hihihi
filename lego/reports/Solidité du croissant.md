@@ -24,6 +24,24 @@ Les moyennes par étape sont relevées une étape sur cinq (avant) ou sur six (a
 
 Une première version supprimait les deux pointes latérales du losange du front pour coiffer la colonne de l'œil par une brique (0,1 pièce sous le seuil par étape, pire pièce à 0,48). Le losange compte plus : il est rétabli. Chaque pointe est faite de trois plates 1×1 empilées, tenues par un tenon ; ce sont elles qui remontent la moyenne. Elles ne portent rien et sont calées entre trois briques, ce que le calcul ignore.
 
+## Poids derrière chaque lien
+
+Les mesures ci-dessus poussent les pièces une à une ; elles ne voient pas un gros bloc pendu à un lien maigre. Deux recherches indépendantes, faites sans connaître celle-ci, puis une demande explicite ont conduit à une troisième mesure (`secousse`) : à chaque étape, le modèle est tenu tour à tour par la base, par le côté tête et par le côté arrière, tout son poids tire de côté et vers le bas, et on relève l'effort du tenon le plus chargé. C'est le poids du bloc multiplié par son bras de levier.
+
+Elle a montré que le point critique est la taille du modèle (x 10 à 24, rangs 2 à 8), entre le bloc de tête et le bloc arrière, où des pièces ne partageaient qu'un tenon. Le modèle a été réagencé en partant de la proposition d'une des deux recherches (217 pièces changent de place, même inventaire, même extérieur).
+
+| | losange, avant | maintenant |
+|---|---|---|
+| Charge du pire tenon, moyenne sur les étapes (g) | 99 | 71 |
+| La même, dernier quart du montage | 182 | 118 |
+| Pire étape | 200 | 133 |
+| Appuis qui tirent ailleurs plus d'un tenon | 111 | 94 |
+| Les mêmes, étapes 1 à 20 | 38 | 29 |
+| Les mêmes, étapes 1 à 20, débords calés | 2 | 0 |
+| Pièces de plus d'un tenon posées sur un seul | 13 | 14 |
+
+Ces valeurs supposent une secousse d'une fois le poids ; elles servent à comparer, pas à prédire une rupture. Ce que l'agencement ne peut pas changer : tout le modèle repose sur les 32 tenons du premier rang, et la patte avant côté mur, le bout de la patte levée et la patte dressée tiennent par 4 à 6 tenons. D'où les cales : la notice donne une hauteur à glisser sous chaque débord bas, et demande un doigt dessous là où une cale est impossible.
+
 ## Méthode
 
 1. Chaque cellule visible garde sa couleur ; les cellules cachées sont libres, et les vides se déplacent.
@@ -31,7 +49,7 @@ Une première version supprimait les deux pointes latérales du losange du front
 3. On garde le résultat si la mesure globale s'améliore, et on recommence.
 4. Les zones en plates (yeux, mâchoire, croix) ont été reprises à part, avec quelques positions imposées à la main.
 
-Le résultat est figé dans `models/eurasier-lune.pieces.json` ; le modèle refuse de se construire si ce fichier n'utilise pas exactement le même inventaire. `EURASIER_MONTAGE=origine` redonne l'ancien découpage. Les scripts de `scripts/solidite` sont ceux de cette recherche (Python, `scipy`, `networkx`, `ortools`), pas une commande de l'outil : `dump.mts` exporte un modèle en JSON, `montage.py` et `voir.py` le mesurent, `opt.py` le réagence.
+Le résultat est figé dans `models/eurasier-lune.pieces.json` ; le modèle refuse de se construire si ce fichier n'utilise pas exactement le même inventaire. `EURASIER_MONTAGE=origine` redonne l'ancien découpage. Les scripts de `scripts/solidite` sont ceux de cette recherche (Python, `scipy`, `networkx`, `ortools`), pas une commande de l'outil : `dump.mts` exporte un modèle en JSON, `montage.py` et `voir.py` le mesurent, `opt.py` le réagence ; `secousse.py` et `opt_poids.py` font de même en tenant compte du poids.
 
 ## Ce qui se voit
 
