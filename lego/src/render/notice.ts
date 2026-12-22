@@ -431,6 +431,8 @@ export function noticeHtml(d: NoticeData): string {
   .block { border: 0.5mm solid #c8102e; border-radius: 2.5mm; background: #fff; padding: 1.5mm; display: grid; align-items: center; }
   .block img { display: block; margin: 0 auto; max-width: 100%; max-height: 30mm; object-fit: contain; }
   .blocks .into { position: absolute; right: -5.5mm; top: calc(50% - 4mm); width: 8mm; height: 8mm; background: #fff; border-radius: 4mm; color: #c8102e; }
+  .step.dense .head { flex-wrap: nowrap; gap: 1.6mm; }
+  .step.dense .head .ico { width: 7.5mm; height: 7.5mm; }
   .step.dense .block img { max-height: 22mm; }
   .step.denser .block img { max-height: 17mm; }
   .piles { display: flex; flex-wrap: wrap; gap: 2mm 4mm; margin-top: 2mm; }
@@ -490,7 +492,7 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
   type Shot = { image: string; inset: string | null; top: string | null; alt: string | null; view: number; turned: boolean; hidden: number[]; covered: number[]; blind: number[]; blocks: string[] }
   // Ordre imposé par le modèle : rien n'y est jamais posé libre. Une image ne se coupe donc que si tout tient d'un seul
   // morceau à la fin de chacune.
-  const imposed = model.placements.every((p) => p.order !== undefined || p.step !== undefined)
+  const imposed = own.flatMap((n) => mainSteps[n - 1]).every((p) => p.order !== undefined || p.step !== undefined)
   const oneLump = (ps: Placement[]) => {
     const here = new Set(ps), seen = new Set(ps.slice(0, 1)), todo = ps.slice(0, 1)
     while (todo.length) for (const q of touching.get(todo.pop()!)!) if (here.has(q) && !seen.has(q)) { seen.add(q); todo.push(q) }
@@ -507,6 +509,14 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
       out.push(held); placed.push(...held); held = []
     }
     if (held.length) out.push([...(out.pop() ?? []), ...held])
+    // Pas d'image pour une seule pièce : elle rejoint l'image d'après, sinon celle d'avant.
+    for (let k = 0; k < out.length; k++) {
+      if (out[k].length > 1 || out.length < 2) continue
+      const to = [k + 1, k - 1].filter((j) => out[j] && out[j].length < 10).sort((a, b) => out[a].length - out[b].length)[0]
+      if (to === undefined) continue
+      out.splice(Math.min(k, to), 2, [...out[Math.min(k, to)], ...out[Math.max(k, to)]])
+      k = -1
+    }
     return out
   }
   const lowerOf = (p: Placement) => touching.get(p)!.filter((q) => q.z < p.z)

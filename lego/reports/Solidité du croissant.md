@@ -70,7 +70,7 @@ Retour sur la version précédente : à l'étape 4a, une 1×1 restait debout sur
 - à la fin de chaque image, la première comprise, tout ce qui est posé tient d'un seul morceau ;
 - une pièce qui n'a rien dessous arrive clipsée à celle qui la coiffe : on monte ce petit bloc en main, puis on le pose d'un geste. Plus rien ne se clipse par-dessous.
 
-Un petit bloc compte deux à cinq pièces (une pile de plates de même emprise compte pour une), sauf le motif du flanc arrière, treize petites plates sous une tuile, que rien d'autre ne relie au corps. La notice le montre dans un encadré rouge, pièces écartées, une flèche par emboîtement. L'agencement n'a pas changé, seulement l'ordre.
+Le motif du flanc arrière (dix-huit petites plaques et une tuile) aurait fait un bloc de treize pièces pendu à un tenon sous la forme C. Il se monte maintenant sur la forme A, de bas en haut, avant que la forme C vienne le coiffer. Les autres petits blocs comptent rarement plus de six pièces (une pile de plates de même emprise compte pour une). La notice le montre dans un encadré rouge, pièces écartées, une flèche par emboîtement. L'agencement n'a pas changé, seulement l'ordre et la forme où se montent ces dix-neuf pièces.
 
 ## Méthode
 
@@ -89,7 +89,7 @@ Le résultat est figé dans `models/eurasier-lune.pieces.json` ; le modèle refu
 
 ## Ordre de montage
 
-Forme A (à l'envers), les neuf petites pièces qui se posent dessus une fois retournée, puis B, C et D, et enfin les quatre petites formes E à H : ce sont les plus fragiles, plus rien ne vient s'appuyer à côté après elles. Le support gris reste un accessoire à part, en dernier.
+Forme A (à l'envers), les petites pièces qui se posent dessus une fois retournée, puis B, C et D, et enfin les quatre petites formes E à H : ce sont les plus fragiles, plus rien ne vient s'appuyer à côté après elles. Le support gris reste un accessoire à part, en dernier.
 
 L'ordre actuel n'a pas encore été monté en vraies briques.
 

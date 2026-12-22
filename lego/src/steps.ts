@@ -433,7 +433,11 @@ export function buildStages(model: Model, options: StepOptions = {}): Stage[] {
   /** Pièces posées une à une sur les formes déjà réunies. */
   const loose = (own: Set<Placement>, form?: Form) => {
     const back = new Map<Placement, Placement>()
-    for (const p of model.placements) if (done.has(p) || own.has(p)) { const { form: _, ...q } = p; back.set(q, p) }
+    for (const p of model.placements) if (done.has(p) || own.has(p)) {
+      const { form: _, order, ...q } = p
+      // L'ordre d'une pièce ne vaut que dans sa forme : celui des pièces déjà montées ne compte plus.
+      back.set(own.has(p) && order !== undefined ? { ...q, order } : q, p)
+    }
     const late: Model = { name: model.name, placements: [...back.keys()] }
     const g = studGraph(late)
     const before = g.P.flatMap((q, i) => (done.has(back.get(q)!) ? [i] : []))
