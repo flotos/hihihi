@@ -374,7 +374,7 @@ export function noticeHtml(d: NoticeData): string {
   <p class="facts">${d.parts} pièces · ${d.size.cm[0]} × ${d.size.cm[1]} × ${d.size.cm[2]} cm</p>
 </div>`)
   // --- inventaire
-  const PER_PAGE = 48
+  const PER_PAGE = 44
   for (let i = 0; i < d.lots.length; i += PER_PAGE) {
     pages.push(`
 <div class="page inventory">
