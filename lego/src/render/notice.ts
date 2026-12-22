@@ -285,7 +285,7 @@ export function noticeHtml(d: NoticeData): string {
       ${s.loose ? `<p class="note"><b>Pas encore fixé :</b> ${s.table ? 'posez sur la table, à côté du modèle,' : 'mettez en place'} comme sur l'image, l'image suivante relie le tout au modèle.</p>` : ''}
       ${s.base ? '<p class="note"><b>Sur la table :</b> posez ces pièces côte à côte, comme sur l\'image. L\'étape suivante les relie.</p>' : ''}
       ${s.locks ? '<p class="note">Se pose sur les pièces de l\'image précédente.</p>' : s.above ? '<p class="note">Un niveau plus haut : sur les pièces de l\'image précédente.</p>' : ''}
-      ${s.inverted ? '<p class="note">Pente inversée : vue de dessus, sa flèche montre le côté qui déborde.</p>' : ''}
+      ${s.inverted && !s.jut?.length && !s.piles?.length ? '<p class="note">Pente inversée : vue de dessus, sa flèche montre le côté qui déborde.</p>' : ''}
       ${s.ranked ? '<p class="note">Vue de dessus : <b>1</b> est le plus bas, à poser d\'abord.</p>' : ''}
       ${(s.piles ?? []).map((pile) => `<p class="note"><b>Empilées au même endroit</b>, de bas en haut${esc(pile)}.</p>`).join('')}
       ${(s.jut ?? []).map((t) => `<p class="note">${esc(t)}</p>`).join('')}
@@ -318,7 +318,7 @@ export function noticeHtml(d: NoticeData): string {
     <li>${ICON_TURN} signale que le modèle est montré sous un autre angle qu'à l'image précédente.</li>
     <li>Le montage reste <b>d'un seul bloc</b> à la fin de chaque étape. Seule exception en cours d'étape, signalée par « Pas encore fixé » : des pièces mises en place à côté ou sur le modèle, que l'image suivante coiffe et fixe.</li>
     <li>Appuyez franchement, en soutenant par-dessous les parties en porte-à-faux.</li>
-    <li><b>Calez ce qui dépasse.</b> Le modèle se monte debout sur une base étroite : appuyer à côté de la base le fait basculer et arrache des pièces. Quand une note dit « Calez dessous : 2 cm », glissez cette épaisseur de carton ou de livres sous le bout qui avance dans le vide (un rang de briques fait 1 cm), puis laissez la cale en place jusqu'à la fin.</li>
+    <li><b>Calez ce qui dépasse.</b> Le modèle se monte debout sur une base étroite : appuyer à côté de la base le fait basculer et arrache des pièces. Quand une note demande de caler une pièce de 2 cm, glissez cette épaisseur de carton ou de livres sous le bout qui avance dans le vide (un rang de briques fait 1 cm), puis laissez la cale en place jusqu'à la fin.</li>
     <li><b>Portez-le par la base et par le milieu</b>, jamais par un bout qui dépasse.</li>
     ${d.steps.some((s) => s.under) ? `<li>${ICON_UNDER} signale une pièce qui se clipse par-dessous, sous une pièce déjà posée.</li>` : ''}
     ${d.accessory ? '<li>La dernière étape est un <b>sous-ensemble</b> : on le monte à part, puis on le clipse sous le modèle.</li>' : ''}
@@ -556,8 +556,19 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
       const part = findPart(p.part)!, lock = lockStep(p)
       return part.w * part.d > 1 && engaged(p, n, placed, group) === 1 && lock > n && Number.isFinite(lock)
     }
+    // Débords bas : toute pièce à moitié (ou plus) au-dessus de la table, ou tenue par un seul tenon, se cale. Une seule
+    // note pour l'image ; au-delà de 5 cm, la cale n'est demandée que pour les pièces fragiles, le temps qu'on les coiffe.
+    const shimmed = (p: Placement, n: number, placed: Placement[], group: Placement[]) => {
+      const cells = underCells(findPart(p.part)!, p.rot), on = engaged(p, n, placed, group), off = cells.filter(([a, b]) => !studAt.has(`${p.x + a},${p.y + b},${p.z}`))
+      const cm = on && cells.length > 1 && (on === 1 || (cells.length - on >= 2 && on <= cells.length - on)) ? shim(p, off) : 0
+      return cm <= 5 ? cm : 0
+    }
+    const shims = (group: Placement[], n: number, placed: Placement[]): string[] => {
+      const seen = [...new Set(group.flatMap((p) => { const cm = shimmed(p, n, placed, group), part = findPart(p.part)!; return cm ? [`${partLabel(part.id, part.family)} ${findColor(p.color)?.name ?? ''} (${cm} cm)`] : [] }))]
+      return seen.length ? [`Calez sous le bout qui dépasse, avant d'appuyer : ${seen.join(', ')}.`] : []
+    }
     const frail = (group: Placement[], n: number, placed: Placement[]): string[] => {
-      const list = group.filter((p) => isFrail(p, n, placed, group))
+      const list = group.filter((p) => isFrail(p, n, placed, group) && !shimmed(p, n, placed, group))
       if (!list.length) return []
       const names = [...new Set(list.map((p) => { const part = findPart(p.part)!; return `${partLabel(part.id, part.family)} ${findColor(p.color)?.name ?? ''}` }))]
       return [`Un seul tenon tient ${list.length > 1 ? 'ces pièces' : 'cette pièce'} : ${names.join(', ')}. ${(() => { const h = [...new Set(list.map((p) => shim(p, underCells(findPart(p.part)!, p.rot))))]; return h.length === 1 && h[0] ? `Calez dessous (${h[0]} cm)` : 'À soutenir' })()} jusqu'à l'étape ${Math.max(...list.map(lockStep))}.`]
@@ -568,7 +579,7 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
       const cells = underCells(part, p.rot)
       const on = cells.filter(([a, b]) => { const q = studAt.get(`${p.x + a},${p.y + b},${p.z}`); return q && ((stepOf.get(q) ?? Infinity) < n || placed.includes(q) || group.includes(q)) })
       const off = cells.filter((c) => !on.includes(c))
-      if (!on.length || off.length < 2 || on.length >= off.length || isFrail(p, n, placed, group)) return []
+      if (!on.length || off.length < 2 || on.length >= off.length || isFrail(p, n, placed, group) || shimmed(p, n, placed, group)) return []
       const mean = (list: [number, number][], k: 0 | 1) => list.reduce((sum, c) => sum + c[k], 0) / list.length
       const dx = mean(off, 0) - mean(on, 0), dy = mean(off, 1) - mean(on, 1)
       const back = view === 2 || view === 3
@@ -576,7 +587,7 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
         : Math.abs(dx) >= Math.abs(dy) ? `dépasse vers la ${(dx > 0) !== back ? 'droite' : 'gauche'} de l'image`
         : `dépasse vers ${dy < 0 ? "l'avant" : 'le dos'} du modèle`
       const twin = group.some((q) => q !== p && q.part === p.part && q.color === p.color)
-      return [`${twin ? 'Une' : 'La'} ${partLabel(part.id, part.family)} ${findColor(p.color)?.name ?? ''} ne tient que par ${on.length} tenon${on.length > 1 ? 's' : ''} : le reste ${side}.${shim(p, off) ? ` Calez dessous : ${shim(p, off)} cm.` : finger(p, on.length, off) ? ' Un doigt dessous pendant que vous appuyez.' : ''}`]
+      return [`${twin ? 'Une' : 'La'} ${partLabel(part.id, part.family)} ${findColor(p.color)?.name ?? ''} ne tient que par ${on.length} tenon${on.length > 1 ? 's' : ''} : le reste ${side}.${finger(p, on.length, off) ? ' Un doigt dessous pendant que vous appuyez.' : ''}`]
     })
     // Pentes d'un lot : leur rang dans l'étape et le sens où elles descendent (pour une pente inversée, le côté
     // qui déborde), pour la flèche de la vue de dessus.
@@ -613,7 +624,7 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
         n: f.n, part: f.part, image: shot.image, inset: shot.inset, top: shot.top, view: shot.view, turned: shot.turned && steps.length > 0, hidden: shot.hidden.length,
         lines: lines(bom({ ...model, placements: f.group })), under: f.group.every(isHanging), inverted: !!shot.top && f.group.some((p) => p.part.endsWith('_inv') && findPart(p.part)?.family === 'slope'), loose: f.loose, table: !!f.loose && f.group.every((p) => p.z === ground), locks, base: f.n === 1 && !f.placed.length && f.group.length > 1,
         above: above && !locks, piles: pileNotes, ranked: !!shot.top && ranksOf(f).length > 0,
-        jut: f.group.some(isHanging) ? [] : ((placed) => [...frail(f.group, f.n, placed), ...jutting(f.group, f.n, placed, shot.view)].slice(0, 2))(f.placed.map((k) => mainSteps[f.n - 1][k])),
+        jut: f.group.some(isHanging) ? [] : ((placed) => [...shims(f.group, f.n, placed), ...[...frail(f.group, f.n, placed), ...jutting(f.group, f.n, placed, shot.view)].slice(0, 2)])(f.placed.map((k) => mainSteps[f.n - 1][k])),
       })
     }
     for (const [at, f] of pendingFrames.entries()) {
