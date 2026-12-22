@@ -318,7 +318,8 @@ export function noticeHtml(d: NoticeData): string {
     <li>${ICON_TURN} signale que le modèle est montré sous un autre angle qu'à l'image précédente.</li>
     <li>Le montage reste <b>d'un seul bloc</b> à la fin de chaque étape. Seule exception en cours d'étape, signalée par « Pas encore fixé » : des pièces mises en place à côté ou sur le modèle, que l'image suivante coiffe et fixe.</li>
     <li>Appuyez franchement, en soutenant par-dessous les parties en porte-à-faux.</li>
-    <li><b>Calez ce qui dépasse.</b> Le modèle se monte debout sur une base étroite : appuyer à côté de la base le fait basculer et arrache des pièces. Posez-le dans une serviette roulée en nid, ou glissez des livres sous les parties qui avancent dans le vide, et remontez la cale à mesure qu'il grandit.</li>
+    <li><b>Calez ce qui dépasse.</b> Le modèle se monte debout sur une base étroite : appuyer à côté de la base le fait basculer et arrache des pièces. Quand une note dit « Calez dessous : 2 cm », glissez cette épaisseur de carton ou de livres sous le bout qui avance dans le vide (un rang de briques fait 1 cm), puis laissez la cale en place jusqu'à la fin.</li>
+    <li><b>Portez-le par la base et par le milieu</b>, jamais par un bout qui dépasse.</li>
     ${d.steps.some((s) => s.under) ? `<li>${ICON_UNDER} signale une pièce qui se clipse par-dessous, sous une pièce déjà posée.</li>` : ''}
     ${d.accessory ? '<li>La dernière étape est un <b>sous-ensemble</b> : on le monte à part, puis on le clipse sous le modèle.</li>' : ''}
     <li>L'inventaire complet des pièces est à la fin du livret${d.secret ? ', après la page du résultat' : ''}.</li>
@@ -536,6 +537,11 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
     // Les tenons du modèle, pour savoir sur combien d'entre eux une pièce repose au moment où on la pose.
     const studAt = new Map<string, Placement>()
     for (const p of model.placements) { const part = findPart(p.part)!; for (const [a, b] of studCells(part, p.rot)) studAt.set(`${p.x + a},${p.y + b},${p.z + part.h}`, p) }
+    // Hauteur (cm) de la cale à glisser sous une pièce en débord : seulement si rien, dans le modèle fini, n'occupe la
+    // colonne entre la table et elle. Une brique fait 0,96 cm : on compte 1 cm par rang. Cellules `off` : celles sans appui.
+    const floor = new Map<string, number>()
+    for (const p of model.placements) if (p.z >= ground) for (const [a, b] of underCells(findPart(p.part)!, p.rot)) { const k = `${p.x + a},${p.y + b}`; floor.set(k, Math.min(floor.get(k) ?? Infinity, p.z)) }
+    const shim = (p: Placement, off: [number, number][]) => (p.z - ground >= 3 && off.some(([a, b]) => floor.get(`${p.x + a},${p.y + b}`) === p.z) ? Math.round((p.z - ground) * 0.32) : 0)
     // Pièces de plus d'un tenon qui ne tiennent que par un seul à la pose, et qu'une étape ultérieure vient coiffer :
     // une seule note pour l'image, avec l'étape à partir de laquelle on peut les lâcher.
     const engaged = (p: Placement, n: number, placed: Placement[], group: Placement[]) => underCells(findPart(p.part)!, p.rot)
@@ -549,7 +555,7 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
       const list = group.filter((p) => isFrail(p, n, placed, group))
       if (!list.length) return []
       const names = [...new Set(list.map((p) => { const part = findPart(p.part)!; return `${partLabel(part.id, part.family)} ${findColor(p.color)?.name ?? ''}` }))]
-      return [`Un seul tenon tient ${list.length > 1 ? 'ces pièces' : 'cette pièce'} : ${names.join(', ')}. À soutenir jusqu'à l'étape ${Math.max(...list.map(lockStep))}.`]
+      return [`Un seul tenon tient ${list.length > 1 ? 'ces pièces' : 'cette pièce'} : ${names.join(', ')}. ${(() => { const h = [...new Set(list.map((p) => shim(p, underCells(findPart(p.part)!, p.rot))))]; return h.length === 1 && h[0] ? `Calez dessous (${h[0]} cm)` : 'À soutenir' })()} jusqu'à l'étape ${Math.max(...list.map(lockStep))}.`]
     }
     // Pièces posées à moitié (ou plus) au-dessus du vide, et de quel côté elles dépassent sur l'image.
     const jutting = (group: Placement[], n: number, placed: Placement[], view: number): string[] => group.flatMap((p) => {
@@ -565,7 +571,7 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
         : Math.abs(dx) >= Math.abs(dy) ? `dépasse vers la ${(dx > 0) !== back ? 'droite' : 'gauche'} de l'image`
         : `dépasse vers ${dy < 0 ? "l'avant" : 'le dos'} du modèle`
       const twin = group.some((q) => q !== p && q.part === p.part && q.color === p.color)
-      return [`${twin ? 'Une' : 'La'} ${partLabel(part.id, part.family)} ${findColor(p.color)?.name ?? ''} ne tient que par ${on.length} tenon${on.length > 1 ? 's' : ''} : le reste ${side}.`]
+      return [`${twin ? 'Une' : 'La'} ${partLabel(part.id, part.family)} ${findColor(p.color)?.name ?? ''} ne tient que par ${on.length} tenon${on.length > 1 ? 's' : ''} : le reste ${side}.${shim(p, off) ? ` Calez dessous : ${shim(p, off)} cm.` : ''}`]
     })
     // Pentes d'un lot : leur rang dans l'étape et le sens où elles descendent (pour une pente inversée, le côté
     // qui déborde), pour la flèche de la vue de dessus.
