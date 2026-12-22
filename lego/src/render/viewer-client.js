@@ -663,10 +663,10 @@ function noticeTop(fresh, back, slopes = [], ranks = []) {
   // Le numéro de niveau de chaque pièce, au milieu de ce qu'on en voit (ou au haut du pan pour une pente).
   const badges = ranks.flatMap(({ p, n }) => {
     const sloped = arrows[slopes.findIndex((s) => s.p === p)]
-    // Sous une pile, la pièce ne se voit pas : la pièce du dessus porte les deux numéros, « 1-2 ».
+    // Sous une pile, la pièce ne se voit pas : la pièce du dessus porte les numéros, « 1+2 ».
     const pile = ranks.filter((s) => noticeTwin(s.p, p)).map((s) => s.n)
     if (n < Math.max(...pile)) return []
-    const text = pile.length > 1 ? `${Math.min(...pile)}-${n}` : n
+    const text = pile.length > 1 ? `${Math.min(...pile)}${pile.length > 2 ? '…' : '+'}${n}` : n
     if (sloped) return [[sloped[2][0], sloped[2][1], text]]
     const L = Math.min(fresh.indexOf(p), notice.tints.length - 1) + 1
     let sx = 0, sy = 0, count = 0
@@ -748,6 +748,19 @@ function noticeTop(fresh, back, slopes = [], ranks = []) {
   }
   return out.toDataURL('image/jpeg', 0.8)
 }
+/** Un bout de table sous des pièces posées sans être clipsées ; rend de quoi l'enlever. */
+function noticeTable(parts) {
+  const mats = parts.map((p) => {
+    const b = p.box, m = 26, w = b.max.x - b.min.x + 2 * m, d = b.max.z - b.min.z + 2 * m
+    const mat = new THREE.Group()
+    const top = new THREE.Mesh(new THREE.BoxGeometry(w, 3, d), new THREE.MeshBasicMaterial({ color: 0xc9d8e8 }))
+    mat.add(top, new THREE.LineSegments(new THREE.EdgesGeometry(top.geometry), new THREE.LineBasicMaterial({ color: 0x5b7690 })))
+    mat.position.set((b.min.x + b.max.x) / 2, b.min.y - 2.5, (b.min.z + b.max.z) / 2)
+    scene.add(mat)
+    return mat
+  })
+  return () => { for (const m of mats) scene.remove(m) }
+}
 /** Deux pièces de même emprise vues de dessus : l'une est en pile sur l'autre. */
 const noticeTwin = (p, q) => ['x', 'z'].every((k) => Math.abs(p.box.min[k] - q.box.min[k]) < 1 && Math.abs(p.box.max[k] - q.box.max[k]) < 1)
 /** Une flèche rouge bordée de blanc, de `a` à `b` (pixels). */
@@ -819,15 +832,6 @@ window.__noticeStep = (n, opts = {}) => {
     const solo = noticeSolo(p, NOTICE_VIEWS[best])
     return solo && seen[best].among[k] / solo < 0.5 ? [k] : []
   })
-  const restore = noticeFade(fresh)
-  noticeLook(NOTICE_VIEWS[best])
-  const px = noticePixels()
-  restore()
-  noticeOutline(px, seen[best])
-  const b = noticeBounds(px)
-  const image = noticeCut(b ? noticeGrow(b, px.width, px.height, 0.03) : { x0: 0, y0: 0, x1: px.width - 1, y1: px.height - 1 }, 'image/jpeg', 0.8)
-  const inset = zoomed ? noticeInset(fresh, whole, NOTICE_VIEWS[best]) : null
-  // Une pièce qu'on devine à peine sous la vue choisie : une petite image de l'angle qui la montre.
   // Part visible de la pièce entière : ce que cachent les autres pièces neuves compte aussi.
   const shows = (m, v, k) => {
     let count = 0
@@ -836,14 +840,27 @@ window.__noticeStep = (n, opts = {}) => {
   }
   const inPile = (p) => fresh.some((q) => q !== p && noticeTwin(p, q))
   const main = fresh.map((p, k) => shows(seen[best], NOTICE_VIEWS[best], k))
-  const faint = fresh.flatMap((p, k) => (main[k] < 0.25 && !inPile(p) ? [k] : []))
+  const restore = noticeFade(fresh)
+  const table = noticeTable((opts.table ?? []).map((k) => all[k]))
+  noticeLook(NOTICE_VIEWS[best])
+  const px = noticePixels()
+  restore()
+  table()
+  noticeOutline(px, seen[best])
+  const b = noticeBounds(px)
+  const image = noticeCut(b ? noticeGrow(b, px.width, px.height, 0.03) : { x0: 0, y0: 0, x1: px.width - 1, y1: px.height - 1 }, 'image/jpeg', 0.8)
+  const inset = zoomed ? noticeInset(fresh, whole, NOTICE_VIEWS[best]) : null
+  // Une pièce qu'on devine à peine sous la vue choisie : une petite image de l'angle qui la montre.
+  const faint = fresh.flatMap((p, k) => (main[k] < 0.3 && !inPile(p) ? [k] : []))
   let alt = null
   if (faint.length && opts.top) {
     noticeZoom(faint.map((k) => fresh[k]), whole)
-    const angles = [35, -35, 145, -145].flatMap((az) => [[az, 30], [az, 55], [az, 72]])
+    const angles = [30, 55, 72].flatMap((el) => [35, -35, 145, -145].map((az) => [az, el]))
     const tried = angles.map((v) => noticeMask(fresh, v))
     const least = tried.map((m, i) => Math.min(...faint.map((k) => shows(m, angles[i], k))))
-    const pick = least.reduce((a, v, i) => (v > least[a] + 0.05 ? i : a), 0)
+    // La moins plongeante qui montre assez la pièce : de trop haut, on ne verrait que la vue de dessus.
+    const top = [0, 4, 8].map((k) => least.indexOf(Math.max(...least.slice(k, k + 4)), k))
+    const pick = top.find((i) => least[i] >= 0.4) ?? top.reduce((a, i) => (least[i] > least[a] ? i : a))
     if (least[pick] > 0.3) {
       const undo = noticeFade(fresh)
       noticeLook(angles[pick])
@@ -879,6 +896,7 @@ window.__noticeJoin = (k, prev = 0, contacts = [], cells = []) => {
   noticeLook(views[view])
   const px = noticePixels()
   restore()
+  noticeOutline(px, { ...seen[view], label: seen[view].label.map((v) => (v ? 1 : 0)) })
   const b = noticeBounds(px)
   // Une flèche par bout du joint : du dessous de la forme soulevée jusqu'au tenon qui la reçoit.
   const ctx = notice.pad.getContext('2d')

@@ -66,6 +66,8 @@ Les seuls seuils chiffrés qui viennent d'une source sont ceux du BrickLink Desi
 
 `brick notice` ne contient aucune phrase : personne ne lit un texte entre deux images, et aucune notice LEGO ne dit où appuyer. Ce qui n'est pas visible sur l'image n'existe pas pour le monteur. Si une étape demande une précaution (tenir, caler, presser à tel endroit), c'est l'ordre ou l'agencement des pièces qu'il faut changer (`Placement.order`, `lego/scripts/solidite/repare.py`), pas une consigne qu'il faut ajouter. Pour vérifier qu'une notice se lit, la faire monter à l'aveugle : `lego/explorations/outils/essai-notice/LISEZMOI.md`.
 
+Signes dessinés : bord caché en pointillé et petite vue d'un autre angle pour une pièce masquée ; ronds 1, 2 pour les rangs, « 1+2 » pour une pile ; flèche pleine = pan qui descend, creuse = pan qui déborde dessous ; bout de table bleuté = pièce posée, pas encore clipsée ; à l'assemblage, points rouges = tenons à prendre.
+
 ## Lire le bilan
 
 - `ÉTAPES — N pièces en E étapes : moyenne, maximum, première`. Une moyenne de 5 à 8 est courante ; une suite d'étapes d'une ou deux pièces signale une colonne étroite qui monte seule, ou des pièces coincées entre deux parties.

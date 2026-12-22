@@ -81,3 +81,16 @@ Le résultat est figé dans `models/eurasier-lune.pieces.json` ; le modèle refu
 Forme A (à l'envers), les neuf petites pièces qui se posent dessus une fois retournée, puis B, C et D, et enfin les quatre petites formes E à H : ce sont les plus fragiles, plus rien ne vient s'appuyer à côté après elles. Le support gris reste un accessoire à part, en dernier.
 
 Aucune de ces améliorations n'a encore été confrontée à un montage réel.
+
+## Essai de lecture à l'aveugle
+
+Des agents qui ne savent rien du modèle ont reposé les pièces, image par image, à partir des seules images de la notice. Le verdict compare leur pose à la solution, au tenon près.
+
+| Tour | Images essayées | Erreurs de lecture | Ce qui en est sorti |
+|---|---|---|---|
+| 1 | 170 (tout le livret, 9 lecteurs) | 1 (étape 9 : une 1×8 posée un tenon trop loin, son bout était caché) | bords cachés en pointillé, seconde vue pour une pièce masquée, assemblages vus sans la forme avec les tenons à prendre en rouge, pièces de l'encadré dessinées dans le sens de la pose |
+| 2 | 47 (étapes mal notées ou modifiées, 5 autres lecteurs) | 0, au premier coup | table dessinée sous les pièces posées sans être clipsées, « 1+2 » au lieu de « 1-2 » (lu comme une taille), forme soulevée cernée de rouge, seconde vue aussi pour 9, 19 et 29 |
+
+Au premier tour, huit autres poses ont été comptées fausses par un défaut du banc d'essai (rotation équivalente ou hauteur de départ), pas par la notice. Au second, cinq images gardaient une clarté de 3 sur 5 : 9, 12b, 29, 31a et 61. Les retouches de la dernière colonne du tour 2 ont été vérifiées à l'œil, sans troisième tour.
+
+Limites : les lecteurs comptent les tenons mieux qu'un monteur, l'outil leur donne le nom exact des pièces, et la place finale d'une forme se devinait à ses coordonnées pendant son montage, ce qui rend les réussites des assemblages moins probantes. Rien n'a été monté en vraies briques.

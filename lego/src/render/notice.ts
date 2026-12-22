@@ -545,12 +545,26 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
   // Niveaux d'un lot posé à plusieurs hauteurs : le rang de chaque pièce dans l'étape et son niveau, 1 le plus bas.
   const ranksOf = (f: Frame) => {
     const zs = [...new Set(f.group.map((p) => p.z))].sort((a, b) => a - b)
-    // Rien que des briques : le numéro compte les rangs, pour qu'un creux de deux rangs se lise (1 puis 3).
-    const rows = zs.every((z) => (z - zs[0]) % 3 === 0) && f.group.every((p) => findPart(p.part)!.h === 3)
-    return zs.length > 1 && !isFlat(f.group) && !f.group.some(isHanging) ? f.group.map((p) => ({ k: mainSteps[f.n - 1].indexOf(p), n: rows ? (p.z - zs[0]) / 3 + 1 : zs.indexOf(p.z) + 1 })) : []
+    return zs.length > 1 && !isFlat(f.group) && !f.group.some(isHanging) ? f.group.map((p) => ({ k: mainSteps[f.n - 1].indexOf(p), n: zs.indexOf(p.z) + 1 })) : []
+  }
+  // Pièces de l'image posées sur la table sans tenir au reste (d'autres les relieront) : on dessine la table dessous.
+  const onTable = (f: Frame): number[] => {
+    const ps = mainSteps[f.n - 1]
+    const here = new Set([...mainSteps.slice(0, f.n - 1).flat(), ...f.placed.map((k) => ps[k]), ...f.group])
+    const lots: Placement[][] = []
+    const seen = new Set<Placement>()
+    for (const p of here) {
+      if (seen.has(p)) continue
+      const lot = [p]
+      seen.add(p)
+      for (let k = 0; k < lot.length; k++) for (const q of touching.get(lot[k])!) if (here.has(q) && !seen.has(q)) { seen.add(q); lot.push(q) }
+      lots.push(lot)
+    }
+    const main = lots.reduce((a, b) => (b.length > a.length ? b : a))
+    return lots.length < 2 ? [] : f.group.filter((p) => p.z === ground && !main.includes(p)).map((p) => ps.indexOf(p))
   }
   const shoot = async (f: Frame) =>
-    (await page.evaluate(`window.__noticeStep(${f.n}, ${JSON.stringify({ ...(f.split ? { only: f.only, placed: f.placed } : {}), prev: steps.at(-1)?.view ?? 0, top: true, bias: viewBias(f.group, mid), slopes: slopesOf(f), ranks: ranksOf(f) })})`)) as Shot
+    (await page.evaluate(`window.__noticeStep(${f.n}, ${JSON.stringify({ ...(f.split ? { only: f.only, placed: f.placed } : {}), prev: steps.at(-1)?.view ?? 0, top: true, bias: viewBias(f.group, mid), slopes: slopesOf(f), ranks: ranksOf(f), table: onTable(f) })})`)) as Shot
   const keep = (f: Frame, shot: Shot) => {
     // Les piles : même emprise, l'une sur l'autre, de bas en haut.
     const sameSpot = (p: Placement, q: Placement) => { const a = footprint(findPart(p.part)!, p.rot), b = footprint(findPart(q.part)!, q.rot); return p.x === q.x && p.y === q.y && a.w === b.w && a.d === b.d }
