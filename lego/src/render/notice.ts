@@ -702,6 +702,8 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
         if (!own.length) { parts[k] = { steps: [], frames: [], adrift: [] }; return }
         const whole = await open(stage.model, `forme-${k}.html`, 1500, 1125, all)
         const got = await shootSteps(whole, stage.model, all, own, offset - (own[0] - 1), opts, tick)
+        // Suite d'une forme déjà à l'endroit : elle garde sa lettre.
+        if (stage.kind === 'finish' && stage.form) for (const s of got.steps) s.form = letter(stage.form)
         if (stage.kind === 'form' && stage.form && got.steps.length) {
           for (const s of got.steps) {
             s.form = letter(stage.form)
