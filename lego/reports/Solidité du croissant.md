@@ -15,12 +15,14 @@ Le premier montage réel de l'Eurasier croissant de lune s'est mal passé : des 
 | | avant | après |
 |---|---|---|
 | Pièces de plus d'un tenon tenues par un seul à la pose | 21 | 13 |
-| Pièces de plus d'un tenon posées sur une seule pièce | 221 | 152 |
-| Paires de pièces liées | 1 074 | 1 252 |
-| Pièces sous le seuil de 0,25, en moyenne par étape | 1,7 | 0,1 |
-| Tenue de la pire pièce, en moyenne par étape | 0,34 | 0,48 |
+| Pièces de plus d'un tenon posées sur une seule pièce | 221 | 147 |
+| Paires de pièces liées | 1 074 | 1 254 |
+| Pièces sous le seuil de 0,25, en moyenne par étape | 1,7 | 0,7 |
+| Tenue de la pire pièce, en moyenne par étape | 0,34 | 0,45 |
 
-Les moyennes par étape sont relevées une étape sur cinq. Les 13 pièces restantes tiennent à la forme (le dessous arrondi avance de plus d'un tenon par rang) ou à la finesse des plates du museau. La notice dit de les soutenir et donne l'étape qui les bloque.
+Les moyennes par étape sont relevées une étape sur cinq (avant) ou sur six (après). Les 13 pièces restantes tiennent à la forme (le dessous arrondi avance de plus d'un tenon par rang) ou à la finesse des plates du museau. La notice dit de les soutenir et donne l'étape qui les bloque.
+
+Une première version supprimait les deux pointes latérales du losange du front pour coiffer la colonne de l'œil par une brique (0,1 pièce sous le seuil par étape, pire pièce à 0,48). Le losange compte plus : il est rétabli. Chaque pointe est faite de trois plates 1×1 empilées, tenues par un tenon ; ce sont elles qui remontent la moyenne. Elles ne portent rien et sont calées entre trois briques, ce que le calcul ignore.
 
 ## Méthode
 
@@ -34,7 +36,6 @@ Le résultat est figé dans `models/eurasier-lune.pieces.json` ; le modèle refu
 ## Ce qui se voit
 
 - La mâchoire du bas est noire et non plus brun foncé.
-- Les deux petites pointes latérales du losange du front ont disparu.
 - Le pied de la patte levée est reculé d'un tenon : sa plate coiffe aussi la pente de derrière.
 - La petite pente du genou de la patte dressée est passée derrière.
 
