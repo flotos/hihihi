@@ -375,6 +375,8 @@ function noticeSetup() {
   const inks = new Set()
   model.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) inks.add(m) })
   for (const m of inks) if (String(m.userData?.code) === '0' && m.color) m.color.setHex(0x1a1a1a)
+  // Pas de reflet : un pan de pente face à la lumière virait au blanc.
+  for (const m of inks) if (m.roughness !== undefined) m.roughness = 1
   // Pièces sombres (noir, brun foncé) : arêtes claires, sinon ni tenon ni pan ne s'y lisent.
   for (const m of inks) {
     if (!m.color || m.color.r + m.color.g + m.color.b > 0.12) continue
@@ -543,6 +545,20 @@ function noticeClean(label, w, h) {
     for (const [M, n] of count) if (n > most) { most = n; best = M }
     if (most >= 5) out[i] = best
   }
+  // Taches de quelques pixels (tenons qui affleurent sous une pièce à l'envers) : ce n'est pas une pièce.
+  const seen = new Uint8Array(out.length)
+  for (let i = 0; i < out.length; i++) {
+    if (seen[i] || !out[i]) continue
+    const L = out[i], blob = [i], near = new Map()
+    seen[i] = 1
+    for (let k = 0; k < blob.length; k++) for (const d of [-1, 1, -w, w]) {
+      const j = blob[k] + d
+      if (j < 0 || j >= out.length) continue
+      if (out[j] !== L) near.set(out[j], (near.get(out[j]) ?? 0) + 1)
+      else if (!seen[j]) { seen[j] = 1; blob.push(j) }
+    }
+    if (blob.length < 60) { const to = [...near].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0; for (const j of blob) out[j] = to }
+  }
   return out
 }
 /**
@@ -634,7 +650,7 @@ function noticeTop(fresh, back, slopes = [], ranks = []) {
   const px = noticePixels()
   restore()
   // Une flèche par pente, du haut vers le bas du pan : vue de dessus, une pente n'est qu'un rectangle.
-  const arrows = slopes.map(({ p, d }) => {
+  const arrows = slopes.map(({ p, d, u }) => {
     const c = p.box.getCenter(new THREE.Vector3())
     const top = p.box.max.y
     const at = (t) => {
@@ -642,16 +658,41 @@ function noticeTop(fresh, back, slopes = [], ranks = []) {
       return [(v.x + 1) / 2 * px.width, (1 - v.y) / 2 * px.height]
     }
     // Avec un numéro de niveau sur la pièce, la flèche se décale vers le bas du pan pour lui laisser la place.
-    return ranks.some((s) => s.p === p) ? [at(-1), at(15), at(-12)] : [at(-11), at(11)]
+    return ranks.some((s) => s.p === p) ? [at(-1), at(15), at(-12), u] : [at(-11), at(11), null, u]
   })
   // Le numéro de niveau de chaque pièce, au milieu de ce qu'on en voit (ou au haut du pan pour une pente).
   const badges = ranks.flatMap(({ p, n }) => {
     const sloped = arrows[slopes.findIndex((s) => s.p === p)]
-    if (sloped) return [[sloped[2][0], sloped[2][1], n]]
+    // Sous une pile, la pièce ne se voit pas : la pièce du dessus porte les deux numéros, « 1-2 ».
+    const pile = ranks.filter((s) => noticeTwin(s.p, p)).map((s) => s.n)
+    if (n < Math.max(...pile)) return []
+    const text = pile.length > 1 ? `${Math.min(...pile)}-${n}` : n
+    if (sloped) return [[sloped[2][0], sloped[2][1], text]]
     const L = Math.min(fresh.indexOf(p), notice.tints.length - 1) + 1
     let sx = 0, sy = 0, count = 0
     for (let i = 0; i < seen.label.length; i++) if (seen.label[i] === L) { sx += i % px.width; sy += (i - (i % px.width)) / px.width; count++ }
-    return count ? [[sx / count, sy / count, n]] : []
+    return count ? [[sx / count, sy / count, text]] : []
+  })
+  // Ce qu'une autre pièce cache d'une pièce neuve : le bord caché, en pointillé, pour qu'on lise sa vraie longueur.
+  const dashes = fresh.flatMap((p, k) => {
+    if (fresh.some((q) => q !== p && noticeTwin(p, q) && q.box.max.y > p.box.max.y)) return [] // en pile : même contour
+    const { min, max } = p.box, L = Math.min(k, notice.tints.length - 1) + 1
+    const at = (x, z) => { const v = new THREE.Vector3(x, max.y, z).project(camera); return [(v.x + 1) / 2 * px.width, (1 - v.y) / 2 * px.height] }
+    const corner = [at(min.x, min.z), at(max.x, min.z), at(max.x, max.z), at(min.x, max.z)]
+    const mx = (corner[0][0] + corner[2][0]) / 2, my = (corner[0][1] + corner[2][1]) / 2
+    return corner.flatMap((a, j) => {
+      const b = corner[(j + 1) % 4], n = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2)), runs = []
+      let from = -1
+      for (let i = 0; i <= n; i++) {
+        const x = a[0] + (b[0] - a[0]) * i / n, y = a[1] + (b[1] - a[1]) * i / n
+        // Un peu en dedans du bord : c'est là qu'on lit si la pièce se voit.
+        const ix = Math.round(x + Math.sign(mx - x) * Math.min(5, Math.abs(mx - x))), iy = Math.round(y + Math.sign(my - y) * Math.min(5, Math.abs(my - y)))
+        const hidden = seen.label[iy * px.width + ix] !== L
+        if (hidden && from < 0) from = i
+        if (from >= 0 && (!hidden || i === n)) { if (i - from > n * 0.05 + 3) runs.push([from, i]); from = -1 }
+      }
+      return runs.map(([u, v]) => [u, v].map((i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]))
+    })
   })
   lens(fov)
   noticeOutline(px, seen)
@@ -675,7 +716,12 @@ function noticeTop(fresh, back, slopes = [], ranks = []) {
   const ctx = out.getContext('2d')
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(notice.pad, r.x0, r.y0, r.x1 - r.x0 + 1, r.y1 - r.y0 + 1, 0, 0, out.width, out.height)
-  for (const [a, b] of arrows) {
+  for (const [width, color, dash] of [[5.5, '#ffffff', []], [2.6, '#e4002b', [7, 6]]]) for (const [a, b] of dashes) {
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'butt'; ctx.setLineDash(dash)
+    ctx.beginPath(); ctx.moveTo((a[0] - r.x0) * scale, (a[1] - r.y0) * scale); ctx.lineTo((b[0] - r.x0) * scale, (b[1] - r.y0) * scale); ctx.stroke()
+  }
+  ctx.setLineDash([])
+  for (const [a, b, , under] of arrows) {
     const [ax, ay, bx, by] = [(a[0] - r.x0) * scale, (a[1] - r.y0) * scale, (b[0] - r.x0) * scale, (b[1] - r.y0) * scale]
     const len = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / len, uy = (by - ay) / len, head = len * 0.45
     const draw = (width, color) => {
@@ -687,11 +733,14 @@ function noticeTop(fresh, back, slopes = [], ranks = []) {
     }
     draw(Math.max(5, len * 0.3), '#ffffff')
     draw(Math.max(2.5, len * 0.14), '#1c2530')
+    // Pan dessous (il déborde de ce côté) : flèche creuse ; pan dessus (il descend) : flèche pleine.
+    if (under) draw(Math.max(1.2, len * 0.06), '#ffffff')
   }
   const stud = Math.max(x1 - x0, y1 - y0) / Math.max(size.x, size.z, 20) * 20 * scale
   for (const [bx, by, n] of badges) {
     const cx = (bx - r.x0) * scale, cy = (by - r.y0) * scale, rad = Math.max(9, stud * 0.42)
-    ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2)
+    const wide = String(n).length > 1 ? rad * 0.75 : 0
+    ctx.beginPath(); ctx.arc(cx - wide, cy, rad, Math.PI / 2, Math.PI * 1.5); ctx.arc(cx + wide, cy, rad, Math.PI * 1.5, Math.PI / 2); ctx.closePath()
     ctx.fillStyle = '#ffffff'; ctx.fill()
     ctx.strokeStyle = '#1c2530'; ctx.lineWidth = Math.max(1.5, rad * 0.16); ctx.stroke()
     ctx.fillStyle = '#1c2530'; ctx.font = `700 ${Math.round(rad * 1.35)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
@@ -699,6 +748,8 @@ function noticeTop(fresh, back, slopes = [], ranks = []) {
   }
   return out.toDataURL('image/jpeg', 0.8)
 }
+/** Deux pièces de même emprise vues de dessus : l'une est en pile sur l'autre. */
+const noticeTwin = (p, q) => ['x', 'z'].every((k) => Math.abs(p.box.min[k] - q.box.min[k]) < 1 && Math.abs(p.box.max[k] - q.box.max[k]) < 1)
 /** Une flèche rouge bordée de blanc, de `a` à `b` (pixels). */
 function noticeArrow(ctx, [ax, ay], [bx, by], width) {
   const len = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / len, uy = (by - ay) / len, head = Math.min(len * 0.5, width * 3.2)
@@ -776,13 +827,42 @@ window.__noticeStep = (n, opts = {}) => {
   const b = noticeBounds(px)
   const image = noticeCut(b ? noticeGrow(b, px.width, px.height, 0.03) : { x0: 0, y0: 0, x1: px.width - 1, y1: px.height - 1 }, 'image/jpeg', 0.8)
   const inset = zoomed ? noticeInset(fresh, whole, NOTICE_VIEWS[best]) : null
-  const top = opts.top ? noticeTop(fresh, best === 2 || best === 3, (opts.slopes ?? []).flatMap((s) => (fresh.includes(all[s.k]) ? [{ p: all[s.k], d: s.d }] : [])), (opts.ranks ?? []).flatMap((s) => (fresh.includes(all[s.k]) ? [{ p: all[s.k], n: s.n }] : []))) : null
-  return { image, inset, top, view: best, turned, hidden, covered }
+  // Une pièce qu'on devine à peine sous la vue choisie : une petite image de l'angle qui la montre.
+  // Part visible de la pièce entière : ce que cachent les autres pièces neuves compte aussi.
+  const shows = (m, v, k) => {
+    let count = 0
+    for (let i = 0; i < m.label.length; i++) if (m.label[i] === k + 1) count++
+    return count / Math.max(1, noticeSolo(fresh[k], v))
+  }
+  const inPile = (p) => fresh.some((q) => q !== p && noticeTwin(p, q))
+  const main = fresh.map((p, k) => shows(seen[best], NOTICE_VIEWS[best], k))
+  const faint = fresh.flatMap((p, k) => (main[k] < 0.25 && !inPile(p) ? [k] : []))
+  let alt = null
+  if (faint.length && opts.top) {
+    noticeZoom(faint.map((k) => fresh[k]), whole)
+    const angles = [35, -35, 145, -145].flatMap((az) => [[az, 30], [az, 55], [az, 72]])
+    const tried = angles.map((v) => noticeMask(fresh, v))
+    const least = tried.map((m, i) => Math.min(...faint.map((k) => shows(m, angles[i], k))))
+    const pick = least.reduce((a, v, i) => (v > least[a] + 0.05 ? i : a), 0)
+    if (least[pick] > 0.3) {
+      const undo = noticeFade(fresh)
+      noticeLook(angles[pick])
+      const shot = noticePixels()
+      undo()
+      noticeOutline(shot, tried[pick])
+      const only = tried[pick].label.map((L) => (faint.includes(L - 1) ? 1 : 0))
+      const box = { x0: shot.width, y0: shot.height, x1: -1, y1: -1 }
+      only.forEach((v, i) => { if (!v) return; const x = i % shot.width, y = (i - x) / shot.width; box.x0 = Math.min(box.x0, x); box.x1 = Math.max(box.x1, x); box.y0 = Math.min(box.y0, y); box.y1 = Math.max(box.y1, y) })
+      alt = noticeCut(noticeGrow(box, shot.width, shot.height, 0.5, 0.42), 'image/jpeg', 0.8)
+    }
+  }
+  const top = opts.top ? noticeTop(fresh, best === 2 || best === 3, (opts.slopes ?? []).flatMap((s) => (fresh.includes(all[s.k]) ? [{ p: all[s.k], d: s.d, u: s.u }] : [])), (opts.ranks ?? []).flatMap((s) => (fresh.includes(all[s.k]) ? [{ p: all[s.k], n: s.n }] : []))) : null
+  return { image, inset, top, alt, view: best, turned, hidden, covered, blind: alt ? [] : faint }
 }
 /**
  * Assemblage : les lots 1 à k-1 déjà réunis (estompés), le lot k soulevé juste au-dessus de sa place. JPEG et vue.
  */
-window.__noticeJoin = (k, prev = 0, contacts = []) => {
+window.__noticeJoin = (k, prev = 0, contacts = [], cells = []) => {
   const N = noticeSetup()
   const fresh = N.parts.filter((p) => p.step === k - 1)
   const lift = 96 // quatre briques : assez pour voir où il va et loger les flèches
@@ -810,8 +890,48 @@ window.__noticeJoin = (k, prev = 0, contacts = []) => {
   const image = noticeCut(b ? noticeGrow(b, px.width, px.height, 0.03) : { x0: 0, y0: 0, x1: px.width - 1, y1: px.height - 1 }, 'image/jpeg', 0.85)
   for (const p of fresh) { p.group.position.y += lift; p.box.translate(new THREE.Vector3(0, -lift, 0)) }
   model.updateMatrixWorld(true)
-  // Vue de dessus, la forme à sa place : c'est elle qui dit où la poser, au tenon près.
-  return { image, view, top: noticeTop(fresh, false, [], []) }
+  whole.makeEmpty()
+  for (const p of N.parts) if (p.group.visible) whole.union(p.box)
+  return { image, view, top: noticeFootprint(fresh, cells), inset: noticeInset(fresh, whole, views[view]) }
+}
+/**
+ * Où va une forme : ce qui est déjà réuni, vu de dessus sans elle, les tenons qu'elle prend en rouge et son contour en
+ * pointillé. Vue avec la forme posée, on ne verrait que son dessus, qui déborde.
+ */
+function noticeFootprint(fresh, cells) {
+  const box = new THREE.Box3()
+  for (const p of fresh) box.union(p.box)
+  box.getCenter(center)
+  radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2 * 1.5, 130)
+  const view = [0.01, 89.9], fov = camera.fov
+  camera.fov = 4; camera.updateProjectionMatrix()
+  const mask = noticeMask(fresh, view).solid
+  for (const p of fresh) p.group.visible = false
+  noticeLook(view)
+  const px = noticePixels(), w = px.width, h = px.height, ctx = notice.pad.getContext('2d')
+  // À peine éclairci : on compte les tenons sur les couleurs qu'on a sous les yeux.
+  ctx.fillStyle = 'rgba(255,255,255,0.4)'
+  ctx.fillRect(0, 0, w, h)
+  for (const p of fresh) p.group.visible = true
+  const at = (x, y, z) => { const v = new THREE.Vector3(x * 20, z * 8, -y * 20).project(camera); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h] }
+  let x0 = w, y0 = h, x1 = 0, y1 = 0
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) if (mask[y * w + x]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
+  const unit = Math.abs(at(1, 0, 0)[0] - at(0, 0, 0)[0])
+  // Contour de la forme vue de dessus, en pointillé.
+  ctx.fillStyle = '#e4002b'
+  const thick = Math.max(2, Math.round(unit * 0.07)), dash = Math.max(8, unit * 0.34)
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x
+    if (mask[i] && (!mask[i - 1] || !mask[i + 1] || !mask[i - w] || !mask[i + w]) && (x + y) % (2 * dash) < dash) ctx.fillRect(x - thick / 2, y - thick / 2, thick, thick)
+  }
+  for (const [x, y, z] of cells) {
+    const [ax, ay] = at(x, y, z), [bx, by] = at(x + 1, y + 1, z), cx = (ax + bx) / 2, cy = (ay + by) / 2
+    ctx.beginPath(); ctx.arc(cx, cy, unit * 0.33, 0, Math.PI * 2)
+    ctx.fillStyle = '#e4002b'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = unit * 0.08; ctx.stroke()
+  }
+  camera.fov = fov; camera.updateProjectionMatrix()
+  const m = unit * 5
+  return noticeCut({ x0: Math.max(0, Math.floor(x0 - m)), y0: Math.max(0, Math.floor(y0 - m)), x1: Math.min(w - 1, Math.ceil(x1 + m)), y1: Math.min(h - 1, Math.ceil(y1 + m)) }, 'image/jpeg', 0.85)
 }
 /**
  * Tout le modèle sous la vue `view` (rang dans NOTICE_VIEWS), les pièces des étapes ≥ `first` entourées comme

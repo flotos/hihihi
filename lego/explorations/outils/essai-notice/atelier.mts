@@ -15,11 +15,11 @@ const VIEWS = ['devant-droite', 'devant-gauche', 'dos-gauche', 'dos-droite', 'ha
 const [dir, poste, cmd, ...args] = process.argv.slice(2)
 const { model, frames, stages } = JSON.parse(fs.readFileSync(path.join(dir, 'solution.json'), 'utf8')) as { model: Model; frames: NoticeFrame[]; stages?: { kind: string; before: Placement[]; source: Placement[] }[] }
 const stateFile = path.join(dir, 'postes', `${poste}.json`)
-const state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as { from: number; to: number; done: number; tries: number; travail: string }
+const state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as { from: number; to: number; only?: string[]; done: number; tries: number; travail: string }
 const save = () => fs.writeFileSync(stateFile, JSON.stringify(state))
 const journal = path.join(dir, 'postes', `${poste}.journal.jsonl`)
 
-const mine = frames.flatMap((f, i) => (f.n >= state.from && f.n <= state.to ? [i] : []))
+const mine = frames.flatMap((f, i) => ((state.only ? !f.act || f.act === 'join' ? state.only.some((o: string) => o === `${f.n}` || o === `${f.n}${f.part ?? ''}`) : false : f.n >= state.from && f.n <= state.to) ? [i] : []))
 const index = mine[state.done] // rang de l'image en cours dans le livret
 const frame = index === undefined ? undefined : frames[index]
 const label = (f: NoticeFrame) => `${f.n}${f.part ?? ''}`
@@ -47,7 +47,7 @@ const show = (p: Placement) => `${p.part} ${p.color} ${p.x} ${p.y} ${p.z} ${p.ro
 /** Deux poses équivalentes ont la même clé : une pièce symétrique tournée d'un demi-tour reste la même. */
 const keyOf = (p: Placement) => {
   const part = findPart(p.part)!
-  const plain = part.studs === 'all' && part.family !== 'slope' && !part.overhang?.length
+  const plain = (part.flipped || part.studs === 'all') && part.family !== 'slope' && !part.overhang?.length
   const rot = plain ? (part.w === part.d ? 0 : p.rot % 180) : p.rot
   return `${p.part}|${p.color}|${p.x}|${p.y}|${p.z}|${rot}`
 }
@@ -260,9 +260,9 @@ try {
     if (errors.length) throw new Error(`impossible :\n  ${errors.join('\n  ')}\n(rien n'est validé : corrige et recommence)`)
     // Les premières pièces se posent où l'on veut sur la table : on ramène le lot, d'un bloc, à l'endroit de la solution.
     if (fresh && trial.length) {
-      const low = (ps: Placement[], k: 'x' | 'y') => Math.min(...ps.map((p) => p[k]))
-      const dx = low(frame!.placements, 'x') - low(trial, 'x'), dy = low(frame!.placements, 'y') - low(trial, 'y')
-      for (const p of trial) { p.x += dx; p.y += dy }
+      const low = (ps: Placement[], k: 'x' | 'y' | 'z') => Math.min(...ps.map((p) => p[k]))
+      const dx = low(frame!.placements, 'x') - low(trial, 'x'), dy = low(frame!.placements, 'y') - low(trial, 'y'), dz = low(frame!.placements, 'z') - low(trial, 'z')
+      for (const p of trial) { p.x += dx; p.y += dy; p.z += dz }
     }
     const want = lot.length ? lot : frame!.placements
     const wanted = new Map<string, number>()

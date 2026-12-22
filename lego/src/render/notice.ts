@@ -50,6 +50,8 @@ export interface NoticeStep {
   inset?: string | null
   /** Les pièces de l'image vues de dessus : sur quels tenons elles se posent. */
   top?: string | null
+  /** Petite image d'un autre angle, pour une pièce neuve que l'image montre à peine. */
+  alt?: string | null
   lines: StepLine[]
   /** Vue retenue (0 devant-droite, 1 devant-gauche, 2 et 3 de dos, 4 et 5 de plus haut) et si elle vient de changer. */
   view: number
@@ -254,14 +256,15 @@ function overlaps(p: Placement, q: Placement): boolean {
  * Tenons par lesquels `lot` se clipse sur ce qui est déjà réuni, [x, y, z] au centre du tenon : le plus à gauche et le
  * plus à droite, là où la page d'assemblage dessine ses flèches.
  */
-function contacts(mounted: Placement[], lot: Placement[]): number[][] {
+function contacts(mounted: Placement[], lot: Placement[], all = false): number[][] {
   const studs = new Set(mounted.flatMap((p) => { const part = findPart(p.part)!; return studCells(part, p.rot).map(([a, b]) => `${p.x + a},${p.y + b},${p.z + part.h}`) }))
   const at = lot.flatMap((p) => underCells(findPart(p.part)!, p.rot).map(([a, b]) => [p.x + a, p.y + b, p.z])).filter((c) => studs.has(c.join()))
+  if (all) return at
   // À égalité, le plus en avant : il se voit.
   at.sort((a, b) => a[0] - b[0] || a[1] - b[1])
   if (!at.length) return []
   const right = at.filter((c) => c[0] === at.at(-1)![0])[0]
-  return right[0] - at[0][0] > 2 ? [at[0], right] : [at[0]]
+  return right[0] - at[0][0] > 4 ? [at[0], right] : [at[Math.floor(at.length / 2)]]
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -287,12 +290,13 @@ const ICON_TURN = icon('<path d="M20 9.5C18.5 7.4 15.5 6 12 6 7 6 3 8.7 3 12s4 6
 const ICON_UNDER = icon('<path d="M3 5h18"/><path d="M12 21V9m-5 5 5-5 5 5"/>')
 const ICON_UPSIDE = icon('<path d="M3 5h18v9H3z"/><path d="M5.500 14v3h4v-3M14.500 14v3h4v-3"/><path d="M2 20.500h20"/>')
 const ICON_EYE = icon('<path d="M2 12s3.600-6 10-6 10 6 10 6-3.600 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.800"/>')
-const ICON_FLIP = icon('<path d="M4 15a8 8 0 0 1 16 0"/><path d="M15.500 13.500 20 15.500l2-4.500"/>', 'big')
+const ICON_FLIP = icon('<path d="M1 12h3M7 12h3M20 12h3" stroke-width="1.4"/><path d="M12 3.500c5.500 1 5.500 16 0 17"/><path d="M16.500 20.800 12 20.500l1.400-4.300"/>', 'big')
 const ICON_DOWN = icon('<path d="M12 3v17m-7-7 7 7 7-7"/>', 'down')
 const MM_PER_LDU = 0.17 // taille des vignettes : une brique 2×4 fait environ 15 mm
 
-function thumb(d: NoticeData, l: StepLine, k = 1): string {
-  const t = d.thumbs[l.key]
+/** `upside` : la pièce telle qu'on la pose dans une forme montée à l'envers. */
+function thumb(d: NoticeData, l: StepLine, k = 1, upside = false): string {
+  const t = d.thumbs[upside ? l.key + FLIP : l.key] ?? d.thumbs[l.key]
   if (!t) return ''
   const w = (t.w / t.scale) * MM_PER_LDU * k
   return `<img src="${t.image}" style="width:${w.toFixed(1)}mm" alt="">`
@@ -302,12 +306,12 @@ function thumb(d: NoticeData, l: StepLine, k = 1): string {
 export function noticeHtml(d: NoticeData): string {
   const total = new Set(d.steps.map((s) => s.n)).size + (d.accessory ? 1 : 0)
   const size = (l: StepLine) => l.label.match(/\d+×\d+/)?.[0] ?? ''
-  const partsBox = (ls: StepLine[]) =>
-    `<ul class="parts">${ls.map((l) => `<li>${thumb(d, l, 1.15)}<span><b>${l.qty}×</b><small>${size(l)}</small></span></li>`).join('')}</ul>`
+  const partsBox = (ls: StepLine[], upside = false) =>
+    `<ul class="parts">${ls.map((l) => `<li>${thumb(d, l, 1.15, upside)}<span><b>${l.qty}×</b><small>${size(l)}</small></span></li>`).join('')}</ul>`
   // Une pile se lit comme elle se monte : ses pièces l'une au-dessus de l'autre, une flèche vers le bas.
   const byKey = new Map(d.steps.flatMap((s) => s.lines).map((l) => [l.key, l]))
-  const pile = ({ keys, times }: { keys: string[]; times: number }) =>
-    `<div class="pile">${times > 1 ? `<b>${times}×</b>` : ''}${ICON_DOWN}<div>${[...keys].reverse().map((k) => thumb(d, byKey.get(k)!, 1.15)).join('')}</div></div>`
+  const pile = ({ keys, times }: { keys: string[]; times: number }, upside = false) =>
+    `<div class="pile">${times > 1 ? `<b>${times}×</b>` : ''}${ICON_DOWN}<div>${[...keys].reverse().map((k) => thumb(d, byKey.get(k)!, 1.15, upside)).join('')}</div></div>`
   const tile = (letter: string) => [...letter].map((c) => `<span class="tile">${esc(c)}</span>`).join('')
   const stepBlock = (s: NoticeStep, frame: number) => {
     const head = `<div class="head"><div class="num">${s.n}${s.part ? `<small>${s.part}</small>` : ''}</div>${s.form && !s.join ? tile(s.form) : ''}${s.upside ? ICON_UPSIDE : ''}${s.turned ? ICON_TURN : ''}${s.under ? ICON_UNDER : ''}</div>`
@@ -320,12 +324,12 @@ export function noticeHtml(d: NoticeData): string {
   <section class="step${s.top ? ' topped' : ''}" data-frame="${frame}">
     <div class="side">
       ${head}
-      ${s.join ? `<div class="stack">${tile(s.join.top)}${ICON_DOWN}<div>${tile(s.join.base)}</div></div>` : partsBox(s.lines)}
-      ${(s.piles ?? []).length ? `<div class="piles">${s.piles!.map(pile).join('')}</div>` : ''}
+      ${s.join ? `<div class="stack">${tile(s.join.top)}${ICON_DOWN}<div>${tile(s.join.base)}</div></div>` : partsBox(s.lines, s.upside)}
+      ${(s.piles ?? []).length ? `<div class="piles">${s.piles!.map((p) => pile(p, s.upside)).join('')}</div>` : ''}
       ${s.inset ? `<img class="where" src="${s.inset}" alt="">` : ''}
     </div>
     <img class="shot" src="${s.image}" alt="Étape ${s.n}">
-    ${s.top ? `<figure class="top">${ICON_EYE}<img src="${s.top}" alt=""></figure>` : ''}
+    ${s.top ? `<figure class="top${s.alt ? ' two' : ''}">${ICON_EYE}<img src="${s.top}" alt="">${s.alt ? `${ICON_TURN}<img src="${s.alt}" alt="">` : ''}</figure>` : ''}
   </section>`
   }
   const pages: string[] = []
@@ -409,6 +413,7 @@ export function noticeHtml(d: NoticeData): string {
   .down { width: 5mm; height: 5mm; color: #c8102e; }
   .tile { display: inline-flex; align-items: center; justify-content: center; min-width: 8.5mm; height: 8.5mm; border-radius: 1.8mm; background: #1c2530; color: #fff; font-size: 15pt; font-weight: 800; line-height: 1; margin-right: 1mm; }
   .stack { display: flex; flex-direction: column; align-items: flex-start; gap: 2mm; margin-top: 3mm; }
+  .stack div { display: flex; flex-wrap: wrap; gap: 1mm 0; }
   .stack .down { width: 9mm; height: 9mm; }
   .where { display: block; max-width: 32mm; max-height: 22mm; object-fit: contain; margin-top: 2.5mm; }
   .piles { display: flex; flex-wrap: wrap; gap: 2mm 4mm; margin-top: 2mm; }
@@ -423,6 +428,8 @@ export function noticeHtml(d: NoticeData): string {
   .step.topped { grid-template-columns: 46mm 1fr 56mm; gap: 3mm; }
   .top { margin: 0; align-self: center; }
   .top img { width: 100%; max-height: 70mm; object-fit: contain; border: 0.3mm solid #9aa7b4; border-radius: 1.5mm; padding: 0.6mm; }
+  .top.two img { max-height: 33mm; }
+  .top.two .ico:nth-of-type(2) { margin-top: 1.5mm; }
   .parts { list-style: none; margin: 0; padding: 1.8mm 2.2mm; border: 0.4mm solid #9aa7b4; border-radius: 2.5mm; background: #fff; display: grid; gap: 1.4mm; }
   .parts li, .inventory li { display: flex; align-items: center; gap: 2mm; }
   .parts img { max-width: 20mm; max-height: 11mm; object-fit: contain; }
@@ -463,7 +470,7 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
   const isHanging = (p: Placement) => hanging.has(`${p.part}|${p.x},${p.y},${p.z}`)
   const touching = studLinks(model.placements)
   const done = new Set<Placement>()
-  type Shot = { image: string; inset: string | null; top: string | null; view: number; turned: boolean; hidden: number[]; covered: number[] }
+  type Shot = { image: string; inset: string | null; top: string | null; alt: string | null; view: number; turned: boolean; hidden: number[]; covered: number[]; blind: number[] }
   for (let n = 1; n <= mainSteps.length; n++) {
     const ps = mainSteps[n - 1]
     // Les étapes d'un autre morceau (les formes déjà assemblées) : montées, sans image.
@@ -533,12 +540,14 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
   const slopesOf = (f: Frame) => f.group.flatMap((p) => {
     const part = findPart(p.part)!
     if (part.family !== 'slope') return []
-    return [{ k: mainSteps[f.n - 1].indexOf(p), d: slopeSide(p) }]
+    return [{ k: mainSteps[f.n - 1].indexOf(p), d: slopeSide(p), u: leansUnder(p) }]
   })
   // Niveaux d'un lot posé à plusieurs hauteurs : le rang de chaque pièce dans l'étape et son niveau, 1 le plus bas.
   const ranksOf = (f: Frame) => {
     const zs = [...new Set(f.group.map((p) => p.z))].sort((a, b) => a - b)
-    return zs.length > 1 && !isFlat(f.group) && !f.group.some(isHanging) ? f.group.map((p) => ({ k: mainSteps[f.n - 1].indexOf(p), n: zs.indexOf(p.z) + 1 })) : []
+    // Rien que des briques : le numéro compte les rangs, pour qu'un creux de deux rangs se lise (1 puis 3).
+    const rows = zs.every((z) => (z - zs[0]) % 3 === 0) && f.group.every((p) => findPart(p.part)!.h === 3)
+    return zs.length > 1 && !isFlat(f.group) && !f.group.some(isHanging) ? f.group.map((p) => ({ k: mainSteps[f.n - 1].indexOf(p), n: rows ? (p.z - zs[0]) / 3 + 1 : zs.indexOf(p.z) + 1 })) : []
   }
   const shoot = async (f: Frame) =>
     (await page.evaluate(`window.__noticeStep(${f.n}, ${JSON.stringify({ ...(f.split ? { only: f.only, placed: f.placed } : {}), prev: steps.at(-1)?.view ?? 0, top: true, bias: viewBias(f.group, mid), slopes: slopesOf(f), ranks: ranksOf(f) })})`)) as Shot
@@ -556,7 +565,7 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
     }
     frames.push({ n: f.n, part: f.part, view: shot.view, placements: f.group })
     steps.push({
-      n: f.n, part: f.part, image: shot.image, inset: shot.inset, top: shot.top, view: shot.view, turned: shot.turned && steps.length > 0, hidden: shot.hidden.length,
+      n: f.n, part: f.part, image: shot.image, inset: shot.inset, top: shot.top, alt: shot.alt, view: shot.view, turned: shot.turned && steps.length > 0, hidden: shot.hidden.length,
       lines: lines(bom({ ...model, placements: f.group })), under: f.group.every(isHanging), loose: f.loose, piles: [...piles.values()],
     })
   }
@@ -568,6 +577,8 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
     // cette vue (l'autre flanc, le dos), qui ont leur image sous un autre angle, avec ce qui se pose dessus.
     const can = f.split && !f.group.some(isHanging)
     const first = new Set(can ? shot.covered.map((k) => f.group[k]).filter((p) => roofed(p, f.n)) : [])
+    // Une pièce qu'aucun angle ne montre bien parmi les autres passe seule, avant qu'elles la cachent.
+    if (can && f.group.length > shot.blind.length) for (const k of shot.blind) first.add(f.group[k])
     for (let grown = first.size > 0; grown; ) {
       grown = false
       for (const p of [...first]) for (const q of f.group) if (!first.has(q) && q.z < p.z && overlaps(p, q)) { first.add(q); grown = true }
@@ -630,9 +641,13 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
   const mainSteps = built.filter((ps) => !isAccessory(ps))
   const accPlacements = built.filter(isAccessory).flat()
   // Planche de pièces : chaque référence une fois, rangées le long de x, pour en tirer les vignettes.
+  // Les pièces des formes montées à l'envers y sont aussi telles qu'on les pose, tenons en bas.
+  const upside = new Set((model.forms ?? []).filter((f) => f.flip).map((f) => f.id))
+  const over = [...new Set(model.placements.filter((p) => p.form !== undefined && upside.has(p.form)).map((p) => lotKey(p.part, p.color)))].map((k) => k.split('|'))
+  const shown = [...lots.map((l) => ({ key: lotKey(l.part.id, l.color.id), part: l.part.id, color: l.color.id })), ...over.map(([part, color]) => ({ key: lotKey(findPart(part)!.id, findColor(color)!.id) + FLIP, part: part + FLIP, color }))]
   const sheet: Model = {
     name: 'pièces',
-    placements: lots.map((l, i) => ({ part: l.part.id, color: l.color.id, x: i * 12, y: 0, z: 0, rot: 0 as const })),
+    placements: shown.map((l, i) => ({ part: l.part, color: l.color, x: i * 12, y: 0, z: 0, rot: 0 as const })),
   }
   fs.mkdirSync(outDir, { recursive: true })
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'brick-notice-'))
@@ -650,8 +665,8 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
     // --- vignettes
     const thumbs: Record<string, Thumb> = {}
     const sheetPage = await open(sheet, 'pieces.html', 300, 255)
-    for (let i = 0; i < lots.length; i++)
-      thumbs[lotKey(lots[i].part.id, lots[i].color.id)] = (await sheetPage.evaluate(`window.__noticePart(${i + 1})`)) as Thumb
+    for (let i = 0; i < shown.length; i++)
+      thumbs[shown[i].key] = (await sheetPage.evaluate(`window.__noticePart(${i + 1})`)) as Thumb
     await sheetPage.close()
     // --- étapes : un modèle d'un seul tenant, ou forme par forme (chacune dans sa page, en parallèle)
     const steps: NoticeStep[] = []
@@ -707,8 +722,8 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
           const lot = joined[rank - 1]
           if (!opts.onlySteps || opts.onlySteps.includes(offset + 1)) {
             const at = contacts(mounted, lot)
-            const shot = (await joinPage.evaluate(`window.__noticeJoin(${rank}, ${steps.at(-1)?.view ?? 0}, ${JSON.stringify(at)})`)) as { image: string; view: number; top: string }
-            steps.push({ n: offset + 1, image: shot.image, view: shot.view, top: shot.top, turned: false, under: false, lines: [], join: { top: letter(stage.form!), base } })
+            const shot = (await joinPage.evaluate(`window.__noticeJoin(${rank}, ${steps.at(-1)?.view ?? 0}, ${JSON.stringify(at)}, ${JSON.stringify(contacts(mounted, lot, true))})`)) as { image: string; view: number; top: string; inset: string }
+            steps.push({ n: offset + 1, image: shot.image, view: shot.view, top: shot.top, inset: shot.inset, turned: false, under: false, lines: [], join: { top: letter(stage.form!), base } })
             frames.push({ n: offset + 1, view: shot.view, placements: [], stage: k, act: 'join' })
           }
           base += letter(stage.form!)
