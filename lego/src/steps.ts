@@ -1,8 +1,8 @@
 // Étapes de notice : une croissance gloutonne sur le graphe des tenons.
 // Une étape n'est pas une couche : c'est un petit lot de pièces voisines, chacune pressée sur ce
 // qui est déjà monté. Synthèse et sources : reports/Étapes de notice LEGO.md.
-import { findPart, footprint, studCells, underCells } from './catalog.ts'
-import type { Model, Placement } from './model.ts'
+import { FLIP, findPart, footprint, studCells, underCells } from './catalog.ts'
+import type { Form, Model, Placement } from './model.ts'
 
 export interface StepOptions {
   /** Nombre maximal de pièces par étape (défaut 10). La première étape pose une seule pièce. */
@@ -128,7 +128,8 @@ const BRIDGE = 3 // à cheval : elle arrive avec les pièces qu'elle relie par-d
 const LOOSE = 4 // posée au sol, reliée à rien : la toute première pièce, ou faute de mieux
 type Rule = { rank: (i: number, step: Set<number>) => number; live: (i: number) => boolean; flat?: boolean }
 
-function plan(g: Graph, opts: StepOptions): { steps: number[][]; forced: Set<number> } {
+/** `before` : pièces déjà montées (les formes réunies) ; les étapes rendues ne portent que sur les autres. */
+function plan(g: Graph, opts: StepOptions, before: number[] = []): { steps: number[][]; forced: Set<number> } {
   const { maxParts = 10, maxKinds = 5, maxGap = 3, maxStack = 3, maxStackParts = 6 } = opts
   const { P, box } = g
   const kind = (i: number) => `${P[i].part}|${P[i].color}`
@@ -143,8 +144,9 @@ function plan(g: Graph, opts: StepOptions): { steps: number[][]; forced: Set<num
   // À égalité : la plus à gauche, puis la plus au fond (la façade des rendus est du côté y min).
   const leftmost = (a: number, b: number) => P[a].x - P[b].x || P[b].y - P[a].y || P[a].z - P[b].z || a - b
 
-  const pending = new Set(P.flatMap((_, i) => (g.free[i] ? [i] : [])))
-  const capOf = () => (steps.length ? maxParts : Math.min(3, maxParts)) // fondation : trois pièces au plus
+  for (const i of before) { placed.add(i); for (const a of above[i]) blockers[a]-- }
+  const pending = new Set(P.flatMap((_, i) => (g.free[i] && !placed.has(i) ? [i] : [])))
+  const capOf = () => (steps.length || before.length ? maxParts : Math.min(3, maxParts)) // fondation : trois pièces au plus
   /**
    * Les pièces pas encore posées qui se trouvent sous `i`, de proche en proche, si `i` peut les amener
    * avec elle dans une étape de `room` pièces : aucune ne se poserait seule, et le lot tient au montage.
@@ -284,7 +286,7 @@ function plan(g: Graph, opts: StepOptions): { steps: number[][]; forced: Set<num
   // Fondation : une brique seule sur la table ne dit rien, et l'étape suivante en pose alors plusieurs d'un coup
   // sous la pièce qui les relie. Les pièces du sol que cette pièce amène passent donc à la première étape, posées
   // côte à côte (trois au plus, flanc contre flanc) ; l'étape 2 les coiffe et n'est jamais regroupée avec la suite.
-  if (steps.length > 1 && steps[0].length === 1 && !forced.has(steps[0][0])) {
+  if (!before.length && steps.length > 1 && steps[0].length === 1 && !forced.has(steps[0][0])) {
     const beside = (a: Box, b: Box) => { const dx = Math.max(a[0] - b[2], b[0] - a[2]), dy = Math.max(a[1] - b[3], b[1] - a[3]); return (dx === 1 && dy <= 0) || (dy === 1 && dx <= 0) }
     const low = steps[1].filter((i) => P[i].z === g.ground && !g.hangs[i] && !g.lower[i].some((n) => g.free[n]))
     const base = [...steps[0]]
@@ -295,7 +297,7 @@ function plan(g: Graph, opts: StepOptions): { steps: number[][]; forced: Set<num
     const rest = steps[1].filter((i) => !base.includes(i))
     if (base.length > 1 && rest.length && base.length === low.length + 1) steps.splice(0, 2, base, rest)
   }
-  const founded = steps[0]?.length > 1 ? 3 : 2
+  const founded = before.length ? 1 : steps[0]?.length > 1 ? 3 : 2
   // Deux étapes qui se suivent n'en font qu'une quand elles tiennent sous les plafonds, restent voisines et sont
   // de la même partie. Si la seconde se pose sur la première (une colonne étroite, une patte qui monte), le lot
   // reste petit : `maxStackParts` pièces sur `maxStack` couches au plus, pour que l'image reste lisible ; des piles
@@ -361,6 +363,89 @@ function plan(g: Graph, opts: StepOptions): { steps: number[][]; forced: Set<num
 
 const inOrder = (a: Placement, b: Placement) => a.z - b.z || a.y - b.y || a.x - b.x
 
+// ------------------------------------------------------------------ formes
+
+/** Un morceau de la notice : une forme montée seule, son assemblage sur les précédentes, ou les pièces de la fin. */
+export interface Stage {
+  kind: 'form' | 'join' | 'finish'
+  form?: Form
+  /** `form` : la forme seule, telle qu'on la monte (à l'envers si `flip`) ; `finish` : tout le modèle. */
+  model?: Model
+  /** Étapes du morceau, en pièces de `model`. Vide pour un assemblage. */
+  steps: Placement[][]
+  /** `finish` : pièces de `model` déjà montées. */
+  before?: Placement[]
+  /** Les mêmes pièces, à leur place dans le modèle fini. */
+  source: Placement[][]
+  /** `join` : tenons que la forme engage en se clipsant. */
+  studs?: number
+}
+
+/** La forme seule, posée sur la table ; à l'envers, tout le lot tourne d'un demi-tour autour de l'axe x. */
+function formModel(model: Model, form: Form): { model: Model; source: Map<Placement, Placement> } {
+  const source = new Map<Placement, Placement>()
+  const own = model.placements.filter((p) => p.form === form.id)
+  if (!own.length) throw new Error(`forme « ${form.name} » vide`)
+  const placements = own.map((p) => {
+    const { form: _, ...q } = p
+    if (form.flip) {
+      const part = findPart(p.part)!
+      const fp = footprint(part, p.rot)
+      Object.assign(q, { part: p.part + FLIP, y: -p.y - fp.d, z: -p.z - part.h, rot: ((360 - p.rot) % 360) as Placement['rot'] })
+    }
+    source.set(q, p)
+    return q
+  })
+  return { model: { name: form.name, placements }, source }
+}
+
+/** Étapes d'une forme : elle est petite et posée à plat, l'image supporte un lot un peu plus large et plus haut. */
+const FORM_STEPS: StepOptions = { maxKinds: 6, maxGap: 5, maxStackParts: 8 }
+
+/** Le plan de montage d'un modèle à formes : chaque forme, son assemblage, puis ce qui se pose sur le tout. */
+export function buildStages(model: Model, options: StepOptions = {}): Stage[] {
+  const opts = { ...FORM_STEPS, ...options }
+  const stages: Stage[] = []
+  const done = new Set<Placement>()
+  const whole = studGraph(model)
+  const index = new Map(model.placements.map((p, i) => [p, i]))
+  const count = (from: Set<Placement>, own: Placement[]) => own.reduce((n, p) => { for (const [k, c] of whole.pairs[index.get(p)!]) if (from.has(whole.P[k])) n += c; return n }, 0)
+  /** Pièces posées une à une sur les formes déjà réunies. */
+  const loose = (own: Set<Placement>, form?: Form) => {
+    const back = new Map<Placement, Placement>()
+    for (const p of model.placements) if (done.has(p) || own.has(p)) { const { form: _, ...q } = p; back.set(q, p) }
+    const late: Model = { name: model.name, placements: [...back.keys()] }
+    const g = studGraph(late)
+    const before = g.P.flatMap((q, i) => (done.has(back.get(q)!) ? [i] : []))
+    for (const i of before) {
+      const under = g.cover[i].find((k) => own.has(back.get(g.P[k])!))
+      if (under !== undefined) throw new Error(`formes : ${where(g.P[under])} se pose après coup, mais ${where(g.P[i])} la couvre déjà`)
+    }
+    const steps = plan(g, opts, before).steps.map((step) => step.map((i) => g.P[i]).sort(inOrder))
+    stages.push({ kind: 'finish', form, model: late, before: before.map((i) => g.P[i]), steps, source: steps.map((s) => s.map((p) => back.get(p)!)) })
+    for (const p of own) done.add(p)
+  }
+  for (const form of model.forms ?? []) {
+    if (form.onto) { loose(new Set(model.placements.filter((p) => p.form === form.id)), form); continue }
+    const sub = formModel(model, form)
+    const own = [...sub.source.values()]
+    const steps = buildSteps(sub.model, opts)
+    stages.push({ kind: 'form', form, model: sub.model, steps, source: steps.map((s) => s.map((p) => sub.source.get(p)!)) })
+    if (done.size) {
+      const mine = new Set(own)
+      // Une forme se clipse d'un geste vertical : rien de déjà assemblé au-dessus d'elle.
+      const roof = [...done].find((q) => whole.cover[index.get(q)!].some((k) => mine.has(whole.P[k])))
+      const studs = count(done, own)
+      if (roof || !studs) throw new Error(`forme « ${form.name} » : ${roof ? `déjà couverte par ${where(roof)}` : 'aucun tenon ne la relie aux précédentes'}`)
+      stages.push({ kind: 'join', form, steps: [[]], source: [[]], studs })
+    }
+    for (const p of own) done.add(p)
+  }
+  const rest = new Set(model.placements.filter((p) => p.form === undefined))
+  if (rest.size) loose(rest)
+  return stages
+}
+
 /**
  * Partie effective de chaque pièce (dans l'ordre de `model.placements`) : celle qu'elle déclare, repoussée s'il
  * le faut à la partie d'une pièce qui doit être posée avant elle.
@@ -388,6 +473,8 @@ export function stepGroups(model: Model): number[] {
  * - Les pièces à étape imposée (`step`, un accessoire suspendu) viennent après toutes les autres.
  */
 export function buildSteps(model: Model, opts: StepOptions = {}): Placement[][] {
+  // Par formes : les étapes de chacune, une étape vide pour chaque assemblage, puis celles de la fin.
+  if (model.forms?.length) return buildStages(model, opts).flatMap((s) => s.source)
   const g = studGraph(model)
   return plan(g, opts).steps.map((step) => step.map((i) => g.P[i]).sort(inOrder))
 }
@@ -396,6 +483,8 @@ export interface StepNote {
   /** Numéro de l'étape, à partir de 1. */
   step: number
   placement: Placement
+  /** Posée sur la table (premier niveau d'une forme). */
+  table?: boolean
 }
 
 export interface StepReport {
@@ -417,10 +506,12 @@ export interface StepReport {
   ground: number
   looseParts: StepNote[]
   singleStudParts: StepNote[]
+  /** Assemblages d'un modèle à formes : l'étape, la forme clipsée et les tenons qu'elle engage. */
+  joins?: { step: number; name: string; studs: number }[]
 }
 
-function measure(g: Graph, steps: number[][], forced = 0): StepReport {
-  const placed = new Set<number>()
+function measure(g: Graph, steps: number[][], forced = 0, before: number[] = []): StepReport {
+  const placed = new Set<number>(before)
   const looseParts: StepNote[] = []
   const singleStudParts: StepNote[] = []
   steps.forEach((step, s) => {
@@ -452,9 +543,34 @@ function measure(g: Graph, steps: number[][], forced = 0): StepReport {
 
 /** Bilan des étapes produites par `buildSteps` : taille des étapes et qualité des accroches. */
 export function stepReport(model: Model, opts: StepOptions = {}): StepReport {
+  if (model.forms?.length) return formReport(model, opts)
   const g = studGraph(model)
   const { steps, forced } = plan(g, opts)
   return measure(g, steps, forced.size)
+}
+
+/** Le bilan d'un modèle à formes : celui de chaque forme, mis bout à bout. */
+function formReport(model: Model, options: StepOptions): StepReport {
+  const opts = { ...FORM_STEPS, ...options }
+  let at = 0
+  const out: StepReport = { steps: 0, parts: model.placements.length, mean: 0, max: 0, first: 0, loose: 0, singleStud: 0, hanging: [], forced: 0, ground: 0, looseParts: [], singleStudParts: [], joins: [] }
+  for (const s of buildStages(model, opts)) {
+    if (s.kind === 'join') out.joins!.push({ step: ++at, name: s.form!.name, studs: s.studs! })
+    else {
+      const g = studGraph(s.model!)
+      const index = new Map(g.P.map((p, i) => [p, i]))
+      const back = new Map(s.steps.flatMap((step, k) => step.map((p, j) => [p, s.source[k][j]] as const)))
+      const own = new Set(back.keys())
+      const before = (s.before ?? []).map((p) => index.get(p)!)
+      const r = measure(g, s.steps.map((step) => step.map((p) => index.get(p)!)), plan(g, opts, before).forced.size, before)
+      const note = (n: StepNote) => ({ step: n.step + at, placement: back.get(n.placement)!, table: n.placement.z === g.ground })
+      out.looseParts.push(...r.looseParts.map(note)); out.singleStudParts.push(...r.singleStudParts.map(note).filter((n) => !n.table)) // posée sur la table, elle ne pivote pas
+      out.hanging.push(...r.hanging.filter((p) => own.has(p)).map((p) => back.get(p)!))
+      out.forced += r.forced; out.max = Math.max(out.max, r.max); out.first ||= r.first
+      at += s.steps.length
+    }
+  }
+  return { ...out, steps: at, mean: Math.round((out.parts / at) * 10) / 10, loose: out.looseParts.length, singleStud: out.singleStudParts.length }
 }
 
 /** Même bilan pour un découpage fourni (les pièces sont celles de `model.placements`). */
@@ -477,7 +593,7 @@ export function formatStepReport(r: StepReport): string {
     lines.push(
       `ERREUR [no-order] ${r.forced} pièce(s) sans ordre de montage propre : il a fallu les glisser sous une pièce déjà posée, ou rien ne les relie au reste. C'est le modèle qu'il faut corriger (voir \`brick check\`).`,
     )
-  const high = r.looseParts.filter((n) => n.placement.z !== r.ground)
+  const high = r.looseParts.filter((n) => (n.table === undefined ? n.placement.z !== r.ground : !n.table))
   if (high.length)
     lines.push(`ATTENTION [loose] ${high.length} pièce(s) posée(s) sans aucun tenon engagé, ailleurs qu'au premier niveau : ${sample(high)}.`)
   if (r.singleStud)
@@ -488,8 +604,9 @@ export function formatStepReport(r: StepReport): string {
     lines.push(
       `ATTENTION [hanging] ${r.hanging.length} pièce(s) accrochée(s) par-dessous, posée(s) avec la pièce qui les tient ou juste après : ${r.hanging.slice(0, 4).map(where).join(' ; ')}${r.hanging.length > 4 ? ` … (+${r.hanging.length - 4})` : ''}.`,
     )
+  for (const j of r.joins ?? []) lines.push(`ASSEMBLAGE étape ${j.step} : « ${j.name} » se clipse par ${j.studs} tenons.`)
   // La première étape pose toujours ses pièces libres (la fondation) : on ne le signale qu'au-delà.
-  const low = r.looseParts.filter((n) => n.placement.z === r.ground && n.step > 1).length
+  const low = r.joins ? 0 : r.looseParts.filter((n) => n.placement.z === r.ground && n.step > 1).length
   if (low > 0)
     lines.push(
       `NOTE ${low} pièce(s) du premier niveau (z = ${r.ground}) posée(s) libre(s) après la première étape, sans tenon engagé : un morceau commencé à côté du modèle, que rien ne pouvait relier en une étape. Une pièce de liaison basse ou une plaque de base le tiendrait dès la pose.`,
@@ -501,6 +618,7 @@ export function formatStepReport(r: StepReport): string {
 export function formatSteps(steps: Placement[][]): string {
   return steps
     .map((step, s) => {
+      if (!step.length) return `${String(s + 1).padStart(4)}  assemblage de la forme sur ce qui est déjà monté`
       const kinds = new Map<string, number>()
       for (const p of step) kinds.set(`${p.part} ${p.color}`, (kinds.get(`${p.part} ${p.color}`) ?? 0) + 1)
       const zs = step.map((p) => p.z)

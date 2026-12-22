@@ -740,13 +740,16 @@ if ((typeof process !== 'undefined' ? process.env.EURASIER_STOCK : undefined) !=
   }))
 }
 
+/** Forme de chaque pièce (dernière colonne de eurasier-lune.pieces.json), par sa position ; 0 : posée à la fin. */
+const FORME = new Map<string, number>()
 // Appareillage solide (défaut) : exactement les mêmes pièces, disposées autrement pour que chaque pièce tienne mieux
 // pendant le montage. Le découpage ci-dessus empile des colonnes côte à côte ; celui-ci, calculé par
 // scripts/solidite (voir reports/Solidité du croissant.md), croise les joints d'un rang à l'autre et déplace le
 // remplissage caché là où il lie la coque. EURASIER_MONTAGE=origine garde le premier découpage.
 if (VARIANTE === 'evide' && (typeof process !== 'undefined' ? process.env.EURASIER_MONTAGE : undefined) !== 'origine' && (typeof process !== 'undefined' ? process.env.EURASIER_STOCK : undefined) !== 'catalogue' && COAT === 'dark_orange') {
-  type Row = [string, string, number, number, number, Placement['rot']]
-  const rows: Row[] = JSON.parse(fs.readFileSync(new URL('./eurasier-lune.pieces.json', import.meta.url), 'utf8'))
+  type Row = [string, string, number, number, number, Placement['rot'], number]
+  const rows: Row[] = JSON.parse(fs.readFileSync(process.env.EURASIER_PIECES ?? new URL('./eurasier-lune.pieces.json', import.meta.url), 'utf8'))
+  for (const [, , x, y, z, , form] of rows) FORME.set(`${x},${y},${z}`, form)
   const count = (ps: { part: string; color: string }[]) => ps.map((p) => `${p.part}|${p.color}`).sort().join('\n')
   b.rework((ps) => {
     const next = [...rows.map(([part, color, x, y, z, rot]) => ({ part, color, x, y, z, rot })), ...ps.filter((p) => p.step !== undefined)]
@@ -777,5 +780,14 @@ b.chapters((p) => {
   }
   return votes.size ? [...votes].sort((u, v) => v[1] - u[1] || u[0] - v[0])[0][0] : undefined
 })
+
+// Montage par formes : chacune à plat sur la table, puis clipsée d'un bloc. La coque (les sept premiers rangs) s'évase
+// vers le haut : montée à l'envers c'est une pyramide, sans aucun porte-à-faux. Toutes les coupes passent entre deux
+// rangs de briques : le modèle fini est exactement le même.
+if (FORME.size) {
+  const form = (id: number, letter: string) => ({ id, name: `Forme ${letter}` })
+  b.forms([{ ...form(1, 'A'), flip: true }, { id: 9, name: 'Sur la forme A', onto: true }, form(2, 'B'), form(3, 'C'), form(5, 'D'), form(6, 'E'), form(7, 'F'), form(8, 'G'), form(4, 'H')],
+    (p) => (p.z < 0 ? undefined : FORME.get(`${p.x},${p.y},${p.z}`) || 9))
+}
 
 export default b

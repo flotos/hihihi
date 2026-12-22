@@ -13,6 +13,13 @@ const fmt = (v: number) => String(Math.round(v * 1000) / 1000)
 /** Ligne LDraw de type 1 pour une pièce posée. */
 export function placementLine(p: Placement): string {
   const part = findPart(p.part)!
+  if (part.flipped) {
+    // À l'envers : la ligne de la pièce à l'endroit, tournée d'un demi-tour autour de l'axe X.
+    const fp = footprint(part, p.rot)
+    const t = placementLine({ ...p, part: part.id, rot: ((360 - p.rot) % 360) as Placement['rot'], y: -p.y - fp.d, z: -p.z - part.h }).split(' ')
+    const neg = (v: string) => fmt(-Number(v) || 0)
+    return [t[0], t[1], t[2], neg(t[3]), neg(t[4]), ...t.slice(5, 8), ...t.slice(8, 14).map(neg), t[14]].join(' ')
+  }
   const color = findColor(p.color)!
   const fp = footprint(part, p.rot)
   const [cos, sin] = ROT[p.rot]
@@ -27,7 +34,8 @@ export function placementLine(p: Placement): string {
 // Le découpage en étapes vit dans src/steps.ts ; il reste exporté d'ici pour les appelants existants.
 export { buildSteps, type StepOptions } from '../steps.ts'
 
-export function toLDraw(model: Model): string {
+/** `steps` : un autre découpage que celui de la notice (des formes entières, pour l'image d'un assemblage). */
+export function toLDraw(model: Model, steps: Placement[][] = buildSteps(model)): string {
   const slug = model.name.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
   const lines = [
     `0 ${model.name}`,
@@ -35,10 +43,9 @@ export function toLDraw(model: Model): string {
     `0 Author: ${model.author ?? 'brickforge'}`,
     ...(model.description ? [`0 // ${model.description.replace(/\s+/g, ' ')}`] : []),
   ]
-  const steps = buildSteps(model)
-  steps.forEach((step, i) => {
+  steps.filter((s) => s.length).forEach((step, i, all) => {
     for (const p of step) lines.push(placementLine(p))
-    if (i < steps.length - 1) lines.push('0 STEP')
+    if (i < all.length - 1) lines.push('0 STEP')
   })
   return lines.join('\n') + '\n'
 }

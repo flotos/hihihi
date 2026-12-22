@@ -23,6 +23,8 @@ export interface Part {
   studs: 'all' | [number, number][]
   /** Cellules de l'empreinte en porte-à-faux : rien ne s'y accroche par-dessous (pentes inversées). */
   overhang?: [number, number][]
+  /** Pièce tenue à l'envers (référence suivie de `~`) : `studs` et `overhang` sont ceux de la pièce retournée. */
+  flipped?: boolean
   /** Position de l'origine LDraw par rapport au centre de l'empreinte [x, y du dessous, z] (LDU). */
   origin: [number, number, number]
 }
@@ -49,10 +51,34 @@ const byId = new Map(PARTS.map((p) => [p.id, p]))
 const byNumber = new Map<string, Part>()
 for (const p of PARTS) for (const n of [p.ldraw, p.bricklink, p.rebrickable]) if (!byNumber.has(n)) byNumber.set(n, p)
 
-/** Accepte l'id lisible (`brick_2x4`) ou un numéro LDraw / BrickLink (`3001`). */
+/** Suffixe d'une pièce tenue à l'envers : dans une forme montée tête en bas, « brick_2x4~ » a ses tenons vers la table. */
+export const FLIP = '~'
+const upside = new Map<string, Part | undefined>()
+
+/** Accepte l'id lisible (`brick_2x4`) ou un numéro LDraw / BrickLink (`3001`), suivi de `~` pour la pièce à l'envers. */
 export function findPart(ref: string): Part | undefined {
+  if (ref.endsWith(FLIP)) {
+    if (!upside.has(ref)) upside.set(ref, flipPart(findPart(ref.slice(0, -1))))
+    return upside.get(ref)
+  }
   const key = ref.trim().toLowerCase().replace(/\.dat$/, '').replace(/[\s-]+/g, '_')
   return byId.get(key) ?? byNumber.get(key)
+}
+
+/**
+ * La pièce retournée autour de l'axe x (la gauche reste à gauche, le devant passe derrière) : ce qui s'emboîtait
+ * par-dessous est dessus, et inversement. L'id reste celui de la pièce : c'est la même brique dans la boîte.
+ */
+function flipPart(part: Part | undefined): Part | undefined {
+  if (!part) return undefined
+  const open = new Set((part.overhang ?? []).map(([i, j]) => `${i},${j}`))
+  const has = part.studs === 'all' ? undefined : new Set(part.studs.map(([i, j]) => `${i},${j}`))
+  const studs: [number, number][] = [], overhang: [number, number][] = []
+  for (let j = 0; j < part.d; j++) for (let i = 0; i < part.w; i++) {
+    if (!open.has(`${i},${j}`)) studs.push([i, part.d - 1 - j])
+    if (has && !has.has(`${i},${j}`)) overhang.push([i, part.d - 1 - j])
+  }
+  return { ...part, flipped: true, studs, overhang }
 }
 
 /** Disponibilité d'une pièce dans une couleur (id couleur Rebrickable). */

@@ -6,7 +6,8 @@ import { CACHE_DIR, LDRAW_DIR, ROOT } from '../paths.ts'
 import { ldrawAvailable, packModel } from '../ldraw/library.ts'
 import { buildSteps, toLDraw } from '../ldraw/export.ts'
 import { bom } from '../bom.ts'
-import type { Model } from '../model.ts'
+import { buildStages } from '../steps.ts'
+import type { Model, Placement } from '../model.ts'
 
 async function clientBundle(): Promise<string> {
   const entry = path.join(ROOT, 'src/render/viewer-client.js')
@@ -28,25 +29,34 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 /** Empêche une fermeture prématurée de <script> par le contenu embarqué. */
 const inline = (s: string) => s.replace(/<\/(script)/gi, '<\\/$1')
 
-export async function viewerHtml(model: Model): Promise<string> {
+/** `lots` : un autre découpage que celui de la notice (des formes entières). */
+export async function viewerHtml(model: Model, lots?: Placement[][]): Promise<string> {
   if (!ldrawAvailable())
     throw new Error('Bibliothèque LDraw absente : lancez `npm run setup` (≈140 Mo) pour activer le rendu 3D.')
-  const packed = packModel(toLDraw(model))
+  const built = lots ?? buildSteps(model)
+  const packed = packModel(toLDraw(model, built))
   const ldconfig = fs
     .readFileSync(path.join(LDRAW_DIR, 'LDConfig.ldr'), 'utf8')
     .split(/\r?\n/)
     .filter((l) => l.startsWith('0 !COLOUR'))
     .join('\n')
-  const built = buildSteps(model)
   const steps = built.map((placements) =>
     bom({ ...model, placements }).map((l) => ({ qty: l.qty, name: l.part.name, colorName: l.color.name, hex: l.color.hex })),
   )
   // Accessoire amovible : les étapes faites de pièces suspendues sous le modèle (z < 0, étape imposée).
-  const accessory = built.flatMap((placements, i) => (placements.every((p) => p.step !== undefined && p.z < 0) ? [i] : []))
-  const lots = bom(model)
-  const total = lots.reduce((s, l) => s + l.qty, 0)
-  const meta = { name: model.name, steps, accessory }
-  const rows = lots
+  const accessory = built.flatMap((placements, i) => (placements.length && placements.every((p) => p.step !== undefined && p.z < 0) ? [i] : []))
+  const refs = bom(model)
+  const total = refs.reduce((s, l) => s + l.qty, 0)
+  // Rang de chaque étape qui pose des pièces, et morceau (forme, assemblage, fin) de chaque étape.
+  const at = built.flatMap((s, i) => (s.length ? [i] : []))
+  let n = 0
+  const stages = lots || !model.forms?.length ? undefined : buildStages(model).flatMap((s) => {
+    const from = n + 1
+    n += s.steps.length
+    return s.steps.map(() => ({ name: s.kind === 'form' ? s.form!.name : s.kind === 'join' ? `Assemblage : ${s.form!.name}` : s.form?.name ?? 'À part', flip: s.kind === 'form' && s.form!.flip, from: s.kind === 'form' ? from : undefined, to: n }))
+  })
+  const meta = { name: model.name, steps, accessory, at, stages }
+  const rows = refs
     .map(
       (l) =>
         `<tr><td>${l.qty}</td><td><span class="sw" style="background:${l.color.hex}"></span>${esc(l.part.name)}</td><td>${esc(l.color.name)}</td></tr>`,
@@ -123,7 +133,7 @@ export async function viewerHtml(model: Model): Promise<string> {
 </div>
 <div id="info" class="panel">
   <h1>${esc(model.name)}</h1>
-  <p>${total} pièces · ${lots.length} références · ${steps.length} étapes</p>
+  <p>${total} pièces · ${refs.length} références · ${steps.length} étapes</p>
   <details><summary>Liste des pièces</summary><div class="bom"><table>
     <tr><th>Qté</th><th>Pièce</th><th>Couleur</th></tr>${rows}
   </table></div></details>

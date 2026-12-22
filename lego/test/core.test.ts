@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Builder, BuildError, validate, toLDraw, bom, toBrickLinkXml, toPickABrickCsv, toRebrickableCsv } from '../src/index.ts'
 import { loadModel } from '../src/load.ts'
 import { buildSteps, placementLine } from '../src/ldraw/export.ts'
-import { stepReport, type StepOptions } from '../src/steps.ts'
+import { buildStages, stepReport, type StepOptions } from '../src/steps.ts'
 import { findPart, footprint, studCells, underCells } from '../src/catalog.ts'
 import type { Model } from '../src/model.ts'
 import { noticeHtml, type NoticeData } from '../src/render/notice.ts'
@@ -516,4 +516,47 @@ test('rework : les pièces retravaillées sont reposées avec les garde-fous de 
   assert.equal(b.build().placements.length, 2)
   b.place('brick_1x2', 'blue', [2, 0, 3]) // la place est libre de nouveau
   assert.throws(() => b.rework((ps) => [...ps, { part: 'brick_1x1', color: 'red', x: 0, y: 0, z: 0, rot: 0 }]), BuildError)
+})
+
+test('formes : chacune à part, à l\'envers si besoin, puis clipsée ; le modèle fini ne change pas', () => {
+  const b = new Builder({ name: 'coupe' })
+  // Une coupe qui s'évase (3 rangs), un bloc par-dessus, une tuile à la fin.
+  b.place('brick_2x2', 'red', [2, 0, 0]).place('brick_2x4', 'red', [0, 0, 3], 0).place('brick_2x2', 'red', [4, 0, 3])
+    .place('brick_2x6', 'tan', [0, 0, 6]).place('slope_45_2x2_inv', 'red', [6, 0, 6])
+  b.place('brick_2x4', 'blue', [0, 0, 9]).place('brick_2x2', 'blue', [4, 0, 9]).place('brick_2x4', 'blue', [1, 0, 12])
+  b.place('tile_2x2', 'white', [6, 0, 9])
+  const plain = b.build()
+  const m = b.forms([{ id: 1, name: 'Forme A', flip: true }, { id: 2, name: 'Forme B' }], (p) => (p.color === 'blue' ? 2 : p.color === 'white' ? undefined : 1)).build()
+  const stages = buildStages(m)
+  assert.deepEqual(stages.map((s) => s.kind), ['form', 'form', 'join', 'finish'])
+  assert.equal(stages[2].studs, 12)
+  assert.deepEqual(new Set(buildSteps(m).flat()), new Set(m.placements), 'chaque pièce posée une fois')
+  assert.equal(stages[0].source[0].every((p) => p.z === 6), true, 'à l\'envers : le rang du haut se pose le premier')
+  const r = stepReport(m)
+  assert.equal(r.forced, 0)
+  assert.equal(r.steps, buildSteps(m).length)
+  assert.equal(r.joins!.length, 1)
+  assert.deepEqual([bom(m), validate(m).stats.parts], [bom(plain), validate(plain).stats.parts])
+  // Les lignes LDraw du modèle fini sont celles du modèle d'un seul tenant.
+  const lines = (model: Model) => toLDraw(model).split('\n').filter((l) => l.startsWith('1 ')).sort()
+  assert.deepEqual(lines(m), lines(plain))
+  assert.throws(() => buildStages({ ...m, forms: [{ id: 2, name: 'B' }, { id: 1, name: 'A' }] }), /déjà couverte/)
+})
+
+test('pièce à l\'envers : tenons et creux échangés, demi-tour autour de x dans le fichier LDraw', () => {
+  const up = findPart('slope_45_2x2')!, down = findPart('slope_45_2x2~')!
+  assert.equal(down.id, up.id)
+  assert.equal(studCells(down, 0).length, underCells(up, 0).length)
+  assert.equal(underCells(down, 0).length, studCells(up, 0).length)
+  for (const rot of [0, 90, 180, 270] as const) {
+    const p = { part: 'slope_45_2x2', color: 'red', x: 3, y: 1, z: 6, rot }
+    const fp = footprint(up, rot)
+    const q = { ...p, part: 'slope_45_2x2~', y: -p.y - fp.d, z: -p.z - up.h, rot: ((360 - rot) % 360) as typeof rot }
+    const a = placementLine(p).split(' ').slice(2, 14).map(Number), c = placementLine(q).split(' ').slice(2, 14).map(Number)
+    const sign = [1, -1, -1, 1, 1, 1, -1, -1, -1, -1, -1, -1]
+    c.forEach((v, i) => assert.ok(Math.abs(v - sign[i] * a[i]) < 1e-6, `rot ${rot}, terme ${i}`))
+    // Les tenons de l'une sont les creux de l'autre, à la même place dans l'espace.
+    const cells = (list: [number, number][], y: number, m: number) => list.map(([i, j]) => `${p.x + i},${m * (y + j) - (m < 0 ? 1 : 0)}`).sort()
+    assert.deepEqual(cells(studCells(up, rot), p.y, 1), cells(underCells(down, q.rot), q.y, -1))
+  }
 })

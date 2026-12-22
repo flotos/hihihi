@@ -18,12 +18,28 @@ export interface Placement {
    * croissant. Une pièce sans partie suit celles sur lesquelles elle repose.
    */
   group?: number
+  /** Forme à laquelle la pièce appartient (`Model.forms`) ; sans forme, elle se pose à la fin, sur le tout assemblé. */
+  form?: number
+}
+
+/**
+ * Un sous-ensemble monté à part, à plat sur la table, puis clipsé d'un bloc sur ceux qui le précèdent. `flip` : il se
+ * monte à l'envers (une coque qui s'évase vers le haut devient une pyramide : plus rien n'est en porte-à-faux).
+ */
+export interface Form {
+  id: number
+  name: string
+  flip?: boolean
+  /** Pas un sous-ensemble : ses pièces se posent une à une sur ce qui est assemblé à ce moment-là. */
+  onto?: boolean
 }
 
 export interface Model {
   name: string
   description?: string
   author?: string
+  /** Formes, dans l'ordre où elles se montent et s'assemblent. */
+  forms?: Form[]
   placements: Placement[]
 }
 

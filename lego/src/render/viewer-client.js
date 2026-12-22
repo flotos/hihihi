@@ -41,6 +41,7 @@ const accSteps = new Set(meta.accessory ?? [])
 let accessory = null // groupe des pièces de l'accessoire
 let accMode = 0
 let shownStep = 1
+let focused = 0
 
 const VIEWS = { iso: [35, 28], back: [215, 28], left: [-55, 28], top: [0.01, 89.9], front: [0, 8], side: [90, 8] }
 function setView(name) {
@@ -95,12 +96,23 @@ function setStep(n) {
     if (c === model || !c.isGroup || c.userData.buildingStep === undefined) return
     const acc = accSteps.has(c.userData.buildingStep)
     // Seul, l'accessoire se montre entier ; sinon chaque pièce apparaît à son étape.
-    c.visible = alone ? acc : c.userData.buildingStep < step
+    // Par formes : pendant qu'une forme se monte, on ne voit qu'elle ; à l'assemblage, tout ce qui est réuni.
+    const at = c.userData.buildingStep, stage = meta.stages?.[step - 1]
+    c.visible = alone ? acc : at < step && (!stage || (stage.from !== undefined ? at >= stage.from - 1 : true))
   })
+  // Une forme se cadre seule ; montée à l'envers, elle se retourne pendant ses étapes, comme dans les mains.
+  const now = meta.stages?.[step - 1], focus = !alone && now?.from !== undefined ? now.from : 0
+  if (focus !== focused) {
+    focused = focus
+    model.rotation.x = focus && now.flip ? 0 : Math.PI
+    model.updateMatrixWorld(true)
+    frame(model, focus ? (at) => at >= now.from - 1 && at < now.to : null)
+    setView(viewName)
+  }
   const ui = document.getElementById('step')
   if (ui) {
     ui.value = step
-    document.getElementById('stepLabel').textContent = `Étape ${step} / ${total}`
+    document.getElementById('stepLabel').textContent = `Étape ${step} / ${total}${meta.stages ? ` · ${meta.stages[step - 1].name}` : ''}`
     document.getElementById('stepParts').innerHTML = meta.steps[step - 1]
       .map((l) => `<li><span class="sw" style="background:${l.hex}"></span>${l.qty} × ${l.name} <em>${l.colorName}</em></li>`)
       .join('')
@@ -108,8 +120,10 @@ function setStep(n) {
 }
 
 /** Cadre la vue sur l'objet donné (le modèle entier, ou l'accessoire seul). */
-function frame(object) {
-  const box = new THREE.Box3().setFromObject(object)
+function frame(object, only) {
+  const box = new THREE.Box3()
+  if (!only) box.setFromObject(object)
+  else object.traverse((c) => { if (c !== object && c.isGroup && c.userData.buildingStep !== undefined && only(c.userData.buildingStep)) box.expandByObject(c) })
   box.getCenter(center)
   radius = box.getSize(new THREE.Vector3()).length() / 2
 }
@@ -289,6 +303,8 @@ async function main() {
   }
   model = await new Promise((resolve, reject) => loader.parse(text('model'), resolve, reject))
   model.rotation.x = Math.PI // LDraw : -Y vers le haut
+  // Les étapes sans pièce (l'assemblage d'une forme) n'existent pas dans le fichier LDraw : on rend à chaque pièce son vrai rang.
+  if (meta.at) model.traverse((c) => { if (c.isGroup && c.userData.buildingStep !== undefined) c.userData.buildingStep = meta.at[c.userData.buildingStep] ?? c.userData.buildingStep })
   scene.add(model)
   model.updateMatrixWorld(true)
   if (accSteps.size) {
@@ -751,6 +767,33 @@ window.__noticeStep = (n, opts = {}) => {
   const inset = zoomed ? noticeInset(fresh, whole, NOTICE_VIEWS[best]) : null
   const top = opts.top ? noticeTop(fresh, best === 2 || best === 3, (opts.slopes ?? []).flatMap((s) => (fresh.includes(all[s.k]) ? [{ p: all[s.k], d: s.d }] : [])), (opts.ranks ?? []).flatMap((s) => (fresh.includes(all[s.k]) ? [{ p: all[s.k], n: s.n }] : []))) : null
   return { image, inset, top, view: best, turned, hidden, covered }
+}
+/**
+ * Assemblage : les lots 1 à k-1 déjà réunis (estompés), le lot k soulevé juste au-dessus de sa place. JPEG et vue.
+ */
+window.__noticeJoin = (k, prev = 0) => {
+  const N = noticeSetup()
+  const fresh = N.parts.filter((p) => p.step === k - 1)
+  const lift = 72 // trois briques : assez pour voir où il va
+  const whole = new THREE.Box3()
+  for (const p of fresh) { p.group.position.y -= lift; p.box.translate(new THREE.Vector3(0, lift, 0)) }
+  model.updateMatrixWorld(true)
+  for (const p of N.parts) { p.group.visible = p.step < k; if (p.group.visible) whole.union(p.box) }
+  whole.getCenter(center)
+  radius = whole.getSize(new THREE.Vector3()).length() / 2
+  const views = NOTICE_VIEWS.slice(0, 2).map(([az]) => [az, 16])
+  const seen = views.map((v) => noticeMask(fresh, v))
+  const view = seen[1 - prev % 2].score > seen[prev % 2].score * 1.15 ? 1 - prev % 2 : prev % 2
+  const restore = noticeFade(fresh)
+  noticeLook(views[view])
+  const px = noticePixels()
+  restore()
+  const b = noticeBounds(px)
+  const image = noticeCut(b ? noticeGrow(b, px.width, px.height, 0.03) : { x0: 0, y0: 0, x1: px.width - 1, y1: px.height - 1 }, 'image/jpeg', 0.85)
+  for (const p of fresh) { p.group.position.y += lift; p.box.translate(new THREE.Vector3(0, -lift, 0)) }
+  model.updateMatrixWorld(true)
+  // Vue de dessus, la forme à sa place : c'est elle qui dit où la poser, au tenon près.
+  return { image, view, top: noticeTop(fresh, false, [], []) }
 }
 /**
  * Tout le modèle sous la vue `view` (rang dans NOTICE_VIEWS), les pièces des étapes ≥ `first` entourées comme

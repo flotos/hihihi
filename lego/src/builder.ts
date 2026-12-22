@@ -4,7 +4,7 @@
 // quand un agent écrit le modèle.
 import { PARTS, findPart, footprint, isCommon, isCurrent, studCells, type Part, type Rot } from './catalog.ts'
 import { findColor } from './colors.ts'
-import type { Box, FillOp, Model, ModelSpec, Op, Placement, RoofOp, Vec3 } from './model.ts'
+import type { Form, Box, FillOp, Model, ModelSpec, Op, Placement, RoofOp, Vec3 } from './model.ts'
 
 export class BuildError extends Error {}
 
@@ -35,6 +35,7 @@ export class Builder {
   description?: string
   author?: string
   readonly placements: Placement[] = []
+  private parts: Form[] = []
   /** Cellule occupée -> index de la pièce. */
   private occ = new Map<string, number>()
   /** Tenon présent sous le plan z (clé x,y,z) -> index de la pièce qui le porte. */
@@ -71,7 +72,7 @@ export class Builder {
   }
 
   build(): Model {
-    return { name: this.name, description: this.description, author: this.author, placements: [...this.placements] }
+    return { name: this.name, description: this.description, author: this.author, ...(this.parts.length ? { forms: this.parts } : {}), placements: [...this.placements] }
   }
 
   // ------------------------------------------------------------------ place
@@ -182,6 +183,22 @@ export class Builder {
       const g = of(p)
       if (g === undefined) delete p.group
       else p.group = g
+    }
+    return this
+  }
+
+  /**
+   * Monte le modèle par formes : chacune à part, à plat sur la table (à l'envers si `flip`), puis clipsée d'un bloc
+   * sur les précédentes, dans l'ordre de la liste. `of` rend l'id de la forme d'une pièce ; sans forme, elle se pose
+   * à la fin, sur le tout assemblé. À appeler en dernier, comme `chapters`.
+   */
+  forms(list: Form[], of: (p: Placement) => number | undefined): this {
+    this.parts = list
+    for (const p of this.placements) {
+      const id = p.step === undefined ? of(p) : undefined
+      if (id === undefined) delete p.form
+      else if (!list.some((f) => f.id === id)) throw new BuildError(`forms : forme ${id} inconnue`)
+      else p.form = id
     }
     return this
   }

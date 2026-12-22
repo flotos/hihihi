@@ -9,11 +9,13 @@ import { pathToFileURL } from 'node:url'
 import { bom, type Lot } from '../bom.ts'
 import { findPart, footprint, studCells, underCells } from '../catalog.ts'
 import { findColor } from '../colors.ts'
-import { buildSteps, stepReport } from '../steps.ts'
+import { buildStages, buildSteps, stepReport } from '../steps.ts'
 import { validate } from '../validate.ts'
 import type { Model, Placement } from '../model.ts'
 import { viewerHtml } from './viewer.ts'
 import { launchChromium } from './png.ts'
+
+type Page = Awaited<ReturnType<Awaited<ReturnType<typeof launchChromium>>['newPage']>>
 
 export interface NoticeOptions {
   /** Ne montre ni ne nomme le modèle fini avant la page de fin (cadeau, surprise). */
@@ -69,6 +71,11 @@ export interface NoticeStep {
   above?: boolean
   /** Pièces qui ne tiennent que par un ou deux tenons, le reste au-dessus du vide : [nom, tenons d'appui]. */
   jut?: string[]
+  /** Forme en cours (sous-ensemble monté à part), et consigne à sa première image. */
+  form?: string
+  intro?: string
+  /** Assemblage : une forme entière se clipse sur ce qui est déjà monté. Les consignes, en HTML. */
+  join?: string[]
 }
 export interface NoticeData {
   name: string
@@ -213,6 +220,14 @@ function levels(group: Placement[]): Placement[][] {
   }
   return [...levels(group.filter((p) => first.has(p))), ...levels(group.filter((p) => !first.has(p)))]
 }
+/** Le pan d'une pente est dessous : pente inversée posée à l'endroit, ou pente ordinaire tenue à l'envers. */
+const leansUnder = (p: Placement) => { const part = findPart(p.part)!; return part.family === 'slope' && part.id.endsWith('_inv') !== !!part.flipped }
+/** Côté où descend le pan (où il déborde, s'il est dessous), en x, y ; retournée, la pièce échange devant et dos. */
+const slopeSide = (p: Placement): [number, number] => {
+  const flipped = findPart(p.part)!.flipped
+  const [x, y] = ([[0, -1], [1, 0], [0, 1], [-1, 0]] as [number, number][])[(flipped ? (360 - p.rot) % 360 : p.rot) / 90]
+  return [x, flipped ? -y : y]
+}
 /** Azimut des vues du livret (voir NOTICE_VIEWS côté visionneuse). */
 const VIEW_AZ = [35, -35, 145, -145, 35, -35]
 /**
@@ -226,7 +241,7 @@ function viewBias(group: Placement[], mid: number): number[] {
     const part = findPart(p.part)!
     const f = footprint(part, p.rot)
     cx += (p.x + f.w / 2) / group.length
-    if (part.family === 'slope' && !part.id.endsWith('_inv')) faces.push(([[0, -1], [1, 0], [0, 1], [-1, 0]] as [number, number][])[p.rot / 90])
+    if (part.family === 'slope' && !leansUnder(p)) faces.push(slopeSide(p))
   }
   return VIEW_AZ.map((az) => {
     const a = (az * Math.PI) / 180, c = [Math.sin(a), -Math.cos(a)]
@@ -276,11 +291,15 @@ export function noticeHtml(d: NoticeData): string {
   const total = new Set(d.steps.map((s) => s.n)).size + (d.accessory ? 1 : 0)
   const partsBox = (ls: StepLine[]) =>
     `<ul class="parts">${ls.map((l) => `<li>${thumb(d, l)}<span><b>${l.qty}×</b> <i>${l.label.replace(/ (?=\S+$)/, '\u00a0')}</i><small>${esc(l.colorName)}</small></span></li>`).join('')}</ul>`
+  // Une forme montée à part a son propre devant (à l'envers, c'est le dos du modèle fini) : on parle d'elle, pas du modèle.
+  const seen = (s: NoticeStep) => (s.form && !s.join ? `Forme ${VIEW_NAMES[s.view].replace(/^vu\b/, 'vue')}` : `Modèle ${VIEW_NAMES[s.view]}`)
   const stepBlock = (s: NoticeStep, frame: number) => `
   <section class="step${s.top ? ' topped' : ''}" data-frame="${frame}">
     <div class="side">
       <div class="head"><div class="num">${s.n}${s.part ? `<small>${s.part}</small>` : ''}</div>${s.inset ? `<img class="where" src="${s.inset}" alt="Où poser">` : ''}</div>
-      ${partsBox(s.lines)}
+      ${s.form ? `<p class="form">${esc(s.form)}</p>` : ''}
+      ${s.intro ? `<p class="note intro-form">${s.intro}</p>` : ''}
+      ${s.join ? s.join.map((t) => `<p class="note big">${t}</p>`).join('') : partsBox(s.lines)}
       ${s.under ? `<p class="note">${ICON_UNDER}${s.lines.reduce((n, l) => n + l.qty, 0) > 1 ? 'Ces pièces se clipsent' : 'Cette pièce se clipse'} par-dessous, sous une pièce déjà posée : soulevez le modèle.</p>` : ''}
       ${s.loose ? `<p class="note"><b>Pas encore fixé :</b> ${s.table ? 'posez sur la table, à côté du modèle,' : 'mettez en place'} comme sur l'image, l'image suivante relie le tout au modèle.</p>` : ''}
       ${s.base ? '<p class="note"><b>Sur la table :</b> posez ces pièces côte à côte, comme sur l\'image. L\'étape suivante les relie.</p>' : ''}
@@ -289,11 +308,11 @@ export function noticeHtml(d: NoticeData): string {
       ${s.ranked ? '<p class="note">Vue de dessus : <b>1</b> est le plus bas, à poser d\'abord.</p>' : ''}
       ${(s.piles ?? []).map((pile) => `<p class="note"><b>Empilées au même endroit</b>, de bas en haut${esc(pile)}.</p>`).join('')}
       ${(s.jut ?? []).map((t) => `<p class="note">${esc(t)}</p>`).join('')}
-      ${s.turned || (s.view >= 2 && s.view < 4) ? `<p class="note turn">${ICON_TURN}Modèle ${VIEW_NAMES[s.view]}</p>` : `<p class="note view">Modèle ${VIEW_NAMES[s.view]}</p>`}
+      ${s.turned || (s.view >= 2 && s.view < 4) ? `<p class="note turn">${ICON_TURN}${seen(s)}</p>` : `<p class="note view">${seen(s)}</p>`}
       ${s.hidden ? `<p class="note">${s.hidden} pièce${s.hidden > 1 ? 's' : ''} de l'encadré ${s.hidden > 1 ? 'sont cachées' : 'est cachée'} sur l'image, derrière ce qui est déjà monté.</p>` : ''}
     </div>
     <img class="shot" src="${s.image}" alt="Étape ${s.n}">
-    ${s.top ? `<figure class="top"><figcaption>Vu de dessus</figcaption><img src="${s.top}" alt="Vu de dessus"><small>▼ ${s.view === 2 || s.view === 3 ? 'dos' : 'devant'} du modèle</small></figure>` : ''}
+    ${s.top ? `<figure class="top"><figcaption>Vu de dessus</figcaption><img src="${s.top}" alt="Vu de dessus"><small>▼ ${s.view === 2 || s.view === 3 ? 'dos' : 'devant'} ${s.form && !s.join ? 'de la forme' : 'du modèle'}</small></figure>` : ''}
   </section>`
   const pages: string[] = []
   // --- couverture
@@ -312,14 +331,13 @@ export function noticeHtml(d: NoticeData): string {
   <h2>Avant de commencer</h2>
   <ul>
     <li><b>Une étape, une image.</b> L'encadré montre les pièces à prendre : leur nombre, leur nom, leur taille en tenons et leur couleur. Quand des pièces d'une étape se cachent l'une l'autre, ou se posent sur une autre face du modèle, l'étape a plusieurs images (a, b…), à suivre dans l'ordre.</li>
-    <li>Le montage avance <b>partie par partie</b> : on finit ce qu'on a commencé avant de passer à la suite.</li>
+    ${d.steps.some((s) => s.join) ? `<li>Le montage se fait <b>par formes</b> : ${[...new Set(d.steps.flatMap((s) => (s.form && !s.join ? [s.form] : [])))].join(', ')}. Chacune se monte seule, bien à plat sur la table, puis se clipse d'un bloc sur les autres. Aucune cale n'est nécessaire.</li>
+    <li><b>Assemblage</b> : tenez les deux blocs dans les mains et pressez-les l'un contre l'autre, jamais sur un bout qui dépasse.</li>` : '<li>Le montage avance <b>partie par partie</b> : on finit ce qu\'on a commencé avant de passer à la suite.</li>'}
     <li><b>Le liseré rouge</b> entoure chaque pièce que l'on vient de poser, dans sa vraie couleur. Tout ce qui est déjà monté est dessiné <b>en plus pâle</b>.</li>
     <li><b>L'image est un gros plan.</b> La vignette à côté du numéro montre le montage entier, avec en rouge l'endroit où l'on travaille. À droite, les mêmes pièces <b>vues de dessus</b> : comptez-y les tenons pour les caler. Une flèche sur une pente va du haut vers le bas du pan incliné ; sur une pente inversée, elle montre le côté qui déborde.</li>
     <li>${ICON_TURN} signale que le modèle est montré sous un autre angle qu'à l'image précédente.</li>
     <li>Le montage reste <b>d'un seul bloc</b> à la fin de chaque étape. Seule exception en cours d'étape, signalée par « Pas encore fixé » : des pièces mises en place à côté ou sur le modèle, que l'image suivante coiffe et fixe.</li>
-    <li>Appuyez franchement, en soutenant par-dessous les parties en porte-à-faux.</li>
-    <li><b>Calez ce qui dépasse.</b> Le modèle se monte debout sur une base étroite : appuyer à côté de la base le fait basculer et arrache des pièces. Quand une note demande de caler une pièce de 2 cm, glissez cette épaisseur de carton ou de livres sous le bout qui avance dans le vide (un rang de briques fait 1 cm), puis laissez la cale en place jusqu'à la fin.</li>
-    <li><b>Portez-le par la base et par le milieu</b>, jamais par un bout qui dépasse.</li>
+    <li>Appuyez franchement. Une pièce qui dépasse se <b>pince</b> entre deux doigts, l'un dessus, l'autre dessous.</li>
     ${d.steps.some((s) => s.under) ? `<li>${ICON_UNDER} signale une pièce qui se clipse par-dessous, sous une pièce déjà posée.</li>` : ''}
     ${d.accessory ? '<li>La dernière étape est un <b>sous-ensemble</b> : on le monte à part, puis on le clipse sous le modèle.</li>' : ''}
     <li>L'inventaire complet des pièces est à la fin du livret${d.secret ? ', après la page du résultat' : ''}.</li>
@@ -406,6 +424,9 @@ export function noticeHtml(d: NoticeData): string {
   .parts i, .inventory i { font-style: normal; color: #1c2530; font-size: 8.5pt; }
   .note { margin: 1.3mm 0 0; font-size: 8pt; line-height: 1.22; color: #1c2530; }
   .ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; margin-right: 0.35em; }
+  .note.big { font-size: 9.5pt; line-height: 1.3; margin-top: 2.2mm; }
+  .form { margin: 0 0 1.6mm; font-size: 9pt; font-weight: 700; color: #fff; background: #1c2530; border-radius: 1.5mm; padding: 0.6mm 2mm; width: fit-content; }
+  .intro-form { margin: 0 0 1.6mm; }
   .note.turn { color: #c8102e; font-weight: 600; }
   .step.dense .parts { gap: 0.5mm; padding: 1.2mm 2mm; }
   .step.dense .parts img { max-width: 11mm; max-height: 6mm; }
@@ -430,6 +451,210 @@ ${pages.join('\n')}
 }
 
 /**
+ * Les images d'un morceau de la notice, page `page` ouverte sur `model` : les étapes `own` de `mainSteps` (numéros à
+ * partir de 1 ; les autres sont déjà montées). `offset` : le numéro, dans le livret, de l'étape qui précède la première.
+ */
+async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], own: number[], offset: number, opts: NoticeOptions, tick: () => void) {
+  const hanging = new Set(stepReport(model).hanging.map((p) => `${p.part}|${p.x},${p.y},${p.z}`))
+  const pendingFrames: { n: number; part?: string; group: Placement[]; loose: boolean; locks: boolean; only: number[]; placed: number[]; split: boolean }[] = []
+  const steps: NoticeStep[] = []
+  const frames: NoticeFrame[] = []
+  const isHanging = (p: Placement) => hanging.has(`${p.part}|${p.x},${p.y},${p.z}`)
+  const touching = studLinks(model.placements)
+  const done = new Set<Placement>()
+  type Shot = { image: string; inset: string | null; top: string | null; view: number; turned: boolean; hidden: number[]; covered: number[] }
+  for (let n = 1; n <= mainSteps.length; n++) {
+    const ps = mainSteps[n - 1]
+    // Les étapes d'un autre morceau (les formes déjà assemblées) : montées, sans image.
+    if (!own.includes(n) || (opts.onlySteps && !opts.onlySteps.includes(n + offset))) { for (const p of ps) done.add(p); continue }
+    // Le rang des pièces est celui du fichier LDraw (20 unités par tenon, 8 par plate) : on le vérifie.
+    const boxes = (await page.evaluate(`window.__noticeBoxes(${n})`)) as number[][]
+    const sameOrder = boxes.length === ps.length && boxes.every((b, k) => b[0] === 20 * ps[k].x && b[1] === 8 * ps[k].z)
+    // Une image par étape tant que le lot reste petit. Une grosse étape qui empile ses pièces est montrée
+    // couche par couche : d'abord ce qui se pose sur le montage, puis ce qui se pose sur ces pièces-là. Les
+    // pièces qui se clipsent par-dessous viennent à la fin, une fois posée celle qui les tient.
+    const rest = ps.filter((p) => !isHanging(p))
+    const depth = new Map<Placement, number>()
+    const layerOf = (p: Placement): number => {
+      if (!depth.has(p)) depth.set(p, 1 + Math.max(0, ...rest.filter((q) => q.z < p.z && overlaps(p, q)).map(layerOf)))
+      return depth.get(p)!
+    }
+    const tall = Math.max(0, ...rest.map(layerOf))
+    const groups = sameOrder && tall > 1 && rest.length > MAX_STACKED && !isFlat(rest) ? Array.from({ length: tall }, (_, k) => rest.filter((p) => layerOf(p) === k + 1)) : [rest]
+    const clipped = ps.filter(isHanging)
+    if (clipped.length && sameOrder) groups.push(clipped)
+    else if (clipped.length) groups[0].push(...clipped)
+    let wasLoose = false
+    groups.filter((g) => g.length).forEach((group, k, list) => {
+      // Tient au montage : par les tenons, directement ou à travers une autre pièce de l'image.
+      const held = group.filter((p) => touching.get(p)!.some((q) => done.has(q)))
+      const seen = new Set(held)
+      while (held.length) for (const q of touching.get(held.pop()!)!) if (group.includes(q) && !seen.has(q)) { seen.add(q); held.push(q) }
+      const loose = done.size > 0 && seen.size < group.length
+      pendingFrames.push({ n, part: list.length > 1 ? 'abcdefghij'[k] : undefined, group, loose, locks: wasLoose, only: group.map((p) => ps.indexOf(p)), placed: list.slice(0, k).flat().map((p) => ps.indexOf(p)), split: sameOrder })
+      wasLoose = loose
+      for (const p of group) done.add(p)
+    })
+  }
+  // Une pièce neuve que d'autres pièces neuves cachent sur l'image reste avec elles : la vue de dessus la montre.
+  // Sauf si le montage la couvre déjà pour moitié ou plus (elle se glisse sous un surplomb) : aucune vue ne la
+  // montrerait, elle passe alors dans une image d'avant, avec ce qui la porte dans l'étape.
+  const stepOf = new Map<Placement, number>()
+  mainSteps.forEach((ps, k) => ps.forEach((p) => stepOf.set(p, k + 1)))
+  const isLoose = (group: Placement[], n: number, placed: Placement[]) => {
+    const before = (q: Placement) => (stepOf.get(q) ?? Infinity) < n || placed.includes(q)
+    if (n === 1 && !placed.length) return false
+    const held = group.filter((p) => touching.get(p)!.some(before))
+    const seen = new Set(held)
+    while (held.length) for (const q of touching.get(held.pop()!)!) if (group.includes(q) && !seen.has(q)) { seen.add(q); held.push(q) }
+    return seen.size < group.length
+  }
+  type Frame = (typeof pendingFrames)[number]
+  const columns = new Map<string, Placement[]>()
+  for (const p of mainSteps.flat()) { const a = footprint(findPart(p.part)!, p.rot); for (let i = 0; i < a.w; i++) for (let j = 0; j < a.d; j++) { const k = `${p.x + i},${p.y + j}`; columns.set(k, [...(columns.get(k) ?? []), p]) } }
+  const roofed = (p: Placement, n: number) => {
+    const a = footprint(findPart(p.part)!, p.rot)
+    let covered = 0
+    for (let i = 0; i < a.w; i++) for (let j = 0; j < a.d; j++) if (columns.get(`${p.x + i},${p.y + j}`)!.some((q) => q.z > p.z && stepOf.get(q)! < n)) covered++
+    return covered * 2 >= a.w * a.d
+  }
+  const ground = Math.min(...mainSteps.flat().map((p) => p.z))
+  const xs = model.placements.flatMap((p) => [p.x, p.x + footprint(findPart(p.part)!, p.rot).w])
+  const mid = (Math.min(...xs) + Math.max(...xs)) / 2
+  // Les tenons du modèle, pour savoir sur combien d'entre eux une pièce repose au moment où on la pose.
+  const studAt = new Map<string, Placement>()
+  for (const p of model.placements) { const part = findPart(p.part)!; for (const [a, b] of studCells(part, p.rot)) studAt.set(`${p.x + a},${p.y + b},${p.z + part.h}`, p) }
+  // Un débord creux juste dessous, tenu par deux tenons au plus : appuyer dessus fait levier, on pince la pièce.
+  const filled = new Set<string>()
+  for (const p of model.placements) { const f = footprint(findPart(p.part)!, p.rot); for (let a = 0; a < f.w; a++) for (let b = 0; b < f.d; b++) filled.add(`${p.x + a},${p.y + b},${p.z + findPart(p.part)!.h}`) }
+  const finger = (p: Placement, on: number, off: [number, number][]) => on <= 2 && p.z > ground && off.every(([a, b]) => !filled.has(`${p.x + a},${p.y + b},${p.z}`))
+  // Pièces de plus d'un tenon qui ne tiennent que par un seul à la pose, et qu'une étape ultérieure vient coiffer :
+  // une seule note pour l'image, avec l'étape à partir de laquelle on peut les lâcher.
+  const engaged = (p: Placement, n: number, placed: Placement[], group: Placement[]) => underCells(findPart(p.part)!, p.rot)
+    .filter(([a, b]) => { const q = studAt.get(`${p.x + a},${p.y + b},${p.z}`); return q && ((stepOf.get(q) ?? Infinity) < n || placed.includes(q) || group.includes(q)) }).length
+  const lockStep = (p: Placement) => Math.min(...touching.get(p)!.filter((q) => q.z > p.z).map((q) => stepOf.get(q) ?? Infinity))
+  const isFrail = (p: Placement, n: number, placed: Placement[], group: Placement[]) => {
+    const part = findPart(p.part)!, lock = lockStep(p)
+    return part.w * part.d > 1 && engaged(p, n, placed, group) === 1 && lock > n && Number.isFinite(lock)
+  }
+  const frail = (group: Placement[], n: number, placed: Placement[]): string[] => {
+    const list = group.filter((p) => isFrail(p, n, placed, group))
+    if (!list.length) return []
+    const names = [...new Set(list.map((p) => { const part = findPart(p.part)!; return `${partLabel(part.id, part.family)} ${findColor(p.color)?.name ?? ''}` }))]
+    return [`Un seul tenon tient ${list.length > 1 ? 'ces pièces' : 'cette pièce'} pour l'instant : ${names.join(', ')}. L'étape ${Math.max(...list.map(lockStep)) + offset} ${list.length > 1 ? 'les' : 'la'} fixe.`]
+  }
+  // Pièces posées à moitié (ou plus) au-dessus du vide, et de quel côté elles dépassent sur l'image.
+  const jutting = (group: Placement[], n: number, placed: Placement[], view: number): string[] => group.flatMap((p) => {
+    const part = findPart(p.part)!
+    const cells = underCells(part, p.rot)
+    const on = cells.filter(([a, b]) => { const q = studAt.get(`${p.x + a},${p.y + b},${p.z}`); return q && ((stepOf.get(q) ?? Infinity) < n || placed.includes(q) || group.includes(q)) })
+    const off = cells.filter((c) => !on.includes(c))
+    if (!on.length || off.length < 2 || on.length >= off.length || isFrail(p, n, placed, group)) return []
+    const mean = (list: [number, number][], k: 0 | 1) => list.reduce((sum, c) => sum + c[k], 0) / list.length
+    const dx = mean(off, 0) - mean(on, 0), dy = mean(off, 1) - mean(on, 1)
+    const back = view === 2 || view === 3
+    const side = Math.max(Math.abs(dx), Math.abs(dy)) < 1 ? 'est au-dessus du vide'
+      : Math.abs(dx) >= Math.abs(dy) ? `dépasse vers la ${(dx > 0) !== back ? 'droite' : 'gauche'} de l'image`
+      : `dépasse vers ${dy < 0 ? "l'avant" : 'le dos'} du modèle`
+    const twin = group.some((q) => q !== p && q.part === p.part && q.color === p.color)
+    return [`${twin ? 'Une' : 'La'} ${partLabel(part.id, part.family)} ${findColor(p.color)?.name ?? ''} ne tient que par ${on.length} tenon${on.length > 1 ? 's' : ''} : le reste ${side}.${finger(p, on.length, off) ? ' Pincez-la entre deux doigts, un dessus, un dessous.' : ''}`]
+  })
+  // Pentes d'un lot : leur rang dans l'étape et le sens où elles descendent (pour une pente inversée, le côté
+  // qui déborde), pour la flèche de la vue de dessus.
+  const slopesOf = (f: Frame) => f.group.flatMap((p) => {
+    const part = findPart(p.part)!
+    if (part.family !== 'slope') return []
+    return [{ k: mainSteps[f.n - 1].indexOf(p), d: slopeSide(p) }]
+  })
+  // Niveaux d'un lot posé à plusieurs hauteurs : le rang de chaque pièce dans l'étape et son niveau, 1 le plus bas.
+  const ranksOf = (f: Frame) => {
+    const zs = [...new Set(f.group.map((p) => p.z))].sort((a, b) => a - b)
+    return zs.length > 1 && !isFlat(f.group) && !f.group.some(isHanging) ? f.group.map((p) => ({ k: mainSteps[f.n - 1].indexOf(p), n: zs.indexOf(p.z) + 1 })) : []
+  }
+  const shoot = async (f: Frame) =>
+    (await page.evaluate(`window.__noticeStep(${f.n}, ${JSON.stringify({ ...(f.split ? { only: f.only, placed: f.placed } : {}), prev: steps.at(-1)?.view ?? 0, top: true, bias: viewBias(f.group, mid), slopes: slopesOf(f), ranks: ranksOf(f) })})`)) as Shot
+  const keep = (f: Frame, shot: Shot) => {
+    const prev = frames.at(-1)?.placements ?? []
+    // Les piles : même emprise, l'une sur l'autre, de bas en haut.
+    const sameSpot = (p: Placement, q: Placement) => { const a = footprint(findPart(p.part)!, p.rot), b = footprint(findPart(q.part)!, q.rot); return p.x === q.x && p.y === q.y && a.w === b.w && a.d === b.d }
+    const named = (p: Placement) => { const part = findPart(p.part)!; return `${partLabel(part.id, part.family)} ${findColor(p.color)?.name ?? p.color}` }
+    const piles = f.group.filter((p) => !f.group.some((q) => q.z < p.z && sameSpot(p, q)))
+      .map((p) => f.group.filter((q) => sameSpot(p, q)).sort((a, b) => a.z - b.z)).filter((pile) => pile.length > 1)
+    // Des piles d'une seule référence de forme (des plates 1×1) tiennent en une note : les couleurs, pile par pile.
+    const shape = (p: Placement) => { const part = findPart(p.part)!; return partLabel(part.id, part.family) }
+    const tally = (list: string[]) => [...new Set(list)].map((t) => { const n = list.filter((u) => u === t).length; return n > 1 ? `${t} (${n} piles)` : t })
+    const oneShape = piles.length > 1 && new Set(piles.flat().map(shape)).size === 1
+    const pileNotes = oneShape
+      ? [` (${shape(piles[0][0])}) : ${tally(piles.map((pile) => pile.map((p) => findColor(p.color)?.name ?? p.color).join(', '))).join(' ; ')}`]
+      : tally(piles.map((pile) => pile.map(named).join(', puis '))).map((t) => ` : ${t}`)
+    const locks = !!f.locks && !f.loose && f.group.some((p) => touching.get(p)!.some((q) => prev.includes(q)))
+    const above = !f.group.some(isHanging) && f.group.every((p) => touching.get(p)!.some((q) => q.z < p.z && prev.includes(q)))
+    frames.push({ n: f.n, part: f.part, view: shot.view, placements: f.group })
+    steps.push({
+      n: f.n, part: f.part, image: shot.image, inset: shot.inset, top: shot.top, view: shot.view, turned: shot.turned && steps.length > 0, hidden: shot.hidden.length,
+      lines: lines(bom({ ...model, placements: f.group })), under: f.group.every(isHanging), inverted: !!shot.top && f.group.some(leansUnder), loose: f.loose, table: !!f.loose && f.group.every((p) => p.z === ground), locks, base: f.n === 1 && !f.placed.length && f.group.length > 1,
+      above: above && !locks, piles: pileNotes, ranked: !!shot.top && ranksOf(f).length > 0,
+      jut: f.group.some(isHanging) ? [] : ((placed) => [...frail(f.group, f.n, placed), ...jutting(f.group, f.n, placed, shot.view)].slice(0, 2))(f.placed.map((k) => mainSteps[f.n - 1][k])),
+    })
+  }
+  for (const [at, f] of pendingFrames.entries()) {
+    const ps = mainSteps[f.n - 1]
+    const shot = await shoot(f)
+    // Trois lots au plus : d'abord les pièces que d'autres pièces neuves cachent et qu'on ne verrait pas non
+    // plus de dessus (avec ce qui les porte), puis celles qui se voient, enfin celles que le montage cache sous
+    // cette vue (l'autre flanc, le dos), qui ont leur image sous un autre angle, avec ce qui se pose dessus.
+    const can = f.split && !f.group.some(isHanging)
+    const first = new Set(can ? shot.covered.map((k) => f.group[k]).filter((p) => roofed(p, f.n)) : [])
+    for (let grown = first.size > 0; grown; ) {
+      grown = false
+      for (const p of [...first]) for (const q of f.group) if (!first.has(q) && q.z < p.z && overlaps(p, q)) { first.add(q); grown = true }
+    }
+    const away = new Set(can ? shot.hidden.map((k) => f.group[k]).filter((p) => !first.has(p)) : [])
+    for (let grown = away.size > 0; grown; ) {
+      grown = false
+      for (const p of f.group) if (!first.has(p) && !away.has(p) && [...away].some((q) => q.z < p.z && overlaps(p, q))) { away.add(p); grown = true }
+    }
+    const cuts = [f.group.filter((p) => first.has(p)), f.group.filter((p) => !first.has(p) && !away.has(p)), f.group.filter((p) => away.has(p))].filter((c) => c.length).flatMap((c) => (can ? levels(c).flatMap(zones) : [c]))
+    if (cuts.length > 1) {
+      const before = f.placed.map((k) => ps[k])
+      let wasLoose = f.locks
+      const queue = [...cuts]
+      while (queue.length) {
+        const group = queue.shift()!
+        const part: Frame = { ...f, group, only: group.map((p) => ps.indexOf(p)), placed: before.map((p) => ps.indexOf(p)), loose: isLoose(group, f.n, before), locks: wasLoose }
+        keep(part, await shoot(part))
+        wasLoose = part.loose
+        before.push(...group)
+        // Des pièces laissées libres sont reliées au montage dès l'image suivante : celle qui les touche passe
+        // devant les autres (de préférence celle qui tient déjà au montage), si rien de ce qu'elle double ne la porte.
+        if (part.loose && queue.length > 1) {
+          const free = (k: number) => !queue[k].some((p) => queue.slice(0, k).flat().some((q) => q.z < p.z && overlaps(p, q)))
+          const ties = queue.map((c, k) => k).filter((k) => queue[k].some((p) => group.some((q) => touching.get(p)!.includes(q))) && free(k))
+          const next = ties.find((k) => !isLoose(queue[k], f.n, before)) ?? ties[0]
+          if (next) queue.unshift(...queue.splice(next, 1))
+        }
+      }
+    } else keep(f, shot)
+    tick()
+  }
+  // Des pièces laissées libres que l'image suivante ne touche pas : le monteur ne voit pas à quoi elles servent.
+  const adrift = steps.flatMap((st, k) => (st.loose && frames[k + 1] && !frames[k + 1].placements.some((p) => frames[k].placements.some((q) => touching.get(p)!.includes(q))) ? [k] : []))
+  // Les images d'une même étape portent une lettre : a, b, c…
+  for (const list of [steps, frames]) {
+    const count = new Map<number, number>()
+    for (const s of list) count.set(s.n, (count.get(s.n) ?? 0) + 1)
+    const rank = new Map<number, number>()
+    for (const s of list) {
+      const k = rank.get(s.n) ?? 0
+      rank.set(s.n, k + 1)
+      s.part = count.get(s.n)! > 1 ? 'abcdefghij'[k] : undefined
+    }
+  }
+  for (const list of [steps, frames]) for (const s of list) s.n += offset
+  return { steps, frames, adrift }
+}
+
+/**
  * Rend les images puis écrit `<outDir>/notice.pdf`. Demande la bibliothèque LDraw, Playwright et Chromium.
  * `hiddenSteps` : les étapes dont l'image ne montre pas toutes les pièces neuves (à relire).
  * `cramped` : les images dont l'encadré et les notes débordent encore du bloc, même en mise en page serrée.
@@ -443,7 +668,6 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
   const isAccessory = (ps: Placement[]) => ps.every((p) => p.step !== undefined && p.z < 0)
   const mainSteps = built.filter((ps) => !isAccessory(ps))
   const accPlacements = built.filter(isAccessory).flat()
-  const hanging = new Set(report.hanging.map((p) => `${p.part}|${p.x},${p.y},${p.z}`))
   // Planche de pièces : chaque référence une fois, rangées le long de x, pour en tirer les vignettes.
   const sheet: Model = {
     name: 'pièces',
@@ -453,8 +677,8 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'brick-notice-'))
   const browser = await launchChromium()
   try {
-    const open = async (m: Model, file: string, width: number, height: number) => {
-      fs.writeFileSync(path.join(tmp, file), await viewerHtml(m))
+    const open = async (m: Model, file: string, width: number, height: number, lots?: Placement[][]) => {
+      fs.writeFileSync(path.join(tmp, file), await viewerHtml(m, lots))
       const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 })
       await page.goto(`${pathToFileURL(path.join(tmp, file)).href}?shot=iso`)
       await page.waitForFunction('window.__ready || window.__error', undefined, { timeout: 120_000 })
@@ -468,223 +692,89 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
     for (let i = 0; i < lots.length; i++)
       thumbs[lotKey(lots[i].part.id, lots[i].color.id)] = (await sheetPage.evaluate(`window.__noticePart(${i + 1})`)) as Thumb
     await sheetPage.close()
-    // --- étapes
-    const pendingFrames: { n: number; part?: string; group: Placement[]; loose: boolean; locks: boolean; only: number[]; placed: number[]; split: boolean }[] = []
-    const page = await open(model, 'modele.html', 1500, 1125)
+    // --- étapes : un modèle d'un seul tenant, ou forme par forme (chacune dans sa page, en parallèle)
     const steps: NoticeStep[] = []
     const frames: NoticeFrame[] = []
-    const isHanging = (p: Placement) => hanging.has(`${p.part}|${p.x},${p.y},${p.z}`)
-    const touching = studLinks(model.placements)
-    const done = new Set<Placement>()
-    type Shot = { image: string; inset: string | null; top: string | null; view: number; turned: boolean; hidden: number[]; covered: number[] }
-    for (let n = 1; n <= mainSteps.length; n++) {
-      if (opts.onlySteps && !opts.onlySteps.includes(n)) continue
-      const ps = mainSteps[n - 1]
-      // Le rang des pièces est celui du fichier LDraw (20 unités par tenon, 8 par plate) : on le vérifie.
-      const boxes = (await page.evaluate(`window.__noticeBoxes(${n})`)) as number[][]
-      const sameOrder = boxes.length === ps.length && boxes.every((b, k) => b[0] === 20 * ps[k].x && b[1] === 8 * ps[k].z)
-      // Une image par étape tant que le lot reste petit. Une grosse étape qui empile ses pièces est montrée
-      // couche par couche : d'abord ce qui se pose sur le montage, puis ce qui se pose sur ces pièces-là. Les
-      // pièces qui se clipsent par-dessous viennent à la fin, une fois posée celle qui les tient.
-      const rest = ps.filter((p) => !isHanging(p))
-      const depth = new Map<Placement, number>()
-      const layerOf = (p: Placement): number => {
-        if (!depth.has(p)) depth.set(p, 1 + Math.max(0, ...rest.filter((q) => q.z < p.z && overlaps(p, q)).map(layerOf)))
-        return depth.get(p)!
+    const adrift: number[] = []
+    let made = 0
+    const total = built.filter((ps) => ps.length).length
+    const tick = () => opts.progress?.(++made, total)
+    const bare: Model = { ...model, forms: undefined }
+    const { page, last } = await (async () => {
+      if (!model.forms?.length) {
+        const page = await open(model, 'modele.html', 1500, 1125)
+        const all = await shootSteps(page, model, mainSteps, mainSteps.map((_, k) => k + 1), 0, opts, tick)
+        steps.push(...all.steps); frames.push(...all.frames); adrift.push(...all.adrift)
+        return { page, last: mainSteps.length }
       }
-      const tall = Math.max(0, ...rest.map(layerOf))
-      const groups = sameOrder && tall > 1 && rest.length > MAX_STACKED && !isFlat(rest) ? Array.from({ length: tall }, (_, k) => rest.filter((p) => layerOf(p) === k + 1)) : [rest]
-      const clipped = ps.filter(isHanging)
-      if (clipped.length && sameOrder) groups.push(clipped)
-      else if (clipped.length) groups[0].push(...clipped)
-      let wasLoose = false
-      groups.filter((g) => g.length).forEach((group, k, list) => {
-        // Tient au montage : par les tenons, directement ou à travers une autre pièce de l'image.
-        const held = group.filter((p) => touching.get(p)!.some((q) => done.has(q)))
-        const seen = new Set(held)
-        while (held.length) for (const q of touching.get(held.pop()!)!) if (group.includes(q) && !seen.has(q)) { seen.add(q); held.push(q) }
-        const loose = done.size > 0 && seen.size < group.length
-        pendingFrames.push({ n, part: list.length > 1 ? 'abcdefghij'[k] : undefined, group, loose, locks: wasLoose, only: group.map((p) => ps.indexOf(p)), placed: list.slice(0, k).flat().map((p) => ps.indexOf(p)), split: sameOrder })
-        wasLoose = loose
-        for (const p of group) done.add(p)
-      })
-    }
-    // Une pièce neuve que d'autres pièces neuves cachent sur l'image reste avec elles : la vue de dessus la montre.
-    // Sauf si le montage la couvre déjà pour moitié ou plus (elle se glisse sous un surplomb) : aucune vue ne la
-    // montrerait, elle passe alors dans une image d'avant, avec ce qui la porte dans l'étape.
-    const stepOf = new Map<Placement, number>()
-    mainSteps.forEach((ps, k) => ps.forEach((p) => stepOf.set(p, k + 1)))
-    const isLoose = (group: Placement[], n: number, placed: Placement[]) => {
-      const before = (q: Placement) => (stepOf.get(q) ?? Infinity) < n || placed.includes(q)
-      if (n === 1 && !placed.length) return false
-      const held = group.filter((p) => touching.get(p)!.some(before))
-      const seen = new Set(held)
-      while (held.length) for (const q of touching.get(held.pop()!)!) if (group.includes(q) && !seen.has(q)) { seen.add(q); held.push(q) }
-      return seen.size < group.length
-    }
-    type Frame = (typeof pendingFrames)[number]
-    const columns = new Map<string, Placement[]>()
-    for (const p of mainSteps.flat()) { const a = footprint(findPart(p.part)!, p.rot); for (let i = 0; i < a.w; i++) for (let j = 0; j < a.d; j++) { const k = `${p.x + i},${p.y + j}`; columns.set(k, [...(columns.get(k) ?? []), p]) } }
-    const roofed = (p: Placement, n: number) => {
-      const a = footprint(findPart(p.part)!, p.rot)
-      let covered = 0
-      for (let i = 0; i < a.w; i++) for (let j = 0; j < a.d; j++) if (columns.get(`${p.x + i},${p.y + j}`)!.some((q) => q.z > p.z && stepOf.get(q)! < n)) covered++
-      return covered * 2 >= a.w * a.d
-    }
-    const ground = Math.min(...mainSteps.flat().map((p) => p.z))
-    const xs = model.placements.flatMap((p) => [p.x, p.x + footprint(findPart(p.part)!, p.rot).w])
-    const mid = (Math.min(...xs) + Math.max(...xs)) / 2
-    // Les tenons du modèle, pour savoir sur combien d'entre eux une pièce repose au moment où on la pose.
-    const studAt = new Map<string, Placement>()
-    for (const p of model.placements) { const part = findPart(p.part)!; for (const [a, b] of studCells(part, p.rot)) studAt.set(`${p.x + a},${p.y + b},${p.z + part.h}`, p) }
-    // Hauteur (cm) de la cale à glisser sous une pièce en débord : seulement si rien, dans le modèle fini, n'occupe la
-    // colonne entre la table et elle. Une brique fait 0,96 cm : on compte 1 cm par rang. Cellules `off` : celles sans appui.
-    const floor = new Map<string, number>()
-    for (const p of model.placements) if (p.z >= ground) for (const [a, b] of underCells(findPart(p.part)!, p.rot)) { const k = `${p.x + a},${p.y + b}`; floor.set(k, Math.min(floor.get(k) ?? Infinity, p.z)) }
-    const shim = (p: Placement, off: [number, number][]) => (p.z - ground >= 3 && off.some(([a, b]) => floor.get(`${p.x + a},${p.y + b}`) === p.z) ? Math.round((p.z - ground) * 0.32) : 0)
-    // Un débord sans cale possible (le modèle occupe déjà la colonne plus bas) mais creux juste dessous, tenu par deux
-    // tenons au plus : appuyer dessus fait levier, on le soutient du doigt.
-    const filled = new Set<string>()
-    for (const p of model.placements) { const f = footprint(findPart(p.part)!, p.rot); for (let a = 0; a < f.w; a++) for (let b = 0; b < f.d; b++) filled.add(`${p.x + a},${p.y + b},${p.z + findPart(p.part)!.h}`) }
-    const finger = (p: Placement, on: number, off: [number, number][]) => on <= 2 && !shim(p, off) && off.every(([a, b]) => !filled.has(`${p.x + a},${p.y + b},${p.z}`))
-    // Pièces de plus d'un tenon qui ne tiennent que par un seul à la pose, et qu'une étape ultérieure vient coiffer :
-    // une seule note pour l'image, avec l'étape à partir de laquelle on peut les lâcher.
-    const engaged = (p: Placement, n: number, placed: Placement[], group: Placement[]) => underCells(findPart(p.part)!, p.rot)
-      .filter(([a, b]) => { const q = studAt.get(`${p.x + a},${p.y + b},${p.z}`); return q && ((stepOf.get(q) ?? Infinity) < n || placed.includes(q) || group.includes(q)) }).length
-    const lockStep = (p: Placement) => Math.min(...touching.get(p)!.filter((q) => q.z > p.z).map((q) => stepOf.get(q) ?? Infinity))
-    const isFrail = (p: Placement, n: number, placed: Placement[], group: Placement[]) => {
-      const part = findPart(p.part)!, lock = lockStep(p)
-      return part.w * part.d > 1 && engaged(p, n, placed, group) === 1 && lock > n && Number.isFinite(lock)
-    }
-    // Débords bas : toute pièce à moitié (ou plus) au-dessus de la table, ou tenue par un seul tenon, se cale. Une seule
-    // note pour l'image ; au-delà de 5 cm, la cale n'est demandée que pour les pièces fragiles, le temps qu'on les coiffe.
-    const shimmed = (p: Placement, n: number, placed: Placement[], group: Placement[]) => {
-      const cells = underCells(findPart(p.part)!, p.rot), on = engaged(p, n, placed, group), off = cells.filter(([a, b]) => !studAt.has(`${p.x + a},${p.y + b},${p.z}`))
-      const cm = on && cells.length > 1 && (on === 1 || (cells.length - on >= 2 && on <= cells.length - on)) ? shim(p, off) : 0
-      return cm <= 5 ? cm : 0
-    }
-    const shims = (group: Placement[], n: number, placed: Placement[]): string[] => {
-      const seen = [...new Set(group.flatMap((p) => { const cm = shimmed(p, n, placed, group), part = findPart(p.part)!; return cm ? [`${partLabel(part.id, part.family)} ${findColor(p.color)?.name ?? ''} (${cm} cm)`] : [] }))]
-      return seen.length ? [`Calez sous le bout qui dépasse, avant d'appuyer : ${seen.join(', ')}.`] : []
-    }
-    const frail = (group: Placement[], n: number, placed: Placement[]): string[] => {
-      const list = group.filter((p) => isFrail(p, n, placed, group) && !shimmed(p, n, placed, group))
-      if (!list.length) return []
-      const names = [...new Set(list.map((p) => { const part = findPart(p.part)!; return `${partLabel(part.id, part.family)} ${findColor(p.color)?.name ?? ''}` }))]
-      return [`Un seul tenon tient ${list.length > 1 ? 'ces pièces' : 'cette pièce'} : ${names.join(', ')}. ${(() => { const h = [...new Set(list.map((p) => shim(p, underCells(findPart(p.part)!, p.rot))))]; return h.length === 1 && h[0] ? `Calez dessous (${h[0]} cm)` : 'À soutenir' })()} jusqu'à l'étape ${Math.max(...list.map(lockStep))}.`]
-    }
-    // Pièces posées à moitié (ou plus) au-dessus du vide, et de quel côté elles dépassent sur l'image.
-    const jutting = (group: Placement[], n: number, placed: Placement[], view: number): string[] => group.flatMap((p) => {
-      const part = findPart(p.part)!
-      const cells = underCells(part, p.rot)
-      const on = cells.filter(([a, b]) => { const q = studAt.get(`${p.x + a},${p.y + b},${p.z}`); return q && ((stepOf.get(q) ?? Infinity) < n || placed.includes(q) || group.includes(q)) })
-      const off = cells.filter((c) => !on.includes(c))
-      if (!on.length || off.length < 2 || on.length >= off.length || isFrail(p, n, placed, group) || shimmed(p, n, placed, group)) return []
-      const mean = (list: [number, number][], k: 0 | 1) => list.reduce((sum, c) => sum + c[k], 0) / list.length
-      const dx = mean(off, 0) - mean(on, 0), dy = mean(off, 1) - mean(on, 1)
-      const back = view === 2 || view === 3
-      const side = Math.max(Math.abs(dx), Math.abs(dy)) < 1 ? 'est au-dessus du vide'
-        : Math.abs(dx) >= Math.abs(dy) ? `dépasse vers la ${(dx > 0) !== back ? 'droite' : 'gauche'} de l'image`
-        : `dépasse vers ${dy < 0 ? "l'avant" : 'le dos'} du modèle`
-      const twin = group.some((q) => q !== p && q.part === p.part && q.color === p.color)
-      return [`${twin ? 'Une' : 'La'} ${partLabel(part.id, part.family)} ${findColor(p.color)?.name ?? ''} ne tient que par ${on.length} tenon${on.length > 1 ? 's' : ''} : le reste ${side}.${finger(p, on.length, off) ? ' Un doigt dessous pendant que vous appuyez.' : ''}`]
-    })
-    // Pentes d'un lot : leur rang dans l'étape et le sens où elles descendent (pour une pente inversée, le côté
-    // qui déborde), pour la flèche de la vue de dessus.
-    const slopesOf = (f: Frame) => f.group.flatMap((p) => {
-      const part = findPart(p.part)!
-      if (part.family !== 'slope') return []
-      return [{ k: mainSteps[f.n - 1].indexOf(p), d: ([[0, -1], [1, 0], [0, 1], [-1, 0]] as [number, number][])[p.rot / 90] }]
-    })
-    // Niveaux d'un lot posé à plusieurs hauteurs : le rang de chaque pièce dans l'étape et son niveau, 1 le plus bas.
-    const ranksOf = (f: Frame) => {
-      const zs = [...new Set(f.group.map((p) => p.z))].sort((a, b) => a - b)
-      return zs.length > 1 && !isFlat(f.group) && !f.group.some(isHanging) ? f.group.map((p) => ({ k: mainSteps[f.n - 1].indexOf(p), n: zs.indexOf(p.z) + 1 })) : []
-    }
-    const shoot = async (f: Frame) =>
-      (await page.evaluate(`window.__noticeStep(${f.n}, ${JSON.stringify({ ...(f.split ? { only: f.only, placed: f.placed } : {}), prev: steps.at(-1)?.view ?? 0, top: true, bias: viewBias(f.group, mid), slopes: slopesOf(f), ranks: ranksOf(f) })})`)) as Shot
-    const keep = (f: Frame, shot: Shot) => {
-      const prev = frames.at(-1)?.placements ?? []
-      // Les piles : même emprise, l'une sur l'autre, de bas en haut.
-      const sameSpot = (p: Placement, q: Placement) => { const a = footprint(findPart(p.part)!, p.rot), b = footprint(findPart(q.part)!, q.rot); return p.x === q.x && p.y === q.y && a.w === b.w && a.d === b.d }
-      const named = (p: Placement) => { const part = findPart(p.part)!; return `${partLabel(part.id, part.family)} ${findColor(p.color)?.name ?? p.color}` }
-      const piles = f.group.filter((p) => !f.group.some((q) => q.z < p.z && sameSpot(p, q)))
-        .map((p) => f.group.filter((q) => sameSpot(p, q)).sort((a, b) => a.z - b.z)).filter((pile) => pile.length > 1)
-      // Des piles d'une seule référence de forme (des plates 1×1) tiennent en une note : les couleurs, pile par pile.
-      const shape = (p: Placement) => { const part = findPart(p.part)!; return partLabel(part.id, part.family) }
-      const tally = (list: string[]) => [...new Set(list)].map((t) => { const n = list.filter((u) => u === t).length; return n > 1 ? `${t} (${n} piles)` : t })
-      const oneShape = piles.length > 1 && new Set(piles.flat().map(shape)).size === 1
-      const pileNotes = oneShape
-        ? [` (${shape(piles[0][0])}) : ${tally(piles.map((pile) => pile.map((p) => findColor(p.color)?.name ?? p.color).join(', '))).join(' ; ')}`]
-        : tally(piles.map((pile) => pile.map(named).join(', puis '))).map((t) => ` : ${t}`)
-      const locks = !!f.locks && !f.loose && f.group.some((p) => touching.get(p)!.some((q) => prev.includes(q)))
-      const above = !f.group.some(isHanging) && f.group.every((p) => touching.get(p)!.some((q) => q.z < p.z && prev.includes(q)))
-      frames.push({ n: f.n, part: f.part, view: shot.view, placements: f.group })
-      steps.push({
-        n: f.n, part: f.part, image: shot.image, inset: shot.inset, top: shot.top, view: shot.view, turned: shot.turned && steps.length > 0, hidden: shot.hidden.length,
-        lines: lines(bom({ ...model, placements: f.group })), under: f.group.every(isHanging), inverted: !!shot.top && f.group.some((p) => p.part.endsWith('_inv') && findPart(p.part)?.family === 'slope'), loose: f.loose, table: !!f.loose && f.group.every((p) => p.z === ground), locks, base: f.n === 1 && !f.placed.length && f.group.length > 1,
-        above: above && !locks, piles: pileNotes, ranked: !!shot.top && ranksOf(f).length > 0,
-        jut: f.group.some(isHanging) ? [] : ((placed) => [...shims(f.group, f.n, placed), ...[...frail(f.group, f.n, placed), ...jutting(f.group, f.n, placed, shot.view)].slice(0, 2)])(f.placed.map((k) => mainSteps[f.n - 1][k])),
-      })
-    }
-    for (const [at, f] of pendingFrames.entries()) {
-      const ps = mainSteps[f.n - 1]
-      const shot = await shoot(f)
-      // Trois lots au plus : d'abord les pièces que d'autres pièces neuves cachent et qu'on ne verrait pas non
-      // plus de dessus (avec ce qui les porte), puis celles qui se voient, enfin celles que le montage cache sous
-      // cette vue (l'autre flanc, le dos), qui ont leur image sous un autre angle, avec ce qui se pose dessus.
-      const can = f.split && !f.group.some(isHanging)
-      const first = new Set(can ? shot.covered.map((k) => f.group[k]).filter((p) => roofed(p, f.n)) : [])
-      for (let grown = first.size > 0; grown; ) {
-        grown = false
-        for (const p of [...first]) for (const q of f.group) if (!first.has(q) && q.z < p.z && overlaps(p, q)) { first.add(q); grown = true }
-      }
-      const away = new Set(can ? shot.hidden.map((k) => f.group[k]).filter((p) => !first.has(p)) : [])
-      for (let grown = away.size > 0; grown; ) {
-        grown = false
-        for (const p of f.group) if (!first.has(p) && !away.has(p) && [...away].some((q) => q.z < p.z && overlaps(p, q))) { away.add(p); grown = true }
-      }
-      const cuts = [f.group.filter((p) => first.has(p)), f.group.filter((p) => !first.has(p) && !away.has(p)), f.group.filter((p) => away.has(p))].filter((c) => c.length).flatMap((c) => (can ? levels(c).flatMap(zones) : [c]))
-      if (cuts.length > 1) {
-        const before = f.placed.map((k) => ps[k])
-        let wasLoose = f.locks
-        const queue = [...cuts]
-        while (queue.length) {
-          const group = queue.shift()!
-          const part: Frame = { ...f, group, only: group.map((p) => ps.indexOf(p)), placed: before.map((p) => ps.indexOf(p)), loose: isLoose(group, f.n, before), locks: wasLoose }
-          keep(part, await shoot(part))
-          wasLoose = part.loose
-          before.push(...group)
-          // Des pièces laissées libres sont reliées au montage dès l'image suivante : celle qui les touche passe
-          // devant les autres (de préférence celle qui tient déjà au montage), si rien de ce qu'elle double ne la porte.
-          if (part.loose && queue.length > 1) {
-            const free = (k: number) => !queue[k].some((p) => queue.slice(0, k).flat().some((q) => q.z < p.z && overlaps(p, q)))
-            const ties = queue.map((c, k) => k).filter((k) => queue[k].some((p) => group.some((q) => touching.get(p)!.includes(q))) && free(k))
-            const next = ties.find((k) => !isLoose(queue[k], f.n, before)) ?? ties[0]
-            if (next) queue.unshift(...queue.splice(next, 1))
+      const stages = buildStages(model)
+      let at = 0
+      const jobs = stages.map((stage, k) => { const offset = at; at += stage.kind === 'finish' ? stage.steps.filter((ps) => !isAccessory(ps)).length : stage.steps.length; return { stage, offset, k } })
+      // Lots de la page d'assemblage : une forme, ou les pièces posées une à une entre deux assemblages.
+      const joined = jobs.filter((j) => j.stage.kind !== 'join').map((j) => j.stage.source.flat())
+      const joinPage = await open(bare, 'assemblage.html', 1500, 1125, joined)
+      const parts = new Array<{ steps: NoticeStep[]; frames: NoticeFrame[]; adrift: number[] }>(jobs.length)
+      const work = async ({ stage, offset, k }: (typeof jobs)[number]) => {
+        if (stage.kind === 'join' || !stage.model) return
+        // Ce qui est déjà assemblé compte pour une première étape, sans image.
+        const mine = stage.steps.filter((ps) => !isAccessory(ps))
+        const all = stage.before?.length ? [stage.before, ...mine] : mine
+        const own = mine.map((_, i) => all.length - mine.length + 1 + i)
+        if (!own.length) { parts[k] = { steps: [], frames: [], adrift: [] }; return }
+        const page = await open(stage.model, `forme-${k}.html`, 1500, 1125, all)
+        const got = await shootSteps(page, stage.model, all, own, offset - (own[0] - 1), opts, tick)
+        await page.close()
+        if (stage.kind === 'form' && stage.form && got.steps.length) {
+          for (const s of got.steps) {
+            s.form = stage.form.name
+            s.jut = s.jut?.map((t) => t.replace(/du modèle/g, 'de la forme'))
           }
+          got.steps[0].intro = stage.form.flip
+            ? 'Cette forme se monte <b>à l\'envers</b>, tenons vers la table : posez chaque pièce tête en bas, comme sur l\'image.'
+            : offset ? 'Nouvelle forme, <b>à part</b> : laissez de côté ce qui est déjà monté.' : undefined
         }
-      } else keep(f, shot)
-      opts.progress?.(at + 1, pendingFrames.length)
-    }
-    // Des pièces laissées libres que l'image suivante ne touche pas : le monteur ne voit pas à quoi elles servent.
-    const adrift = steps.flatMap((st, k) => (st.loose && frames[k + 1] && !frames[k + 1].placements.some((p) => frames[k].placements.some((q) => touching.get(p)!.includes(q))) ? [k] : []))
-    // Les images d'une même étape portent une lettre : a, b, c…
-    for (const list of [steps, frames]) {
-      const count = new Map<number, number>()
-      for (const s of list) count.set(s.n, (count.get(s.n) ?? 0) + 1)
-      const rank = new Map<number, number>()
-      for (const s of list) {
-        const k = rank.get(s.n) ?? 0
-        rank.set(s.n, k + 1)
-        s.part = count.get(s.n)! > 1 ? 'abcdefghij'[k] : undefined
+        parts[k] = got
       }
-    }
+      // Trois pages à la fois : le rendu est logiciel, chaque page occupe un cœur.
+      const queue = [...jobs]
+      await Promise.all(Array.from({ length: 3 }, async () => { for (let j = queue.shift(); j; j = queue.shift()) await work(j) }))
+      let rank = 0, before = '', turned = false
+      const turnNote = `<b>Retournez « ${esc(jobs[0].stage.form!.name)} »</b> : ses tenons regardent maintenant vers le haut.`
+      const first = jobs[0].stage.form!
+      for (const { stage, offset, k } of jobs) {
+        if (stage.kind === 'join') {
+          const turn = first.flip && !turned ? turnNote : ''
+          turned = true
+          // Une petite forme se pince ; une grande se presse à deux mains, zone par zone.
+          const small = stage.source.length && jobs[k - 1].stage.source.flat().length <= 25
+          if (!opts.onlySteps || opts.onlySteps.includes(offset + 1)) {
+            const shot = (await joinPage.evaluate(`window.__noticeJoin(${rank}, ${steps.at(-1)?.view ?? 0})`)) as { image: string; view: number; top: string }
+            steps.push({
+              n: offset + 1, form: 'Assemblage', image: shot.image, view: shot.view, top: shot.top, turned: false, under: false, lines: [],
+              join: [turn, `Posez <b>« ${esc(stage.form!.name)} »</b> sur ${before}, tenons en face (${stage.studs} tenons).`,
+                small ? '<b>Pincez</b> entre le pouce et l\'index : un doigt dessus, l\'autre juste en face dessous, jusqu\'à ne plus voir de jour.'
+                  : 'Prenez le tout <b>dans les mains</b>, une paume dessus, l\'autre juste en face dessous, et pressez zone par zone jusqu\'à ne plus voir de jour.'].filter(Boolean),
+            })
+            frames.push({ n: offset + 1, view: shot.view, placements: [] })
+          }
+          before = 'ce qui est déjà assemblé'
+          continue
+        }
+        rank++
+        if (rank === 1) before = `« ${esc(first.name)} »`
+        if (parts[k]) {
+          if (stage.kind === 'finish' && first.flip && !turned && parts[k].steps.length) { parts[k].steps[0].intro = turnNote; turned = true }
+          adrift.push(...parts[k].adrift.map((i) => i + steps.length))
+          steps.push(...parts[k].steps); frames.push(...parts[k].frames)
+        }
+      }
+      return { page: await (async () => { await joinPage.close(); return open(bare, 'modele.html', 1500, 1125, [model.placements.filter((p) => !isAccessory([p])), accPlacements].filter((l) => l.length)) })(), last: at }
+    })()
     opts.onFrames?.(frames)
     let accessory: NoticeData['accessory']
     if (accPlacements.length) {
       accessory = {
-        n: mainSteps.length + 1,
+        n: last + 1,
         alone: (await page.evaluate(`window.__noticeShot([35, 22], { accessory: 'seul' })`)) as string,
         attach: (await page.evaluate(`window.__noticeShot([35, -8], { accessory: 'détaché' })`)) as string,
         lines: lines(bom({ ...model, placements: accPlacements })),
