@@ -55,7 +55,7 @@ Les briques sont toutes sur des rangs horizontaux : couper le modèle entre deux
 
 Personne ne lit de consigne dans une notice : le montage doit donc supporter un appui au milieu de chaque pièce, là où le doigt tombe. Trois changements y mènent.
 
-1. **L'ordre** (`repare.py`, puis `images.py`) : une pièce qui ferait levier attend que ses voisines la calent, ou arrive avec celle qui la coiffe. L'ordre est écrit dans le fichier des pièces (huitième colonne) et la notice le suit. Une pièce tenue par un seul tenon est coiffée dans l'étape même ou la suivante, sauf deux qui attendent deux et trois étapes. À la fin de chaque étape, tout ce qui est posé tient d'un seul morceau (la forme C en compte deux pendant quelques étapes, posés à plat sur la table).
+1. **L'ordre** (`repare.py`, puis `images.py`) : une pièce qui ferait levier attend que ses voisines la calent, ou arrive avec celle qui la coiffe. L'ordre est écrit dans le fichier des pièces (huitième colonne) et la notice le suit. Une pièce tenue par un seul tenon est coiffée dans l'étape même ou la suivante, sauf trois qui attendent deux ou trois étapes. À la fin de chaque étape, tout ce qui est posé tient d'un seul morceau (la forme C en compte deux pendant quelques étapes, posés à plat sur la table).
 2. **L'agencement** (`opt_ordre.py`) : mêmes pièces, déplacées là où l'ordre seul ne suffisait pas.
 3. **La forme F** se monte à l'envers, comme la forme A.
 
