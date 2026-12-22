@@ -631,7 +631,8 @@ function noticeFade(fresh) {
 }
 /**
  * Les pièces `fresh` vues de dessus, de près : la vue qui dit sur quels tenons elles se posent, au tenon près.
- * `back` : le modèle est montré de dos, le dos reste en bas de l'image. Null si le montage en cache une.
+ * `back` : le modèle est montré de dos, le dos reste en bas de l'image. Null si le montage les cache toutes (une pièce cachée y a son
+ * contour en pointillé).
  */
 function noticeTop(fresh, back, slopes = [], ranks = []) {
   const box = new THREE.Box3()
@@ -644,7 +645,7 @@ function noticeTop(fresh, back, slopes = [], ranks = []) {
   const lens = (f) => { camera.fov = f; camera.updateProjectionMatrix() }
   lens(4)
   const seen = noticeMask(fresh, view)
-  if (seen.share.some((share) => share < 0.5)) { lens(fov); return null }
+  if (seen.share.every((share) => share < 0.5)) { lens(fov); return null }
   const restore = noticeFade(fresh)
   noticeLook(view)
   const px = noticePixels()
@@ -709,6 +710,9 @@ function noticeTop(fresh, back, slopes = [], ranks = []) {
   const size = box.getSize(new THREE.Vector3())
   const side = Math.max(x1 - x0, y1 - y0) / Math.max(size.x, size.z, 20) * 56
   const r = { x0: Math.max(0, Math.floor(x0 - side)), y0: Math.max(0, Math.floor(y0 - side)), x1: Math.min(px.width - 1, Math.ceil(x1 + side)), y1: Math.min(px.height - 1, Math.ceil(y1 + side)) }
+  // Pas de vide autour : le cadre s'arrête au bord du montage.
+  const full = noticeBounds(px)
+  if (full) { const m = side * 0.12; r.x0 = Math.max(r.x0, Math.floor(full.x0 - m)); r.y0 = Math.max(r.y0, Math.floor(full.y0 - m)); r.x1 = Math.min(r.x1, Math.ceil(full.x1 + m)); r.y1 = Math.min(r.y1, Math.ceil(full.y1 + m)) }
   const out = document.createElement('canvas')
   const scale = Math.min(1, 660 / (r.x1 - r.x0 + 1))
   out.width = Math.round((r.x1 - r.x0 + 1) * scale)
@@ -756,7 +760,7 @@ function noticeBlock(parts, view) {
   const thin = parts.every((p) => p.box.max.y - p.box.min.y < 16)
   let lift = 0
   const lifts = floors.map((y, k) => {
-    if (k) lift += parts.filter((p) => Math.round(p.box.min.y) === floors[k - 1]).every((p) => p.box.max.y - p.box.min.y < 16) && (thin || parts.length > 5) ? 9 : 34
+    if (k) lift += parts.filter((p) => Math.round(p.box.min.y) === floors[k - 1]).every((p) => p.box.max.y - p.box.min.y < 16) && (thin || parts.length > 5) ? 9 : 44
     return lift
   })
   const box = new THREE.Box3()
@@ -889,6 +893,9 @@ window.__noticeStep = (n, opts = {}) => {
   const inset = zoomed ? noticeInset(fresh, whole, NOTICE_VIEWS[best]) : null
   // Une pièce qu'on devine à peine sous la vue choisie : une petite image de l'angle qui la montre.
   const faint = fresh.flatMap((p, k) => (main[k] < 0.3 && !inPile(p) && !tucked.has(k) ? [k] : []))
+  const blind = faint.slice()
+  // Dans un petit bloc aussi : l'encadré dit comment il s'assemble, pas toujours où va la pièce du dessous.
+  for (const k of tucked) if (main[k] < 0.2 && !inPile(fresh[k])) faint.push(k)
   let alt = null
   if (faint.length && opts.top) {
     noticeZoom(faint.map((k) => fresh[k]), whole)
@@ -912,7 +919,7 @@ window.__noticeStep = (n, opts = {}) => {
   }
   const top = opts.top ? noticeTop(fresh, best === 2 || best === 3, (opts.slopes ?? []).flatMap((s) => (fresh.includes(all[s.k]) ? [{ p: all[s.k], d: s.d, u: s.u }] : [])), (opts.ranks ?? []).flatMap((s) => (fresh.includes(all[s.k]) ? [{ p: all[s.k], n: s.n }] : []))) : null
   const blocks = (opts.blocks ?? []).map((b) => noticeBlock(b.map((k) => all[k]), NOTICE_VIEWS[best]))
-  return { image, inset, top, alt, blocks, view: best, turned, hidden, covered, blind: alt ? [] : faint }
+  return { image, inset, top, alt, blocks, view: best, turned, hidden, covered, blind: alt ? [] : blind }
 }
 /**
  * Assemblage : les lots 1 à k-1 déjà réunis (estompés), le lot k soulevé juste au-dessus de sa place. JPEG et vue.

@@ -429,12 +429,13 @@ export function noticeHtml(d: NoticeData): string {
   .blocks { position: relative; margin-top: 2.5mm; display: grid; gap: 1.5mm; }
   .blocks.many { grid-template-columns: 1fr 1fr; }
   .block { border: 0.5mm solid #c8102e; border-radius: 2.5mm; background: #fff; padding: 1.5mm; display: grid; align-items: center; }
-  .block img { display: block; margin: 0 auto; max-width: 100%; max-height: 30mm; object-fit: contain; }
+  .block img { display: block; margin: 0 auto; max-width: 100%; max-height: 42mm; object-fit: contain; }
   .blocks .into { position: absolute; right: -5.5mm; top: calc(50% - 4mm); width: 8mm; height: 8mm; background: #fff; border-radius: 4mm; color: #c8102e; }
   .step.dense .head { flex-wrap: nowrap; gap: 1.6mm; }
   .step.dense .head .ico { width: 7.5mm; height: 7.5mm; }
-  .step.dense .block img { max-height: 22mm; }
-  .step.denser .block img { max-height: 17mm; }
+  .step.dense .block img { max-height: 32mm; }
+  .step.denser .block img { max-height: 22mm; }
+  .step.densest .block img { max-height: 17mm; }
   .piles { display: flex; flex-wrap: wrap; gap: 2mm 4mm; margin-top: 2mm; }
   .pile { display: flex; align-items: center; gap: 1mm; }
   .pile div { display: flex; flex-direction: column; gap: 0.6mm; align-items: center; }
@@ -622,7 +623,8 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
   // Niveaux d'un lot posé à plusieurs hauteurs : le rang de chaque pièce dans l'étape et son niveau, 1 le plus bas.
   const tuckedOf = (f: Frame) => blocksOf(f.group, !f.placed.length && f.n === 1).flatMap((b) => b.filter((p) => upperOf(p).some((q) => b.includes(q))))
   const ranksOf = (f: Frame) => {
-    const tucked = tuckedOf(f), group = f.group.filter((p) => !tucked.includes(p))
+    const tucked = tuckedOf(f), boxed = new Set(blocksOf(f.group, !f.placed.length && f.n === 1).flat())
+    const group = f.group.filter((p) => !tucked.includes(p) && !boxed.has(p)) // l'encadré d'un bloc dit déjà son ordre
     const zs = [...new Set(group.map((p) => p.z))].sort((a, b) => a - b)
     return zs.length > 1 && !isFlat(group) && (imposed || !group.some(isHanging)) ? group.map((p) => ({ k: mainSteps[f.n - 1].indexOf(p), n: zs.indexOf(p.z) + 1 })) : []
   }
@@ -685,7 +687,21 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
       for (const p of f.group) if (!first.has(p) && !away.has(p) && [...away].some((q) => q.z < p.z && overlaps(p, q))) { away.add(p); grown = true }
     }
     const cuts = [f.group.filter((p) => first.has(p)), f.group.filter((p) => !first.has(p) && !away.has(p)), f.group.filter((p) => away.has(p))].filter((c) => c.length).flatMap((c) => (can ? levels(c).flatMap(zones) : [c]))
-    const parts = linked(cuts, [...mainSteps.slice(0, f.n - 1).flat(), ...f.placed.map((k) => ps[k])])
+    let parts = linked(cuts, [...mainSteps.slice(0, f.n - 1).flat(), ...f.placed.map((k) => ps[k])])
+    // Un petit bloc et d'autres pièces, à six ou plus : le bloc a son image, le reste la suivante. Deux blocs : un chacun.
+    if (parts.length === 1 && can && f.group.length >= 6) {
+      const blocks = blocksOf(f.group, !f.placed.length && f.n === 1)
+      const split = (seed: Placement[]) => {
+        const own = new Set(seed)
+        for (let grown = own.size > 0; grown; ) {
+          grown = false
+          for (const p of f.group) if (!own.has(p) && [...own].some((q) => p.z < q.z && overlaps(p, q))) { own.add(p); grown = true }
+        }
+        return [f.group.filter((p) => own.has(p)), f.group.filter((p) => !own.has(p))]
+      }
+      const cut = [split(blocks.flat()), ...(blocks.length > 1 ? blocks.map(split) : [])].find(([a, b]) => a.length > 1 && b.length > 1)
+      if (cut) parts = linked(cut, [...mainSteps.slice(0, f.n - 1).flat(), ...f.placed.map((k) => ps[k])])
+    }
     if (parts.length > 1) {
       const before = f.placed.map((k) => ps[k])
       const queue = [...parts]
@@ -872,6 +888,7 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
       const side = s.querySelector('.side'), over = () => side.getBoundingClientRect().bottom > s.getBoundingClientRect().bottom + 1
       if (side && over()) s.classList.add('dense')
       if (side && over()) s.classList.add('denser')
+      if (side && over()) s.classList.add('densest')
       return side && over() ? [Number(s.dataset.frame)] : []
     })`
     const print = await browser.newPage({ viewport: { width: 794, height: 1123 } })
