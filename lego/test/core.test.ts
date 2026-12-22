@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Builder, BuildError, validate, toLDraw, bom, toBrickLinkXml, toPickABrickCsv, toRebrickableCsv } from '../src/index.ts'
 import { loadModel } from '../src/load.ts'
 import { buildSteps, placementLine } from '../src/ldraw/export.ts'
-import { buildStages, stepReport, type StepOptions } from '../src/steps.ts'
+import { FORM_STEPS, buildStages, stepReport, type StepOptions } from '../src/steps.ts'
 import { findPart, footprint, studCells, underCells } from '../src/catalog.ts'
 import type { Model } from '../src/model.ts'
 import { noticeHtml, type NoticeData } from '../src/render/notice.ts'
@@ -298,7 +298,18 @@ test('stepReport : taille des étapes, pièces libres, tenues par un seul tenon,
  * celle qui la tient ; rien ne se pose avant une pièce située plus bas dans sa colonne, ni avec elle
  * sauf une pièce à cheval qui l'amène ; les pièces à étape imposée viennent après toutes les autres.
  */
-function checkSteps(m: Model, opts: StepOptions = {}) {
+function checkSteps(m: Model, opts: StepOptions = {}, table = false) {
+  if (m.forms?.length) {
+    // Par formes : chacune suit les règles pour elle-même ; ensemble, elles posent chaque pièce une fois.
+    const stages = buildStages(m, opts)
+    for (const s of stages) if (s.kind === 'form') checkSteps(s.model!, { ...FORM_STEPS, ...opts }, true)
+    const all = stages.flatMap((s) => s.source.flat())
+    assert.equal(all.length, m.placements.length, 'pièce oubliée ou posée deux fois')
+    assert.equal(new Set(all).size, all.length, 'pièce posée deux fois')
+    const steps = buildSteps(m, opts)
+    assert.deepEqual(steps, stages.flatMap((s) => s.source))
+    return steps
+  }
   const { maxParts = 10, maxKinds = 5, maxGap = 3, maxStack = 3, maxStackParts = 6 } = opts
   const P = m.placements
   const key = (x: number, y: number, z: number) => `${x},${y},${z}`
@@ -340,6 +351,11 @@ function checkSteps(m: Model, opts: StepOptions = {}) {
     const seen = new Set(built.slice(0, 1))
     const todo = [...seen]
     while (todo.length) for (const n of adj[todo.pop()!]) if (at[n] >= 0 && free(n) && !seen.has(n)) { seen.add(n); todo.push(n) }
+    // Une forme se monte à plat : ce qui n'est pas encore relié attend posé sur la table, et le lot est entier à la fin.
+    if (table && s < steps.length - 1) for (const i of built) if (!seen.has(i) && P[i].z === ground) {
+      seen.add(i)
+      for (const near = [i]; near.length;) for (const n of adj[near.pop()!]) if (at[n] >= 0 && !seen.has(n)) { seen.add(n); near.push(n) }
+    }
     // La fondation fait exception : jusqu'à trois pièces au sol, flanc contre flanc, que l'étape 2 relie.
     if (s === 0 && step.length > 1) {
       const ids = step.map((p) => index.get(p)!)

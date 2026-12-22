@@ -386,12 +386,13 @@ function formModel(model: Model, form: Form): { model: Model; source: Map<Placem
   const source = new Map<Placement, Placement>()
   const own = model.placements.filter((p) => p.form === form.id)
   if (!own.length) throw new Error(`forme « ${form.name} » vide`)
+  const top = Math.max(...own.map((p) => p.z + findPart(p.part)!.h))
   const placements = own.map((p) => {
     const { form: _, ...q } = p
     if (form.flip) {
       const part = findPart(p.part)!
       const fp = footprint(part, p.rot)
-      Object.assign(q, { part: p.part + FLIP, y: -p.y - fp.d, z: -p.z - part.h, rot: ((360 - p.rot) % 360) as Placement['rot'] })
+      Object.assign(q, { part: p.part + FLIP, y: -p.y - fp.d, z: top - p.z - part.h, rot: ((360 - p.rot) % 360) as Placement['rot'] })
     }
     source.set(q, p)
     return q
@@ -400,7 +401,7 @@ function formModel(model: Model, form: Form): { model: Model; source: Map<Placem
 }
 
 /** Étapes d'une forme : elle est petite et posée à plat, l'image supporte un lot un peu plus large et plus haut. */
-const FORM_STEPS: StepOptions = { maxKinds: 6, maxGap: 5, maxStackParts: 8 }
+export const FORM_STEPS: StepOptions = { maxKinds: 6, maxGap: 5, maxStackParts: 8 }
 
 /** Le plan de montage d'un modèle à formes : chaque forme, son assemblage, puis ce qui se pose sur le tout. */
 export function buildStages(model: Model, options: StepOptions = {}): Stage[] {
