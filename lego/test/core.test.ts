@@ -357,7 +357,10 @@ function checkSteps(m: Model, opts: StepOptions = {}, table = false) {
       for (const near = [i]; near.length;) for (const n of adj[near.pop()!]) if (at[n] >= 0 && !seen.has(n)) { seen.add(n); near.push(n) }
     }
     // La fondation fait exception : jusqu'à trois pièces au sol, flanc contre flanc, que l'étape 2 relie.
-    if (s === 0 && step.length > 1) {
+    // … ou bien elles s'emboîtent déjà entre elles.
+    const linked = (ids: number[]) => { const seen = new Set([ids[0]]); for (const i of seen) for (const n of adj[i]) if (ids.includes(n)) seen.add(n); return seen.size === ids.length }
+    if (s === 0 && step.length > 1 && linked(step.map((p) => index.get(p)!))) assert.ok(step.length <= 3)
+    else if (s === 0 && step.length > 1) {
       const ids = step.map((p) => index.get(p)!)
       assert.ok(ids.every((i) => P[i].z === ground), 'fondation : des pièces au sol')
       const side = (a: number[], b: number[]) => { const dx = Math.max(a[0] - b[2], b[0] - a[2]), dy = Math.max(a[1] - b[3], b[1] - a[3]); return (dx === 1 && dy <= 0) || (dy === 1 && dx <= 0) }
