@@ -52,6 +52,8 @@ export interface NoticeStep {
   top?: string | null
   /** Petite image d'un autre angle, pour une pièce neuve que l'image montre à peine. */
   alt?: string | null
+  /** Petits blocs à clipser en main avant de les poser : leurs pièces l'une au-dessus de l'autre. */
+  blocks?: string[]
   lines: StepLine[]
   /** Vue retenue (0 devant-droite, 1 devant-gauche, 2 et 3 de dos, 4 et 5 de plus haut) et si elle vient de changer. */
   view: number
@@ -103,6 +105,12 @@ function studLinks(placements: Placement[]): Map<Placement, Placement[]> {
     }
   }
   return links
+}
+
+/** Cases communes à deux pièces vues de dessus. */
+function shared(p: Placement, q: Placement): number {
+  const a = footprint(findPart(p.part)!, p.rot), b = footprint(findPart(q.part)!, q.rot)
+  return Math.max(0, Math.min(p.x + a.w, q.x + b.w) - Math.max(p.x, q.x)) * Math.max(0, Math.min(p.y + a.d, q.y + b.d) - Math.max(p.y, q.y))
 }
 
 /** Au-delà, une étape qui empile ses pièces est montrée couche par couche. */
@@ -290,6 +298,7 @@ const ICON_TURN = icon('<path d="M20 9.5C18.5 7.4 15.5 6 12 6 7 6 3 8.7 3 12s4 6
 const ICON_UNDER = icon('<path d="M3 5h18"/><path d="M12 21V9m-5 5 5-5 5 5"/>')
 const ICON_UPSIDE = icon('<path d="M3 5h18v9H3z"/><path d="M5.500 14v3h4v-3M14.500 14v3h4v-3"/><path d="M2 20.500h20"/>')
 const ICON_EYE = icon('<path d="M2 12s3.600-6 10-6 10 6 10 6-3.600 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.800"/>')
+const ICON_INTO = icon('<path d="M3 12h17M13 5l7 7-7 7"/>', 'into')
 const ICON_FLIP = icon('<path d="M1 12h3M7 12h3M20 12h3" stroke-width="1.4"/><path d="M12 3.500c5.500 1 5.500 16 0 17"/><path d="M16.500 20.800 12 20.500l1.400-4.300"/>', 'big')
 const ICON_DOWN = icon('<path d="M12 3v17m-7-7 7 7 7-7"/>', 'down')
 const MM_PER_LDU = 0.17 // taille des vignettes : une brique 2×4 fait environ 15 mm
@@ -325,6 +334,7 @@ export function noticeHtml(d: NoticeData): string {
     <div class="side">
       ${head}
       ${s.join ? `<div class="stack">${tile(s.join.top)}${ICON_DOWN}<div>${tile(s.join.base)}</div></div>` : partsBox(s.lines, s.upside)}
+      ${(s.blocks ?? []).length ? `<div class="blocks${s.blocks!.length > 1 ? ' many' : ''}">${s.blocks!.map((b) => `<div class="block"><img src="${b}" alt=""></div>`).join('')}${ICON_INTO}</div>` : ''}
       ${(s.piles ?? []).length ? `<div class="piles">${s.piles!.map((p) => pile(p, s.upside)).join('')}</div>` : ''}
       ${s.inset ? `<img class="where" src="${s.inset}" alt="">` : ''}
     </div>
@@ -416,6 +426,13 @@ export function noticeHtml(d: NoticeData): string {
   .stack div { display: flex; flex-wrap: wrap; gap: 1mm 0; }
   .stack .down { width: 9mm; height: 9mm; }
   .where { display: block; max-width: 32mm; max-height: 22mm; object-fit: contain; margin-top: 2.5mm; }
+  .blocks { position: relative; margin-top: 2.5mm; display: grid; gap: 1.5mm; }
+  .blocks.many { grid-template-columns: 1fr 1fr; }
+  .block { border: 0.5mm solid #c8102e; border-radius: 2.5mm; background: #fff; padding: 1.5mm; display: grid; align-items: center; }
+  .block img { display: block; margin: 0 auto; max-width: 100%; max-height: 30mm; object-fit: contain; }
+  .blocks .into { position: absolute; right: -5.5mm; top: calc(50% - 4mm); width: 8mm; height: 8mm; background: #fff; border-radius: 4mm; color: #c8102e; }
+  .step.dense .block img { max-height: 22mm; }
+  .step.denser .block img { max-height: 17mm; }
   .piles { display: flex; flex-wrap: wrap; gap: 2mm 4mm; margin-top: 2mm; }
   .pile { display: flex; align-items: center; gap: 1mm; }
   .pile div { display: flex; flex-direction: column; gap: 0.6mm; align-items: center; }
@@ -470,7 +487,57 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
   const isHanging = (p: Placement) => hanging.has(`${p.part}|${p.x},${p.y},${p.z}`)
   const touching = studLinks(model.placements)
   const done = new Set<Placement>()
-  type Shot = { image: string; inset: string | null; top: string | null; alt: string | null; view: number; turned: boolean; hidden: number[]; covered: number[]; blind: number[] }
+  type Shot = { image: string; inset: string | null; top: string | null; alt: string | null; view: number; turned: boolean; hidden: number[]; covered: number[]; blind: number[]; blocks: string[] }
+  // Ordre imposé par le modèle : rien n'y est jamais posé libre. Une image ne se coupe donc que si tout tient d'un seul
+  // morceau à la fin de chacune.
+  const imposed = model.placements.every((p) => p.order !== undefined || p.step !== undefined)
+  const oneLump = (ps: Placement[]) => {
+    const here = new Set(ps), seen = new Set(ps.slice(0, 1)), todo = ps.slice(0, 1)
+    while (todo.length) for (const q of touching.get(todo.pop()!)!) if (here.has(q) && !seen.has(q)) { seen.add(q); todo.push(q) }
+    return seen.size === here.size
+  }
+  const linked = (cuts: Placement[][], before: Placement[]): Placement[][] => {
+    if (!imposed) return cuts
+    const out: Placement[][] = []
+    const placed = [...before]
+    let held: Placement[] = []
+    for (const cut of cuts) {
+      held = [...held, ...cut]
+      if (!oneLump([...placed, ...held])) continue
+      out.push(held); placed.push(...held); held = []
+    }
+    if (held.length) out.push([...(out.pop() ?? []), ...held])
+    return out
+  }
+  const lowerOf = (p: Placement) => touching.get(p)!.filter((q) => q.z < p.z)
+  const upperOf = (p: Placement) => touching.get(p)!.filter((q) => q.z > p.z)
+  /**
+   * Les petits blocs d'une image : une pièce qui n'a rien dessous ne tient que par celle qui la coiffe. On les clipse
+   * l'une à l'autre en main, avec ce qui les accompagne, puis on pose le tout d'un geste.
+   */
+  const blocksOf = (group: Placement[], first: boolean): Placement[][] => {
+    if (!imposed || first) return []
+    const here = new Set(group), bare = new Set(group.filter((p) => !lowerOf(p).length))
+    const blocks: Set<Placement>[] = []
+    for (const start of bare) {
+      if (blocks.some((b) => b.has(start))) continue
+      const b = new Set([start])
+      for (let grown = true; grown; ) {
+        grown = false
+        for (const p of [...b]) {
+          for (const q of upperOf(p)) if (here.has(q) && !b.has(q) && lowerOf(q).every((x) => b.has(x) || bare.has(x))) { b.add(q); grown = true }
+          for (const q of lowerOf(p)) if (bare.has(q) && !b.has(q)) { b.add(q); grown = true }
+        }
+      }
+      // La pièce qui relie le bloc au montage : celle qui le tient par le plus de tenons.
+      const ties = [...new Set([...b].flatMap(upperOf))].filter((q) => here.has(q) && !b.has(q))
+      const grip = (q: Placement) => [...b].filter((p) => touching.get(p)!.includes(q)).reduce((n, p) => n + shared(p, q), 0)
+      if (ties.length) b.add(ties.reduce((a, q) => (grip(q) > grip(a) ? q : a)))
+      for (const other of blocks.filter((o) => [...o].some((p) => b.has(p)))) { for (const p of other) b.add(p); blocks.splice(blocks.indexOf(other), 1) }
+      blocks.push(b)
+    }
+    return blocks.map((b) => [...b].sort((a, q) => a.z - q.z)).filter((b) => b.length > 1)
+  }
   for (let n = 1; n <= mainSteps.length; n++) {
     const ps = mainSteps[n - 1]
     // Les étapes d'un autre morceau (les formes déjà assemblées) : montées, sans image.
@@ -481,7 +548,7 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
     // Une image par étape tant que le lot reste petit. Une grosse étape qui empile ses pièces est montrée
     // couche par couche : d'abord ce qui se pose sur le montage, puis ce qui se pose sur ces pièces-là. Les
     // pièces qui se clipsent par-dessous viennent à la fin, une fois posée celle qui les tient.
-    const rest = ps.filter((p) => !isHanging(p))
+    const rest = imposed ? ps : ps.filter((p) => !isHanging(p))
     const depth = new Map<Placement, number>()
     const layerOf = (p: Placement): number => {
       // Une plate en pile sur une autre reste avec elle : la pile se lit d'un coup, de bas en haut.
@@ -497,10 +564,10 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
       else list.push(layer)
       return list
     }, []) : [rest]
-    const clipped = ps.filter(isHanging)
+    const clipped = imposed ? [] : ps.filter(isHanging)
     if (clipped.length && sameOrder) groups.push(clipped)
     else if (clipped.length) groups[0].push(...clipped)
-    groups.filter((g) => g.length).forEach((group, k, list) => {
+    linked(groups.filter((g) => g.length), [...done]).forEach((group, k, list) => {
       // Tient au montage : par les tenons, directement ou à travers une autre pièce de l'image.
       const held = group.filter((p) => touching.get(p)!.some((q) => done.has(q)))
       const seen = new Set(held)
@@ -543,9 +610,11 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
     return [{ k: mainSteps[f.n - 1].indexOf(p), d: slopeSide(p), u: leansUnder(p) }]
   })
   // Niveaux d'un lot posé à plusieurs hauteurs : le rang de chaque pièce dans l'étape et son niveau, 1 le plus bas.
+  const tuckedOf = (f: Frame) => blocksOf(f.group, !f.placed.length && f.n === 1).flatMap((b) => b.filter((p) => upperOf(p).some((q) => b.includes(q))))
   const ranksOf = (f: Frame) => {
-    const zs = [...new Set(f.group.map((p) => p.z))].sort((a, b) => a - b)
-    return zs.length > 1 && !isFlat(f.group) && !f.group.some(isHanging) ? f.group.map((p) => ({ k: mainSteps[f.n - 1].indexOf(p), n: zs.indexOf(p.z) + 1 })) : []
+    const tucked = tuckedOf(f), group = f.group.filter((p) => !tucked.includes(p))
+    const zs = [...new Set(group.map((p) => p.z))].sort((a, b) => a - b)
+    return zs.length > 1 && !isFlat(group) && (imposed || !group.some(isHanging)) ? group.map((p) => ({ k: mainSteps[f.n - 1].indexOf(p), n: zs.indexOf(p.z) + 1 })) : []
   }
   // Pièces de l'image posées sur la table sans tenir au reste (d'autres les relieront) : on dessine la table dessous.
   const onTable = (f: Frame): number[] => {
@@ -564,13 +633,14 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
     return lots.length < 2 ? [] : f.group.filter((p) => p.z === ground && !main.includes(p)).map((p) => ps.indexOf(p))
   }
   const shoot = async (f: Frame) =>
-    (await page.evaluate(`window.__noticeStep(${f.n}, ${JSON.stringify({ ...(f.split ? { only: f.only, placed: f.placed } : {}), prev: steps.at(-1)?.view ?? 0, top: true, bias: viewBias(f.group, mid), slopes: slopesOf(f), ranks: ranksOf(f), table: onTable(f) })})`)) as Shot
+    (await page.evaluate(`window.__noticeStep(${f.n}, ${JSON.stringify({ ...(f.split ? { only: f.only, placed: f.placed } : {}), prev: steps.at(-1)?.view ?? 0, top: true, bias: viewBias(f.group, mid), slopes: slopesOf(f), ranks: ranksOf(f), table: onTable(f), blocks: blocksOf(f.group, !f.placed.length && f.n === 1).map((b) => b.map((p) => mainSteps[f.n - 1].indexOf(p))), tucked: tuckedOf(f).map((p) => mainSteps[f.n - 1].indexOf(p)) })})`)) as Shot
   const keep = (f: Frame, shot: Shot) => {
     // Les piles : même emprise, l'une sur l'autre, de bas en haut.
     const sameSpot = (p: Placement, q: Placement) => { const a = footprint(findPart(p.part)!, p.rot), b = footprint(findPart(q.part)!, q.rot); return p.x === q.x && p.y === q.y && a.w === b.w && a.d === b.d }
     const piles = new Map<string, { keys: string[]; times: number }>()
+    const boxed = new Set(blocksOf(f.group, !f.placed.length && f.n === 1).flat()) // déjà détaillées dans leur encadré
     for (const p of f.group) {
-      if (f.group.some((q) => q.z < p.z && sameSpot(p, q))) continue
+      if (boxed.has(p) || f.group.some((q) => q.z < p.z && sameSpot(p, q))) continue
       const keys = f.group.filter((q) => sameSpot(p, q)).sort((a, b) => a.z - b.z).map((q) => lotKey(findPart(q.part)!.id.replace(FLIP, ''), findColor(q.color)!.id))
       if (keys.length < 2) continue
       const known = piles.get(keys.join())
@@ -579,8 +649,8 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
     }
     frames.push({ n: f.n, part: f.part, view: shot.view, placements: f.group })
     steps.push({
-      n: f.n, part: f.part, image: shot.image, inset: shot.inset, top: shot.top, alt: shot.alt, view: shot.view, turned: shot.turned && steps.length > 0, hidden: shot.hidden.length,
-      lines: lines(bom({ ...model, placements: f.group })), under: f.group.every(isHanging), loose: f.loose, piles: [...piles.values()],
+      n: f.n, part: f.part, image: shot.image, inset: shot.inset, top: shot.top, alt: shot.alt, blocks: shot.blocks, view: shot.view, turned: shot.turned && steps.length > 0, hidden: shot.hidden.length,
+      lines: lines(bom({ ...model, placements: f.group })), under: !imposed && f.group.every(isHanging), loose: f.loose, piles: [...piles.values()],
     })
   }
   for (const [at, f] of pendingFrames.entries()) {
@@ -589,7 +659,7 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
     // Trois lots au plus : d'abord les pièces que d'autres pièces neuves cachent et qu'on ne verrait pas non
     // plus de dessus (avec ce qui les porte), puis celles qui se voient, enfin celles que le montage cache sous
     // cette vue (l'autre flanc, le dos), qui ont leur image sous un autre angle, avec ce qui se pose dessus.
-    const can = f.split && !f.group.some(isHanging)
+    const can = f.split && (imposed || !f.group.some(isHanging))
     const first = new Set(can ? shot.covered.map((k) => f.group[k]).filter((p) => roofed(p, f.n)) : [])
     // Une pièce qu'aucun angle ne montre bien parmi les autres passe seule, avant qu'elles la cachent.
     if (can && f.group.length > shot.blind.length) for (const k of shot.blind) first.add(f.group[k])
@@ -605,9 +675,10 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
       for (const p of f.group) if (!first.has(p) && !away.has(p) && [...away].some((q) => q.z < p.z && overlaps(p, q))) { away.add(p); grown = true }
     }
     const cuts = [f.group.filter((p) => first.has(p)), f.group.filter((p) => !first.has(p) && !away.has(p)), f.group.filter((p) => away.has(p))].filter((c) => c.length).flatMap((c) => (can ? levels(c).flatMap(zones) : [c]))
-    if (cuts.length > 1) {
+    const parts = linked(cuts, [...mainSteps.slice(0, f.n - 1).flat(), ...f.placed.map((k) => ps[k])])
+    if (parts.length > 1) {
       const before = f.placed.map((k) => ps[k])
-      const queue = [...cuts]
+      const queue = [...parts]
       while (queue.length) {
         const group = queue.shift()!
         const part: Frame = { ...f, group, only: group.map((p) => ps.indexOf(p)), placed: before.map((p) => ps.indexOf(p)), loose: isLoose(group, f.n, before) }

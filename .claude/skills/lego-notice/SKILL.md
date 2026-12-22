@@ -66,6 +66,8 @@ Les seuls seuils chiffrés qui viennent d'une source sont ceux du BrickLink Desi
 
 `brick notice` ne contient aucune phrase : personne ne lit un texte entre deux images, et aucune notice LEGO ne dit où appuyer. Ce qui n'est pas visible sur l'image n'existe pas pour le monteur. Si une étape demande une précaution (tenir, caler, presser à tel endroit), c'est l'ordre ou l'agencement des pièces qu'il faut changer (`Placement.order`, `lego/scripts/solidite/repare.py`), pas une consigne qu'il faut ajouter. Pour vérifier qu'une notice se lit, la faire monter à l'aveugle : `lego/explorations/outils/essai-notice/LISEZMOI.md`.
 
+**Aucune pièce seule.** À la fin de chaque image, tout ce qui est posé doit tenir d'un seul morceau : une brique debout sur la table à côté du reste tombe, surtout à l'envers sur son tenon. Dans un modèle à ordre imposé (`Placement.order`), une pièce sans rien dessous arrive dans la même étape que celle qui la coiffe ; la notice en fait un petit bloc à clipser en main, dans un encadré rouge (`blocksOf`). `scripts/solidite/prises.py` calcule un tel ordre.
+
 Signes dessinés : bord caché en pointillé et petite vue d'un autre angle pour une pièce masquée ; ronds 1, 2 pour les rangs, « 1+2 » pour une pile ; flèche pleine = pan qui descend, creuse = pan qui déborde dessous ; bout de table bleuté = pièce posée, pas encore clipsée ; à l'assemblage, points rouges = tenons à prendre.
 
 ## Lire le bilan

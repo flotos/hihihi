@@ -337,6 +337,10 @@ function checkSteps(m: Model, opts: StepOptions = {}, table = false) {
   const hangs = (i: number) => free(i) && P[i].z !== ground && lower[i].size === 0
   const name = (i: number) => `${P[i].part} en [${P[i].x},${P[i].y},${P[i].z}]`
 
+  // Ordre écrit dans le modèle : tout tient d'un bloc dès la première étape, et une pile de même emprise compte pour une pièce.
+  const imposed = P.every((p) => p.order !== undefined)
+  const size = (step: Model['placements']) => (imposed ? new Set(step.map((p) => box[index.get(p)!].join())).size : step.length)
+
   const steps = buildSteps(m, opts)
   const index = new Map(P.map((p, i) => [p, i]))
   const at = P.map(() => -1)
@@ -345,21 +349,21 @@ function checkSteps(m: Model, opts: StepOptions = {}, table = false) {
       assert.equal(at[index.get(p)!], -1, `${name(index.get(p)!)} posée deux fois`)
       at[index.get(p)!] = s
     }
-    assert.ok(step.length <= (s ? maxParts : Math.min(3, maxParts)), `étape ${s + 1} : ${step.length} pièces`)
+    assert.ok(size(step) <= (s ? maxParts : imposed ? 5 : Math.min(3, maxParts)), `étape ${s + 1} : ${step.length} pièces`)
     // Le montage reste d'un seul bloc : tout ce qui est posé se tient par les tenons.
     const built = P.flatMap((_, i) => (free(i) && at[i] >= 0 ? [i] : []))
     const seen = new Set(built.slice(0, 1))
     const todo = [...seen]
     while (todo.length) for (const n of adj[todo.pop()!]) if (at[n] >= 0 && free(n) && !seen.has(n)) { seen.add(n); todo.push(n) }
     // Une forme se monte à plat : ce qui n'est pas encore relié attend posé sur la table, et le lot est entier à la fin.
-    if (table && s < steps.length - 1) for (const i of built) if (!seen.has(i) && P[i].z === ground) {
+    if (table && !imposed && s < steps.length - 1) for (const i of built) if (!seen.has(i) && P[i].z === ground) {
       seen.add(i)
       for (const near = [i]; near.length;) for (const n of adj[near.pop()!]) if (at[n] >= 0 && !seen.has(n)) { seen.add(n); near.push(n) }
     }
     // La fondation fait exception : jusqu'à trois pièces au sol, flanc contre flanc, que l'étape 2 relie.
     // … ou bien elles s'emboîtent déjà entre elles.
     const linked = (ids: number[]) => { const seen = new Set([ids[0]]); for (const i of seen) for (const n of adj[i]) if (ids.includes(n)) seen.add(n); return seen.size === ids.length }
-    if (s === 0 && step.length > 1 && linked(step.map((p) => index.get(p)!))) assert.ok(step.length <= 3)
+    if (s === 0 && step.length > 1 && linked(step.map((p) => index.get(p)!))) assert.ok(step.length <= (imposed ? 5 : 3))
     else if (s === 0 && step.length > 1) {
       const ids = step.map((p) => index.get(p)!)
       assert.ok(ids.every((i) => P[i].z === ground), 'fondation : des pièces au sol')
@@ -577,5 +581,27 @@ test('pièce à l\'envers : tenons et creux échangés, demi-tour autour de x da
     // Les tenons de l'une sont les creux de l'autre, à la même place dans l'espace.
     const cells = (list: [number, number][], y: number, m: number) => list.map(([i, j]) => `${p.x + i},${m * (y + j) - (m < 0 ? 1 : 0)}`).sort()
     assert.deepEqual(cells(studCells(up, rot), p.y, 1), cells(underCells(down, q.rot), q.y, -1))
+  }
+})
+
+test('croissant de lune : rien n\'est jamais posé libre pendant le montage', async () => {
+  const m = await loadModel('models/eurasier-lune.model.ts')
+  for (const stage of buildStages(m)) {
+    if (stage.kind !== 'form') continue
+    const pieces = stage.steps.flat()
+    // Qui se clipse sur qui : tenons d'une pièce sous les creux de l'autre.
+    const studs = new Map<string, number>()
+    pieces.forEach((p, i) => { const part = findPart(p.part)!; for (const [a, b] of studCells(part, p.rot)) studs.set(`${p.x + a},${p.y + b},${p.z + part.h}`, i) })
+    const low = pieces.map((p) => new Set(underCells(findPart(p.part)!, p.rot).flatMap(([a, b]) => studs.get(`${p.x + a},${p.y + b},${p.z}`) ?? [])))
+    const at = new Map(stage.steps.flatMap((step, k) => step.map((p) => [p, k] as const)))
+    const step = pieces.map((p) => at.get(p)!)
+    for (let k = 0; k < stage.steps.length; k++) {
+      const here = pieces.flatMap((_, i) => (step[i] <= k ? [i] : []))
+      const seen = new Set(here.slice(0, 1)), todo = here.slice(0, 1)
+      while (todo.length) { const i = todo.pop()!; for (const j of here) if (!seen.has(j) && (low[i].has(j) || low[j].has(i))) { seen.add(j); todo.push(j) } }
+      assert.equal(seen.size, here.length, `${stage.form!.name}, étape ${k + 1} : ${here.length - seen.size} pièce(s) libre(s)`)
+    }
+    // Une pièce sans rien dessous arrive avec celle qui la coiffe, jamais par-dessous une fois l'autre en place.
+    pieces.forEach((p, i) => { if (!low[i].size && step[i] > 0) assert.ok(!pieces.some((_, j) => low[j].has(i) && step[j] < step[i]), `${stage.form!.name} : ${p.part} en ${p.x},${p.y},${p.z} se clipserait par-dessous`) })
   }
 })

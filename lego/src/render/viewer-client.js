@@ -748,6 +748,41 @@ function noticeTop(fresh, back, slopes = [], ranks = []) {
   }
   return out.toDataURL('image/jpeg', 0.8)
 }
+/** Un petit bloc seul, sous l'angle de l'image, ses pièces écartées l'une au-dessus de l'autre. */
+function noticeBlock(parts, view) {
+  const shown = notice.parts.filter((p) => p.group.visible)
+  for (const p of shown) p.group.visible = false
+  const floors = [...new Set(parts.map((p) => Math.round(p.box.min.y)))].sort((a, b) => a - b)
+  const thin = parts.every((p) => p.box.max.y - p.box.min.y < 16)
+  let lift = 0
+  const lifts = floors.map((y, k) => {
+    if (k) lift += parts.filter((p) => Math.round(p.box.min.y) === floors[k - 1]).every((p) => p.box.max.y - p.box.min.y < 16) && (thin || parts.length > 5) ? 9 : 34
+    return lift
+  })
+  const box = new THREE.Box3()
+  const moved = parts.map((p) => { const up = lifts[floors.indexOf(Math.round(p.box.min.y))]; p.group.visible = true; p.group.position.y -= up; box.union(p.box.clone().translate(new THREE.Vector3(0, up, 0))); return [p, up] })
+  model.updateMatrixWorld(true)
+  box.getCenter(center)
+  radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 40)
+  noticeLook(view)
+  const px = noticePixels(), b = noticeBounds(px)
+  // Une petite flèche par emboîtement, du dessous d'une pièce au dessus de celle qui la reçoit.
+  const ctx = notice.pad.getContext('2d')
+  const at = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return [((v.x + 1) / 2) * px.width, ((1 - v.y) / 2) * px.height] }
+  for (const [p, up] of moved) for (const [q, low] of moved) {
+    const gap = p.box.min.y - q.box.max.y
+    if (up - low < 12 || gap < -6 || gap > 1) continue
+    const x = [Math.max(p.box.min.x, q.box.min.x), Math.min(p.box.max.x, q.box.max.x)], z = [Math.max(p.box.min.z, q.box.min.z), Math.min(p.box.max.z, q.box.max.z)]
+    if (x[1] - x[0] < 10 || z[1] - z[0] < 10) continue
+    const cx = (x[0] + x[1]) / 2, cz = (z[0] + z[1]) / 2
+    noticeArrow(ctx, at(cx, p.box.min.y + up + 2, cz), at(cx, q.box.max.y + low - 2, cz), px.width / 130)
+  }
+  const image = noticeCut(b ? noticeGrow(b, px.width, px.height, 0.02) : { x0: 0, y0: 0, x1: px.width - 1, y1: px.height - 1 }, 'image/jpeg', 0.85)
+  for (const [p, up] of moved) { p.group.position.y += up; p.group.visible = false }
+  model.updateMatrixWorld(true)
+  for (const p of shown) p.group.visible = true
+  return image
+}
 /** Un bout de table sous des pièces posées sans être clipsées ; rend de quoi l'enlever. */
 function noticeTable(parts) {
   const mats = parts.map((p) => {
@@ -819,18 +854,20 @@ window.__noticeStep = (n, opts = {}) => {
   const seen = NOTICE_VIEWS.map((v) => noticeMask(fresh, v))
   const score = seen.map((m, i) => m.score * NOTICE_WEIGHTS[i] * (opts.bias?.[i] ?? 1))
   // Une pièce cachée coûte plus qu'un changement de vue : on ne garde que les vues qui en cachent le moins.
-  const lost = seen.map((m) => m.share.filter((share) => share < 0.12).length)
+  const lost = seen.map((m) => m.share.filter((share, k) => share < 0.12 && !(opts.tucked ?? []).some((t) => all[t] === fresh[k])).length)
   const least = Math.min(...lost)
   let best = -1
   for (let i = 0; i < score.length; i++) if (lost[i] === least && (best < 0 || score[i] > score[best])) best = i
   if (lost[N.view] === least && score[N.view] >= 0.75 * score[best]) best = N.view
-  const hidden = seen[best].share.flatMap((share, k) => (share < 0.12 ? [k] : []))
+  // Les pièces rentrées sous une autre de leur petit bloc se lisent dans l'encadré du bloc.
+  const tucked = new Set((opts.tucked ?? []).map((k) => fresh.indexOf(all[k])))
+  const hidden = seen[best].share.flatMap((share, k) => (share < 0.12 && !tucked.has(k) ? [k] : []))
   const turned = best !== N.view
   N.view = best
   // Pièces neuves que d'autres pièces neuves cachent pour l'essentiel : à poser dans une image à part, avant.
   const covered = fresh.length < 2 ? [] : fresh.flatMap((p, k) => {
     const solo = noticeSolo(p, NOTICE_VIEWS[best])
-    return solo && seen[best].among[k] / solo < 0.5 ? [k] : []
+    return solo && !tucked.has(k) && seen[best].among[k] / solo < 0.5 ? [k] : []
   })
   // Part visible de la pièce entière : ce que cachent les autres pièces neuves compte aussi.
   const shows = (m, v, k) => {
@@ -851,7 +888,7 @@ window.__noticeStep = (n, opts = {}) => {
   const image = noticeCut(b ? noticeGrow(b, px.width, px.height, 0.03) : { x0: 0, y0: 0, x1: px.width - 1, y1: px.height - 1 }, 'image/jpeg', 0.8)
   const inset = zoomed ? noticeInset(fresh, whole, NOTICE_VIEWS[best]) : null
   // Une pièce qu'on devine à peine sous la vue choisie : une petite image de l'angle qui la montre.
-  const faint = fresh.flatMap((p, k) => (main[k] < 0.3 && !inPile(p) ? [k] : []))
+  const faint = fresh.flatMap((p, k) => (main[k] < 0.3 && !inPile(p) && !tucked.has(k) ? [k] : []))
   let alt = null
   if (faint.length && opts.top) {
     noticeZoom(faint.map((k) => fresh[k]), whole)
@@ -874,7 +911,8 @@ window.__noticeStep = (n, opts = {}) => {
     }
   }
   const top = opts.top ? noticeTop(fresh, best === 2 || best === 3, (opts.slopes ?? []).flatMap((s) => (fresh.includes(all[s.k]) ? [{ p: all[s.k], d: s.d, u: s.u }] : [])), (opts.ranks ?? []).flatMap((s) => (fresh.includes(all[s.k]) ? [{ p: all[s.k], n: s.n }] : []))) : null
-  return { image, inset, top, alt, view: best, turned, hidden, covered, blind: alt ? [] : faint }
+  const blocks = (opts.blocks ?? []).map((b) => noticeBlock(b.map((k) => all[k]), NOTICE_VIEWS[best]))
+  return { image, inset, top, alt, blocks, view: best, turned, hidden, covered, blind: alt ? [] : faint }
 }
 /**
  * Assemblage : les lots 1 à k-1 déjà réunis (estompés), le lot k soulevé juste au-dessus de sa place. JPEG et vue.
