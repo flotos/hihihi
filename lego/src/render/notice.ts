@@ -542,6 +542,11 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
     const floor = new Map<string, number>()
     for (const p of model.placements) if (p.z >= ground) for (const [a, b] of underCells(findPart(p.part)!, p.rot)) { const k = `${p.x + a},${p.y + b}`; floor.set(k, Math.min(floor.get(k) ?? Infinity, p.z)) }
     const shim = (p: Placement, off: [number, number][]) => (p.z - ground >= 3 && off.some(([a, b]) => floor.get(`${p.x + a},${p.y + b}`) === p.z) ? Math.round((p.z - ground) * 0.32) : 0)
+    // Un débord sans cale possible (le modèle occupe déjà la colonne plus bas) mais creux juste dessous, tenu par deux
+    // tenons au plus : appuyer dessus fait levier, on le soutient du doigt.
+    const filled = new Set<string>()
+    for (const p of model.placements) { const f = footprint(findPart(p.part)!, p.rot); for (let a = 0; a < f.w; a++) for (let b = 0; b < f.d; b++) filled.add(`${p.x + a},${p.y + b},${p.z + findPart(p.part)!.h}`) }
+    const finger = (p: Placement, on: number, off: [number, number][]) => on <= 2 && !shim(p, off) && off.every(([a, b]) => !filled.has(`${p.x + a},${p.y + b},${p.z}`))
     // Pièces de plus d'un tenon qui ne tiennent que par un seul à la pose, et qu'une étape ultérieure vient coiffer :
     // une seule note pour l'image, avec l'étape à partir de laquelle on peut les lâcher.
     const engaged = (p: Placement, n: number, placed: Placement[], group: Placement[]) => underCells(findPart(p.part)!, p.rot)
@@ -571,7 +576,7 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
         : Math.abs(dx) >= Math.abs(dy) ? `dépasse vers la ${(dx > 0) !== back ? 'droite' : 'gauche'} de l'image`
         : `dépasse vers ${dy < 0 ? "l'avant" : 'le dos'} du modèle`
       const twin = group.some((q) => q !== p && q.part === p.part && q.color === p.color)
-      return [`${twin ? 'Une' : 'La'} ${partLabel(part.id, part.family)} ${findColor(p.color)?.name ?? ''} ne tient que par ${on.length} tenon${on.length > 1 ? 's' : ''} : le reste ${side}.${shim(p, off) ? ` Calez dessous : ${shim(p, off)} cm.` : ''}`]
+      return [`${twin ? 'Une' : 'La'} ${partLabel(part.id, part.family)} ${findColor(p.color)?.name ?? ''} ne tient que par ${on.length} tenon${on.length > 1 ? 's' : ''} : le reste ${side}.${shim(p, off) ? ` Calez dessous : ${shim(p, off)} cm.` : finger(p, on.length, off) ? ' Un doigt dessous pendant que vous appuyez.' : ''}`]
     })
     // Pentes d'un lot : leur rang dans l'étape et le sens où elles descendent (pour une pente inversée, le côté
     // qui déborde), pour la flèche de la vue de dessus.
