@@ -593,6 +593,8 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
     const first = new Set(can ? shot.covered.map((k) => f.group[k]).filter((p) => roofed(p, f.n)) : [])
     // Une pièce qu'aucun angle ne montre bien parmi les autres passe seule, avant qu'elles la cachent.
     if (can && f.group.length > shot.blind.length) for (const k of shot.blind) first.add(f.group[k])
+    // Elle emmène ses voisines du même rang : pas d'image pour une seule pièce.
+    if (shot.blind.length && first.size) { const z = Math.max(...[...first].map((p) => p.z)); for (const p of f.group) if (p.z <= z) first.add(p) }
     for (let grown = first.size > 0; grown; ) {
       grown = false
       for (const p of [...first]) for (const q of f.group) if (!first.has(q) && q.z < p.z && overlaps(p, q)) { first.add(q); grown = true }
