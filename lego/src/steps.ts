@@ -400,8 +400,8 @@ function formModel(model: Model, form: Form): { model: Model; source: Map<Placem
   return { model: { name: form.name, placements }, source }
 }
 
-/** Étapes d'une forme : elle est petite et posée à plat, l'image supporte un lot un peu plus large et plus haut. */
-export const FORM_STEPS: StepOptions = { maxKinds: 6, maxGap: 5, maxStackParts: 8 }
+/** Étapes d'une forme : elle est petite et posée à plat, l'image supporte un lot un peu plus large. */
+export const FORM_STEPS: StepOptions = { maxKinds: 6, maxGap: 5 }
 
 /** Le plan de montage d'un modèle à formes : chaque forme, son assemblage, puis ce qui se pose sur le tout. */
 export function buildStages(model: Model, options: StepOptions = {}): Stage[] {

@@ -304,7 +304,7 @@ export function noticeHtml(d: NoticeData): string {
       ${s.loose ? `<p class="note"><b>Pas encore fixé :</b> ${s.table ? 'posez sur la table, à côté du modèle,' : 'mettez en place'} comme sur l'image, l'image suivante relie le tout au modèle.</p>` : ''}
       ${s.base ? '<p class="note"><b>Sur la table :</b> posez ces pièces côte à côte, comme sur l\'image. L\'étape suivante les relie.</p>' : ''}
       ${s.locks ? '<p class="note">Se pose sur les pièces de l\'image précédente.</p>' : s.above ? '<p class="note">Un niveau plus haut : sur les pièces de l\'image précédente.</p>' : ''}
-      ${s.inverted && !s.jut?.length && !s.piles?.length ? '<p class="note">Pente inversée : vue de dessus, sa flèche montre le côté qui déborde.</p>' : ''}
+      ${s.inverted && !s.jut?.length && !s.piles?.length ? '<p class="note">Vue de dessus : la flèche d\'une pente montre le côté qui déborde.</p>' : ''}
       ${s.ranked ? '<p class="note">Vue de dessus : <b>1</b> est le plus bas, à poser d\'abord.</p>' : ''}
       ${(s.piles ?? []).map((pile) => `<p class="note"><b>Empilées au même endroit</b>, de bas en haut${esc(pile)}.</p>`).join('')}
       ${(s.jut ?? []).map((t) => `<p class="note">${esc(t)}</p>`).join('')}
@@ -337,7 +337,7 @@ export function noticeHtml(d: NoticeData): string {
     <li><b>L'image est un gros plan.</b> La vignette à côté du numéro montre le montage entier, avec en rouge l'endroit où l'on travaille. À droite, les mêmes pièces <b>vues de dessus</b> : comptez-y les tenons pour les caler. Une flèche sur une pente va du haut vers le bas du pan incliné ; sur une pente inversée, elle montre le côté qui déborde.</li>
     <li>${ICON_TURN} signale que le modèle est montré sous un autre angle qu'à l'image précédente.</li>
     <li>Le montage reste <b>d'un seul bloc</b> à la fin de chaque étape. Seule exception en cours d'étape, signalée par « Pas encore fixé » : des pièces mises en place à côté ou sur le modèle, que l'image suivante coiffe et fixe.</li>
-    <li>Appuyez franchement. Une pièce qui dépasse se <b>pince</b> entre deux doigts, l'un dessus, l'autre dessous.</li>
+    <li><b>Pressez là où les tenons s'emboîtent</b>, jamais sur la partie qui dépasse : elle ferait levier. Une pièce qui dépasse beaucoup se <b>pince</b> entre deux doigts, l'un dessus, l'autre dessous.</li>
     ${d.steps.some((s) => s.under) ? `<li>${ICON_UNDER} signale une pièce qui se clipse par-dessous, sous une pièce déjà posée.</li>` : ''}
     ${d.accessory ? '<li>La dernière étape est un <b>sous-ensemble</b> : on le monte à part, puis on le clipse sous le modèle.</li>' : ''}
     <li>L'inventaire complet des pièces est à la fin du livret${d.secret ? ', après la page du résultat' : ''}.</li>
@@ -432,6 +432,11 @@ export function noticeHtml(d: NoticeData): string {
   .step.dense .parts img { max-width: 11mm; max-height: 6mm; }
   .step.dense .parts span { line-height: 1.05; }
   .step.dense .where { max-height: 15mm; }
+  .step.denser .where { max-height: 11mm; }
+  .step.denser .parts { gap: 0; padding: 0.8mm 2mm; font-size: 8pt; }
+  .step.denser .parts img { max-height: 5mm; }
+  .step.denser .note { margin-top: 0.6mm; font-size: 7pt; }
+  .step.denser .form { margin-bottom: 0.8mm; font-size: 8pt; }
   .step.dense .note { margin-top: 0.9mm; font-size: 7.5pt; line-height: 1.15; }
   .note.view { color: #5b6876; font-size: 7.5pt; }
   .top small { display: block; text-align: center; font-size: 7pt; color: #5b6876; margin-top: 0.6mm; }
@@ -476,11 +481,19 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
     const rest = ps.filter((p) => !isHanging(p))
     const depth = new Map<Placement, number>()
     const layerOf = (p: Placement): number => {
-      if (!depth.has(p)) depth.set(p, 1 + Math.max(0, ...rest.filter((q) => q.z < p.z && overlaps(p, q)).map(layerOf)))
+      // Une plate en pile sur une autre reste avec elle : la pile se lit d'un coup, de bas en haut.
+      const base = findPart(p.part)!.h === 1 ? pileUnder(p, rest.filter((q) => findPart(q.part)!.h === 1)) : undefined
+      if (!depth.has(p)) depth.set(p, base ? layerOf(base) : 1 + Math.max(0, ...rest.filter((q) => q.z < p.z && overlaps(p, q)).map(layerOf)))
       return depth.get(p)!
     }
     const tall = Math.max(0, ...rest.map(layerOf))
-    const groups = sameOrder && tall > 1 && rest.length > MAX_STACKED && !isFlat(rest) ? Array.from({ length: tall }, (_, k) => rest.filter((p) => layerOf(p) === k + 1)) : [rest]
+    const groups = sameOrder && tall > 1 && rest.length > MAX_STACKED && !isFlat(rest) ? Array.from({ length: tall }, (_, k) => rest.filter((p) => layerOf(p) === k + 1)).reduce<Placement[][]>((list, layer) => {
+      // Deux couches qui tiennent dans une image n'en font qu'une.
+      const both = [...(list.at(-1) ?? []), ...layer]
+      if (list.length && both.length <= (isFlat(both) ? MAX_FLAT : MAX_STACKED)) list[list.length - 1] = both
+      else list.push(layer)
+      return list
+    }, []) : [rest]
     const clipped = ps.filter(isHanging)
     if (clipped.length && sameOrder) groups.push(clipped)
     else if (clipped.length) groups[0].push(...clipped)
@@ -549,7 +562,7 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
     const cells = underCells(part, p.rot)
     const on = cells.filter(([a, b]) => { const q = studAt.get(`${p.x + a},${p.y + b},${p.z}`); return q && ((stepOf.get(q) ?? Infinity) < n || placed.includes(q) || group.includes(q)) })
     const off = cells.filter((c) => !on.includes(c))
-    if (!on.length || off.length < 2 || on.length >= off.length || isFrail(p, n, placed, group)) return []
+    if (!on.length || on.length > 2 || off.length < 2 || on.length >= off.length || isFrail(p, n, placed, group)) return []
     const mean = (list: [number, number][], k: 0 | 1) => list.reduce((sum, c) => sum + c[k], 0) / list.length
     const dx = mean(off, 0) - mean(on, 0), dy = mean(off, 1) - mean(on, 1)
     const back = view === 2 || view === 3
@@ -795,6 +808,7 @@ small ? '<b>Une main dessous</b>, juste en face ; de l\'autre, pressez la base d
     const fit = `[...document.querySelectorAll('section.step[data-frame]')].flatMap((s) => {
       const side = s.querySelector('.side'), over = () => side.getBoundingClientRect().bottom > s.getBoundingClientRect().bottom + 1
       if (side && over()) s.classList.add('dense')
+      if (side && over()) s.classList.add('denser')
       return side && over() ? [Number(s.dataset.frame)] : []
     })`
     const print = await browser.newPage({ viewport: { width: 794, height: 1123 } })

@@ -45,6 +45,19 @@ Ces valeurs supposent une secousse d'une fois le poids ; elles servent à compar
 
 Les briques sont toutes sur des rangs horizontaux : couper le modèle entre deux rangs ne change rien au modèle fini. Il se monte donc en huit formes, chacune à plat sur la table, puis clipsées. La coque (les sept premiers rangs) s'évase vers le haut : montée à l'envers, elle ne surplombe plus rien. `ordre.py` simule chaque appui dans l'ordre des étapes ; `joints.py` simule la réunion des formes, pressées entre deux mains face à face.
 
+| | d'un seul tenant | par formes |
+|---|---|---|
+| Cales demandées | oui | aucune |
+| Poses qui tirent ailleurs plus d'un tenon, appui au milieu de la pièce | 94 | 23 |
+| Pire pose, même appui | 5,1 | 3,2 |
+| Poses à plus d'un tenon, appui au-dessus des tenons engagés | non mesuré | 18 |
+| Pire pose, même appui | non mesuré | 1,9 |
+| Pire effort en clipsant une forme sur les autres | sans objet | 1,2 |
+
+La notice demande donc de presser là où les tenons s'emboîtent. Pendant le montage d'une forme, le plus gros morceau pendu à un seul tenon pèse 0,9 g. Quinze pièces étroites du bord ne tiennent encore que par un tenon à la pose ; la notice dit quelle étape les fixe.
+
+L'agencement des pièces, lui, n'a pas changé. Plusieurs recherches (`opt_formes.py`) ont trouvé des variantes à 20 poses au lieu de 23, mais où trois à huit briques ne sont plus tenues que par le dessus : écartées. Une fois assemblé, le modèle a donc la même solidité qu'avant ; c'est le montage qui change. Les quatre petites formes tiennent au reste par 6 à 9 tenons et restent le point faible du modèle fini.
+
 ## Méthode
 
 1. Chaque cellule visible garde sa couleur ; les cellules cachées sont libres, et les vides se déplacent.
