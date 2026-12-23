@@ -130,6 +130,8 @@ Des agents qui ne savent rien du modèle ont reposé les pièces, image par imag
 | 2 | 47 (étapes mal notées ou modifiées, 5 autres lecteurs) | 0, au premier coup | table dessinée sous les pièces posées sans être clipsées, « 1+2 » au lieu de « 1-2 » (lu comme une taille), forme soulevée cernée de rouge, seconde vue aussi pour 9, 19 et 29 |
 | 3 | 43 (toutes les sortes d'images à petit bloc, 5 autres lecteurs) | 0, au premier coup ; clarté 2 pour 16 et 32, 3 pour une douzaine | encadrés de blocs plus grands et pièces plus écartées, vue de dessus sur toutes les images et cadrée sur le montage, seconde vue aussi pour une pièce cachée dans un bloc, images de six pièces ou plus mêlant un bloc et d'autres pièces coupées en deux |
 | 4 | 18 (les images à petit bloc les moins claires, retouchées, 2 autres lecteurs) | 0, au premier coup ; clarté 3 pour 8a, 10, 11, 63 et 77 | rien : couper 63 ou 77 laisserait des pièces libres |
+| 5 | 28 (étapes réordonnées et images les moins claires, 2 autres lecteurs) | 0, au premier coup ; clarté 3 pour 23a et 63 | une 2×6 tenue par un seul tenon, d'où la recherche des blocs qui pivotent ; ronds et flèches de la vue de dessus séparés, forme soulevée sans voisine foncée |
+| 6 | 14 (images changées après le tour 5, 1 autre lecteur) | 0, au premier coup ; clarté 3 pour 63 | rien : les autres ordres essayés pour 63 chargent l'étape d'après |
 
 Au premier tour, huit autres poses ont été comptées fausses par un défaut du banc d'essai (rotation équivalente ou hauteur de départ), pas par la notice. Au second, cinq images gardaient une clarté de 3 sur 5 : 9, 12b, 29, 31a et 61. Les retouches de la dernière colonne du tour 2 ont été vérifiées à l'œil, sans troisième tour.
 
