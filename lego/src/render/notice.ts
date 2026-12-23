@@ -688,9 +688,9 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
     }
     const cuts = [f.group.filter((p) => first.has(p)), f.group.filter((p) => !first.has(p) && !away.has(p)), f.group.filter((p) => away.has(p))].filter((c) => c.length).flatMap((c) => (can ? levels(c).flatMap(zones) : [c]))
     let parts = linked(cuts, [...mainSteps.slice(0, f.n - 1).flat(), ...f.placed.map((k) => ps[k])])
-    // Un petit bloc et d'autres pièces, à six ou plus : le bloc a son image, le reste la suivante. Deux blocs : un chacun.
-    if (parts.length === 1 && can && f.group.length >= 6) {
-      const blocks = blocksOf(f.group, !f.placed.length && f.n === 1)
+    // Un petit bloc et d'autres pièces, à six ou plus : le bloc a son image, le reste la suivante. Deux blocs : un chacun, dès cinq pièces.
+    const blocks = parts.length === 1 && can && f.group.length >= 5 ? blocksOf(f.group, !f.placed.length && f.n === 1) : []
+    if (blocks.length > 1 || (blocks.length && f.group.length >= 6)) {
       const split = (seed: Placement[]) => {
         const own = new Set(seed)
         for (let grown = own.size > 0; grown; ) {

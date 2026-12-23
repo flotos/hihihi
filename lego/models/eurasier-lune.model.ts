@@ -793,7 +793,7 @@ if (FORME.size) {
   const form = (id: number, letter: string) => ({ id, name: `Forme ${letter}` })
   b.forms([{ ...form(1, 'A'), flip: true }, { id: 9, name: 'Sur la forme A', onto: true }, form(2, 'B'), form(3, 'C'), form(4, 'D'),
     // Le plus fragile en dernier : rien ne vient plus s'appuyer à côté.
-    form(5, 'E'), { ...form(6, 'F'), flip: true }, form(7, 'G'), form(8, 'H')],
+    form(5, 'E'), form(6, 'F'), form(7, 'G'), form(8, 'H')],
     (p) => {
       if (p.z < 0) return undefined
       p.order = ORDRE.get(`${p.x},${p.y},${p.z}`)

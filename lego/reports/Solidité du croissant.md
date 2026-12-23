@@ -57,7 +57,7 @@ Personne ne lit de consigne dans une notice : le montage doit donc supporter un 
 
 1. **L'ordre** (`repare.py`, puis `images.py`) : une pièce qui ferait levier attend que ses voisines la calent, ou arrive avec celle qui la coiffe. L'ordre est écrit dans le fichier des pièces (huitième colonne) et la notice le suit. Une pièce tenue par un seul tenon est coiffée dans l'étape même ou la suivante, sauf trois qui attendent deux ou trois étapes.
 2. **L'agencement** (`opt_ordre.py`) : mêmes pièces, déplacées là où l'ordre seul ne suffisait pas.
-3. **La forme F** se monte à l'envers, comme la forme A.
+3. **La forme F** se montait à l'envers, comme la forme A ; elle est revenue à l'endroit (voir « Contre-vérification »).
 
 En contrepartie, huit briques de la coque (une 2×6, trois 1×3, deux 1×2, deux 1×1) ne reposent sur rien une fois la forme retournée : elles pendent aux pièces du dessus, chacune par tous ses tenons sauf un pour la 2×6. Le poids d'une telle brique est très loin de ce que ses tenons retiennent. Les quatre petites formes tiennent au reste par 6 à 9 tenons et restent le point faible du modèle fini.
 
@@ -71,6 +71,29 @@ Retour sur la version précédente : à l'étape 4a, une 1×1 restait debout sur
 - une pièce qui n'a rien dessous arrive clipsée à celle qui la coiffe : on monte ce petit bloc en main, puis on le pose d'un geste. Plus rien ne se clipse par-dessous.
 
 Le motif du flanc arrière (dix-huit petites plaques et une tuile) aurait fait un bloc de treize pièces pendu à un tenon sous la forme C. Il se monte maintenant sur la forme A, de bas en haut, avant que la forme C vienne le coiffer. Les autres petits blocs comptent rarement plus de six pièces (une pile de plates de même emprise compte pour une). La notice le montre dans un encadré rouge, pièces écartées, une flèche par emboîtement. L'agencement n'a pas changé, seulement l'ordre et la forme où se montent ces dix-neuf pièces.
+
+### Contre-vérification
+
+Un second calcul, écrit à part, a rejugé chaque pose et chaque état intermédiaire. Les pièces sont des solides rigides ; chaque tenon retient au plus 0,98 N (environ 100 g, une hypothèse : LEGO ne publie pas ce chiffre) et l'appui vaut 1 N par tenon, 4 N au plus, au milieu de la pièce. La forme est posée sur la table, qui ne retient rien : si elle bascule, on la tient à deux doigts, visés au milieu à 6 mm près. On cherche aussi l'effort quand on soulève la forme inachevée par son milieu et qu'on la tourne dans tous les sens. Une valeur au-dessus de 1 veut dire que quelque chose se décroche.
+
+| | avant | maintenant |
+|---|---|---|
+| Pire pose, forme A (étape 19) | 0,97 | 0,97 |
+| Pire pose, forme B (la 2×3 en porte-à-faux) | 5,9 | 0,14 |
+| Pire pose, forme E | 2,9 | 0,31 |
+| Pire pose, forme F | 5,2 | 0,01 |
+| Pire pose, formes C, D, G et H | 0,31 | 0,31 |
+| Soulever la forme A avant l'étape 17 | 2,4 | 0,74 |
+| Soulever une autre forme inachevée | 0,86 | 0,86 |
+
+Quatre changements d'ordre y suffisent, sans déplacer une pièce dans le modèle fini :
+
+- forme A : une 2×3 grise arrive à l'étape 10 au lieu de 18 et relie les deux moitiés, et deux images sont échangées ;
+- forme B : la 2×3 du bord attend que la forme soit assez lourde pour ne plus basculer (étape 53 au lieu de 48) ;
+- forme E : dans chaque rang, la pièce en surplomb arrive après la pente qui la bloque ;
+- forme F : montée à l'endroit, plus rien à retourner.
+
+La première simulation de prise ne serrait que la pièce la plus proche du centre ; elle condamnait à tort toute la forme E. La prise à deux doigts la juge moins sévèrement, mais l'ancien ordre dépassait encore 1 pour une des trois visées. L'ancien calcul (`ordre.py`), qui appuie la forme sur sa base sans la laisser basculer, donne encore jusqu'à 1,4 au bout de la patte E : c'est toujours l'endroit le plus délicat.
 
 ## Méthode
 
