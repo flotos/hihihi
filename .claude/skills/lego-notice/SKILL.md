@@ -68,7 +68,7 @@ Les seuls seuils chiffrés qui viennent d'une source sont ceux du BrickLink Desi
 
 **Aucune pièce seule.** À la fin de chaque image, tout ce qui est posé doit tenir d'un seul morceau : une brique debout sur la table à côté du reste tombe, surtout à l'envers sur son tenon. Dans un modèle à ordre imposé (`Placement.order`), une pièce sans rien dessous arrive dans la même étape que celle qui la coiffe ; la notice en fait un petit bloc à clipser en main, dans un encadré rouge (`blocksOf`). `scripts/solidite/prises.py` calcule un tel ordre.
 
-**Ce qui dépasse attend.** Une pièce posée en porte-à-faux fait basculer la forme ou décroche ce qui la porte : la poser après la pièce qui bloque son support par-dessus, ou quand la forme est assez lourde. Une image à cinq pièces ou plus ne montre jamais deux petits blocs : chacun a la sienne.
+**Ce qui dépasse attend.** Une pièce posée en porte-à-faux fait basculer la forme ou décroche ce qui la porte : la poser après la pièce qui bloque son support par-dessus, ou quand la forme est assez lourde. Un bloc relié par un seul tenon pivote si aucune voisine ne le cale des deux côtés : poser la pièce qui le relie dans la même image. Une image à cinq pièces ou plus ne montre jamais deux petits blocs : chacun a la sienne.
 
 Signes dessinés : bord caché en pointillé et petite vue d'un autre angle pour une pièce masquée ; ronds 1, 2 pour les rangs, « 1+2 » pour une pile ; flèche pleine = pan qui descend, creuse = pan qui déborde dessous ; bout de table bleuté = pièce posée, pas encore clipsée ; à l'assemblage, points rouges = tenons à prendre.
 

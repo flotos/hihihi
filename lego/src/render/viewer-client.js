@@ -602,9 +602,9 @@ function noticeSolo(p, view) {
 /**
  * Estompe tout ce qui est déjà monté : les pièces neuves gardent leur vraie couleur et se détachent, même
  * posées sur des pièces de la même teinte. Les pièces qui touchent les neuves le sont moins et gardent leurs
- * arêtes : ce sont les repères qui servent à compter les tenons. Rend de quoi tout remettre en l'état.
+ * arêtes : ce sont les repères qui servent à compter les tenons (sauf `near` faux : forme en l'air). Rend de quoi tout remettre en l'état.
  */
-function noticeFade(fresh) {
+function noticeFade(fresh, near = true) {
   const keep = new Set(fresh)
   const reach = fresh.map((p) => p.box.clone().expandByVector(new THREE.Vector3(22, 10, 22)))
   const saved = []
@@ -620,7 +620,7 @@ function noticeFade(fresh) {
   }
   for (const p of notice.parts) {
     if (!p.group.visible || keep.has(p)) continue
-    const to = pale(reach.some((b) => b.intersectsBox(p.box)))
+    const to = pale(near && reach.some((b) => b.intersectsBox(p.box)))
     p.group.traverse((o) => {
       if (!o.material) return
       saved.push([o, o.material])
@@ -651,12 +651,24 @@ function noticeTop(fresh, back, slopes = [], ranks = []) {
   const px = noticePixels()
   restore()
   // Une flèche par pente, du haut vers le bas du pan : vue de dessus, une pente n'est qu'un rectangle.
+  const middle = (p) => { // milieu de ce qu'on voit d'une pièce
+    const L = Math.min(fresh.indexOf(p), notice.tints.length - 1) + 1
+    let sx = 0, sy = 0, count = 0
+    for (let i = 0; i < seen.label.length; i++) if (seen.label[i] === L) { sx += i % px.width; sy += (i - (i % px.width)) / px.width; count++ }
+    return count ? [sx / count, sy / count] : null
+  }
   const arrows = slopes.map(({ p, d, u }) => {
     const c = p.box.getCenter(new THREE.Vector3())
     const top = p.box.max.y
-    const at = (t) => {
-      const v = new THREE.Vector3(c.x + d[0] * t, top, c.z - d[1] * t).project(camera)
+    const at = (t, s = 0) => {
+      const v = new THREE.Vector3(c.x + d[0] * t + d[1] * s, top, c.z - d[1] * t + d[0] * s).project(camera)
       return [(v.x + 1) / 2 * px.width, (1 - v.y) / 2 * px.height]
+    }
+    // Sur une pente large, le numéro prend une rangée de tenons et la flèche l'autre, au milieu de ce qu'on voit.
+    const seat = ranks.some((s) => s.p === p) && (d[0] ? p.box.max.z - p.box.min.z : p.box.max.x - p.box.min.x) > 36 && middle(p)
+    if (seat) {
+      const o = at(0), by = (q) => [seat[0] + q[0] - o[0], seat[1] + q[1] - o[1]]
+      return [by(at(-10, 10)), by(at(10, 10)), by(at(0, -10)), u]
     }
     // Avec un numéro de niveau sur la pièce, la flèche se décale vers le bas du pan pour lui laisser la place.
     return ranks.some((s) => s.p === p) ? [at(-1), at(15), at(-12), u] : [at(-11), at(11), null, u]
@@ -669,10 +681,8 @@ function noticeTop(fresh, back, slopes = [], ranks = []) {
     if (n < Math.max(...pile)) return []
     const text = pile.length > 1 ? `${Math.min(...pile)}${pile.length > 2 ? '…' : '+'}${n}` : n
     if (sloped) return [[sloped[2][0], sloped[2][1], text]]
-    const L = Math.min(fresh.indexOf(p), notice.tints.length - 1) + 1
-    let sx = 0, sy = 0, count = 0
-    for (let i = 0; i < seen.label.length; i++) if (seen.label[i] === L) { sx += i % px.width; sy += (i - (i % px.width)) / px.width; count++ }
-    return count ? [[sx / count, sy / count, text]] : []
+    const at = middle(p)
+    return at ? [[...at, text]] : []
   })
   // Ce qu'une autre pièce cache d'une pièce neuve : le bord caché, en pointillé, pour qu'on lise sa vraie longueur.
   const dashes = fresh.flatMap((p, k) => {
@@ -760,7 +770,7 @@ function noticeBlock(parts, view) {
   const thin = parts.every((p) => p.box.max.y - p.box.min.y < 16)
   let lift = 0
   const lifts = floors.map((y, k) => {
-    if (k) lift += parts.filter((p) => Math.round(p.box.min.y) === floors[k - 1]).every((p) => p.box.max.y - p.box.min.y < 16) && (thin || parts.length > 5) ? 9 : 44
+    if (k) lift += parts.filter((p) => Math.round(p.box.min.y) === floors[k - 1]).every((p) => p.box.max.y - p.box.min.y < 16) && (thin || parts.length > 5) ? 9 : parts.filter((p) => Math.round(p.box.min.y) === floors[k - 1]).length > 3 ? 90 : 44 // quatre pièces ou plus dessous : on les montre en entier
     return lift
   })
   const box = new THREE.Box3()
@@ -937,7 +947,7 @@ window.__noticeJoin = (k, prev = 0, contacts = [], cells = []) => {
   const views = NOTICE_VIEWS.slice(0, 2).map(([az]) => [az, 16])
   const seen = views.map((v) => noticeMask(fresh, v))
   const view = seen[1 - prev % 2].score > seen[prev % 2].score * 1.15 ? 1 - prev % 2 : prev % 2
-  const restore = noticeFade(fresh)
+  const restore = noticeFade(fresh, false)
   noticeLook(views[view])
   const px = noticePixels()
   restore()

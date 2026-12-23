@@ -85,15 +85,19 @@ Un second calcul, écrit à part, a rejugé chaque pose et chaque état intermé
 | Pire pose, formes C, D, G et H | 0,31 | 0,31 |
 | Soulever la forme A avant l'étape 17 | 2,4 | 0,74 |
 | Soulever une autre forme inachevée | 0,86 | 0,86 |
+| Blocs libres de pivoter sur un seul tenon | 2 | 0 |
 
-Quatre changements d'ordre y suffisent, sans déplacer une pièce dans le modèle fini :
+La dernière ligne vient d'un lecteur d'essai, qui a vu une 2×6 tenue par un tenon. Les deux calculs traitaient un tenon seul comme un lien rigide, alors qu'il laisse la pièce tourner. On cherche donc, à la fin de chaque étape, les blocs reliés au reste par un seul tenon et qu'aucune pièce voisine ne cale dans les deux sens. Il y en avait deux dans la forme A : un bloc de 12 g aux étapes 5 et 6, un de 7 g à l'étape 11. Il reste des blocs à un seul tenon calés par leurs voisines (la forme B jusqu'à l'étape 46, la tête vers les étapes 80 à 87) : ils ne tournent pas, mais ils demandent d'appuyer sans tirer de côté.
+
+Quelques changements d'ordre y suffisent, sans déplacer une pièce dans le modèle fini :
 
 - forme A : une 2×3 grise arrive à l'étape 10 au lieu de 18 et relie les deux moitiés, et deux images sont échangées ;
+- forme A, étapes 4 à 13 : les longues briques qui relient deux blocs arrivent avec eux, et non après ;
 - forme B : la 2×3 du bord attend que la forme soit assez lourde pour ne plus basculer (étape 53 au lieu de 48) ;
 - forme E : dans chaque rang, la pièce en surplomb arrive après la pente qui la bloque ;
 - forme F : montée à l'endroit, plus rien à retourner.
 
-La première simulation de prise ne serrait que la pièce la plus proche du centre ; elle condamnait à tort toute la forme E. La prise à deux doigts la juge moins sévèrement, mais l'ancien ordre dépassait encore 1 pour une des trois visées. L'ancien calcul (`ordre.py`), qui appuie la forme sur sa base sans la laisser basculer, donne encore jusqu'à 1,4 au bout de la patte E : c'est toujours l'endroit le plus délicat.
+La première simulation de prise ne serrait que la pièce la plus proche du centre ; elle condamnait à tort toute la forme E. La prise à deux doigts la juge moins sévèrement, mais l'ancien ordre dépassait encore 1 pour une des trois visées. L'ancien calcul (`ordre.py`), qui appuie la forme sur sa base sans la laisser basculer, donne encore jusqu'à 1,4 au bout de la patte E : c'est toujours l'endroit le plus délicat. Ces calculs de contrôle ont été faits à part, hors de `scripts/solidite`, et rien n'a été essayé avec de vraies briques.
 
 ## Méthode
 
