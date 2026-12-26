@@ -774,7 +774,11 @@ function noticeBlock(parts, view, joints = []) {
   const thin = parts.every((p) => p.box.max.y - p.box.min.y < 16)
   let lift = 0
   const lifts = floors.map((y, k) => {
-    if (k) lift += parts.filter((p) => Math.round(p.box.min.y) === floors[k - 1]).every((p) => p.box.max.y - p.box.min.y < 16) && (thin || parts.length > 5) ? 9 : parts.filter((p) => Math.round(p.box.min.y) === floors[k - 1]).length > 3 ? 90 : 52 // quatre pièces ou plus dessous : on les montre en entier
+    if (k) {
+      const below = parts.filter((p) => Math.round(p.box.min.y) === floors[k - 1]), flat = below.every((p) => p.box.max.y - p.box.min.y < 16)
+      // Quatre pièces ou plus dessous : on les montre en entier. Une pile haute se resserre, sinon ses pièces sont minuscules.
+      lift += flat && (thin || parts.length > 5) ? 9 : below.length > 3 ? 90 : floors.length < 3 ? 52 : flat ? 24 : 36
+    }
     return lift
   })
   const ups = parts.map((p) => lifts[floors.indexOf(Math.round(p.box.min.y))])
