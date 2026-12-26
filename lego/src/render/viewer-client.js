@@ -640,7 +640,7 @@ function noticeFade(fresh, near = true) {
  * `back` : le modèle est montré de dos, le dos reste en bas de l'image. Null si le montage les cache toutes (une pièce cachée y a son
  * contour en pointillé).
  */
-function noticeTop(fresh, back, slopes = [], ranks = []) {
+function noticeTop(fresh, back, slopes = []) {
   const box = new THREE.Box3()
   for (const p of fresh) box.union(p.box)
   box.getCenter(center)
@@ -657,12 +657,6 @@ function noticeTop(fresh, back, slopes = [], ranks = []) {
   const px = noticePixels()
   restore()
   // Une flèche par pente, du haut vers le bas du pan : vue de dessus, une pente n'est qu'un rectangle.
-  const middle = (p) => { // milieu de ce qu'on voit d'une pièce
-    const L = Math.min(fresh.indexOf(p), notice.tints.length - 1) + 1
-    let sx = 0, sy = 0, count = 0
-    for (let i = 0; i < seen.label.length; i++) if (seen.label[i] === L) { sx += i % px.width; sy += (i - (i % px.width)) / px.width; count++ }
-    return count ? [sx / count, sy / count] : null
-  }
   const arrows = slopes.map(({ p, d, u }) => {
     const c = p.box.getCenter(new THREE.Vector3())
     const top = p.box.max.y
@@ -670,25 +664,9 @@ function noticeTop(fresh, back, slopes = [], ranks = []) {
       const v = new THREE.Vector3(c.x + d[0] * t + d[1] * s, top, c.z - d[1] * t + d[0] * s).project(camera)
       return [(v.x + 1) / 2 * px.width, (1 - v.y) / 2 * px.height]
     }
-    // Sur une pente large, le numéro prend une rangée de tenons et la flèche l'autre, au milieu de ce qu'on voit.
-    const seat = ranks.some((s) => s.p === p) && (d[0] ? p.box.max.z - p.box.min.z : p.box.max.x - p.box.min.x) > 36 && middle(p)
-    if (seat) {
-      const o = at(0), by = (q) => [seat[0] + q[0] - o[0], seat[1] + q[1] - o[1]]
-      return [by(at(-10, 10)), by(at(10, 10)), by(at(0, -10)), u]
-    }
-    // Avec un numéro de niveau sur la pièce, la flèche se décale vers le bas du pan pour lui laisser la place.
-    return ranks.some((s) => s.p === p) ? [at(-1), at(15), at(-12), u] : [at(-11), at(11), null, u]
-  })
-  // Le numéro de niveau de chaque pièce, au milieu de ce qu'on en voit (ou au haut du pan pour une pente).
-  const badges = ranks.flatMap(({ p, n }) => {
-    const sloped = arrows[slopes.findIndex((s) => s.p === p)]
-    // Sous une pile, la pièce ne se voit pas : la pièce du dessus porte les numéros, « 1+2 ».
-    const pile = ranks.filter((s) => noticeTwin(s.p, p)).map((s) => s.n)
-    if (n < Math.max(...pile)) return []
-    const text = pile.length > 1 ? `${Math.min(...pile)}${pile.length > 2 ? '…' : '+'}${n}` : n
-    if (sloped) return [[sloped[2][0], sloped[2][1], text]]
-    const at = middle(p)
-    return at ? [[...at, text]] : []
+    // Petite, sur le bout incliné seulement : les tenons du haut restent à découvert.
+    const half = (d[0] ? p.box.max.x - p.box.min.x : p.box.max.z - p.box.min.z) / 2, mid = Math.max(0, half - 10)
+    return [at(mid - 6), at(mid + 6), u]
   })
   // Ce qu'une autre pièce cache d'une pièce neuve : le bord caché, en pointillé, pour qu'on lise sa vraie longueur.
   const dashes = fresh.flatMap((p, k) => {
@@ -741,31 +719,27 @@ function noticeTop(fresh, back, slopes = [], ranks = []) {
     ctx.beginPath(); ctx.moveTo((a[0] - r.x0) * scale, (a[1] - r.y0) * scale); ctx.lineTo((b[0] - r.x0) * scale, (b[1] - r.y0) * scale); ctx.stroke()
   }
   ctx.setLineDash([])
-  for (const [a, b, , under] of arrows) {
+  // Les flèches passent d'abord sur un calque : translucides, elles laissent voir la pièce et ses tenons.
+  const layer = document.createElement('canvas')
+  layer.width = out.width; layer.height = out.height
+  const pen = layer.getContext('2d')
+  for (const [a, b, under] of arrows) {
     const [ax, ay, bx, by] = [(a[0] - r.x0) * scale, (a[1] - r.y0) * scale, (b[0] - r.x0) * scale, (b[1] - r.y0) * scale]
     const len = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / len, uy = (by - ay) / len, head = len * 0.45
-    const draw = (width, color) => {
-      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
-      ctx.beginPath()
-      ctx.moveTo(ax, ay); ctx.lineTo(bx, by)
-      ctx.moveTo(bx - ux * head - uy * head * 0.7, by - uy * head + ux * head * 0.7); ctx.lineTo(bx, by); ctx.lineTo(bx - ux * head + uy * head * 0.7, by - uy * head - ux * head * 0.7)
-      ctx.stroke()
-    }
-    draw(Math.max(5, len * 0.3), '#ffffff')
-    draw(Math.max(2.5, len * 0.14), '#1c2530')
-    // Pan dessous (il déborde de ce côté) : flèche creuse ; pan dessus (il descend) : flèche pleine.
-    if (under) draw(Math.max(1.2, len * 0.06), '#ffffff')
+    // Claire sur une pièce noire ou brun foncé, foncée ailleurs.
+    const spot = ctx.getImageData(Math.round((ax + bx) / 2), Math.round((ay + by) / 2), 1, 1).data
+    const dark = 0.3 * spot[0] + 0.59 * spot[1] + 0.11 * spot[2] < 75
+    pen.strokeStyle = dark ? '#ffffff' : '#1c2530'; pen.lineWidth = Math.max(2, len * 0.15); pen.lineCap = 'round'; pen.lineJoin = 'round'
+    // Pan dessous (il déborde de ce côté) : tige en pointillé, comme tout ce qui est caché ; pan dessus : tige pleine.
+    pen.setLineDash(under ? [len * 0.02, len * 0.26] : [])
+    pen.beginPath(); pen.moveTo(ax, ay); pen.lineTo(bx, by); pen.stroke()
+    pen.setLineDash([])
+    pen.beginPath()
+    pen.moveTo(bx - ux * head - uy * head * 0.7, by - uy * head + ux * head * 0.7); pen.lineTo(bx, by); pen.lineTo(bx - ux * head + uy * head * 0.7, by - uy * head - ux * head * 0.7)
+    pen.stroke()
   }
-  const stud = Math.max(x1 - x0, y1 - y0) / Math.max(size.x, size.z, 20) * 20 * scale
-  for (const [bx, by, n] of badges) {
-    const cx = (bx - r.x0) * scale, cy = (by - r.y0) * scale, rad = Math.max(9, stud * 0.42)
-    const wide = String(n).length > 1 ? rad * 0.75 : 0
-    ctx.beginPath(); ctx.arc(cx - wide, cy, rad, Math.PI / 2, Math.PI * 1.5); ctx.arc(cx + wide, cy, rad, Math.PI * 1.5, Math.PI / 2); ctx.closePath()
-    ctx.fillStyle = '#ffffff'; ctx.fill()
-    ctx.strokeStyle = '#1c2530'; ctx.lineWidth = Math.max(1.5, rad * 0.16); ctx.stroke()
-    ctx.fillStyle = '#1c2530'; ctx.font = `700 ${Math.round(rad * 1.35)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-    ctx.fillText(String(n), cx, cy + rad * 0.06)
-  }
+  ctx.globalAlpha = 0.4
+  ctx.drawImage(layer, 0, 0)
   return out.toDataURL('image/jpeg', 0.8)
 }
 /**
@@ -802,7 +776,6 @@ function noticeBlock(parts, view, joints = []) {
   const layer = document.createElement('canvas')
   layer.width = w; layer.height = h
   const ink = layer.getContext('2d', { willReadFrequently: true })
-  const arrows = new Map()
   for (const [up, low, cells] of joints) {
     if (ups[up] - ups[low] < 12) continue
     const L = Math.min(low, notice.tints.length - 1) + 1
@@ -814,18 +787,11 @@ function noticeBlock(parts, view, joints = []) {
         for (let k = 0; k <= 24; k++) { const a = (k / 24) * Math.PI * 2, q = at(c[0] + r * Math.cos(a), c[1], c[2] + r * Math.sin(a)); k ? ink.lineTo(...q) : ink.moveTo(...q) }
         ink.fillStyle = color; ink.fill()
       }
-      const sum = arrows.get(up) ?? arrows.set(up, []).get(up)
-      sum.push(c)
     }
     const drawn = ink.getImageData(0, 0, w, h)
     for (let i = 0; i < apart.label.length; i++) if (drawn.data[i * 4 + 3] && apart.label[i] !== L) drawn.data[i * 4 + 3] = 0
     ink.putImageData(drawn, 0, 0)
     ctx.drawImage(layer, 0, 0)
-  }
-  // Une flèche par pièce qui descend, du milieu de son dessous au milieu des tenons qu'elle prend.
-  for (const [up, cs] of arrows) {
-    const m = [0, 1, 2].map((k) => cs.reduce((t, c) => t + c[k], 0) / cs.length)
-    noticeArrow(ctx, at(m[0], parts[up].box.min.y + 2, m[2]), at(m[0], m[1] + 3, m[2]), w / 110)
   }
   const crop = (b) => { const r = b ? noticeGrow(b, w, h, 0.02) : { x0: 0, y0: 0, x1: w - 1, y1: h - 1 }, c = document.createElement('canvas'); c.width = r.x1 - r.x0 + 1; c.height = r.y1 - r.y0 + 1; c.getContext('2d').drawImage(notice.pad, r.x0, r.y0, c.width, c.height, 0, 0, c.width, c.height); return c }
   const first = crop(noticeBounds(px))
@@ -1004,7 +970,7 @@ window.__noticeStep = (n, opts = {}) => {
       alt = noticeCut(noticeGrow(box, shot.width, shot.height, 0.5, 0.42), 'image/jpeg', 0.8)
     }
   }
-  const top = opts.top ? noticeTop(fresh, best === 2 || best === 3, (opts.slopes ?? []).flatMap((s) => (fresh.includes(all[s.k]) ? [{ p: all[s.k], d: s.d, u: s.u }] : [])), (opts.ranks ?? []).flatMap((s) => (fresh.includes(all[s.k]) ? [{ p: all[s.k], n: s.n }] : []))) : null
+  const top = opts.top ? noticeTop(fresh, best === 2 || best === 3, (opts.slopes ?? []).flatMap((s) => (fresh.includes(all[s.k]) ? [{ p: all[s.k], d: s.d, u: s.u }] : []))) : null
   const blocks = (opts.blocks ?? []).map((b, i) => noticeBlock(b.map((k) => all[k]), NOTICE_VIEWS[best], opts.joints?.[i]))
   return { image, inset, top, alt, blocks, view: best, turned, hidden, covered, blind: alt ? [] : blind }
 }

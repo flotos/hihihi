@@ -633,14 +633,7 @@ async function shootSteps(page: ShotPage, model: Model, mainSteps: Placement[][]
     if (part.family !== 'slope') return []
     return [{ k: mainSteps[f.n - 1].indexOf(p), d: slopeSide(p), u: leansUnder(p) }]
   })
-  // Niveaux d'un lot posé à plusieurs hauteurs : le rang de chaque pièce dans l'étape et son niveau, 1 le plus bas.
   const tuckedOf = (f: Frame) => blocksOf(f.group, !f.placed.length && f.n === 1).flatMap((b) => b.filter((p) => upperOf(p).some((q) => b.includes(q))))
-  const ranksOf = (f: Frame) => {
-    const tucked = tuckedOf(f), boxed = new Set(blocksOf(f.group, !f.placed.length && f.n === 1).flat())
-    const group = f.group.filter((p) => !tucked.includes(p) && !boxed.has(p)) // l'encadré d'un bloc dit déjà son ordre
-    const zs = [...new Set(group.map((p) => p.z))].sort((a, b) => a - b)
-    return zs.length > 1 && !isFlat(group) && (imposed || !group.some(isHanging)) ? group.map((p) => ({ k: mainSteps[f.n - 1].indexOf(p), n: zs.indexOf(p.z) + 1 })) : []
-  }
   // Pièces de l'image posées sur la table sans tenir au reste (d'autres les relieront) : on dessine la table dessous.
   const onTable = (f: Frame): number[] => {
     const ps = mainSteps[f.n - 1]
@@ -662,7 +655,7 @@ async function shootSteps(page: ShotPage, model: Model, mainSteps: Placement[][]
     const rank = (p: Placement) => mainSteps[f.n - 1].indexOf(p)
     const opts = {
       ...(f.split ? { only: f.only, placed: f.placed } : {}),
-      prev: steps.at(-1)?.view ?? 0, top: true, bias: viewBias(f.group, mid), slopes: slopesOf(f), ranks: ranksOf(f), table: onTable(f),
+      prev: steps.at(-1)?.view ?? 0, top: true, bias: viewBias(f.group, mid), slopes: slopesOf(f), table: onTable(f),
       blocks: blocks.map((b) => b.map(rank)),
       joints: blocks.map((b) => b.flatMap((p, i) => b.flatMap((q, k) => (touching.get(p)!.includes(q) && q.z < p.z ? [[i, k, contacts([q], [p], true)]] : [])))),
       tucked: tuckedOf(f).map(rank),
