@@ -526,6 +526,12 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
    * Les petits blocs d'une image : une pièce qui n'a rien dessous ne tient que par celle qui la coiffe. On les clipse
    * l'une à l'autre en main, avec ce qui les accompagne, puis on pose le tout d'un geste.
    */
+  /** Côte à côte vues de dessus : un bord commun d'au moins un tenon, sans se recouvrir. */
+  const beside = (p: Placement, q: Placement) => {
+    const a = footprint(findPart(p.part)!, p.rot), b = footprint(findPart(q.part)!, q.rot)
+    const gx = Math.max(p.x, q.x) - Math.min(p.x + a.w, q.x + b.w), gy = Math.max(p.y, q.y) - Math.min(p.y + a.d, q.y + b.d)
+    return (gx === 0 && gy < 0) || (gy === 0 && gx < 0)
+  }
   const blocksOf = (group: Placement[], first: boolean): Placement[][] => {
     if (!imposed || first) return []
     const here = new Set(group), bare = new Set(group.filter((p) => !lowerOf(p).length))
@@ -689,8 +695,11 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
     const cuts = [f.group.filter((p) => first.has(p)), f.group.filter((p) => !first.has(p) && !away.has(p)), f.group.filter((p) => away.has(p))].filter((c) => c.length).flatMap((c) => (can ? levels(c).flatMap(zones) : [c]))
     let parts = linked(cuts, [...mainSteps.slice(0, f.n - 1).flat(), ...f.placed.map((k) => ps[k])])
     // Un petit bloc et d'autres pièces, à six ou plus : le bloc a son image, le reste la suivante. Deux blocs : un chacun, dès cinq pièces.
-    const blocks = parts.length === 1 && can && f.group.length >= 5 ? blocksOf(f.group, !f.placed.length && f.n === 1) : []
-    if (blocks.length > 1 || (blocks.length && f.group.length >= 6)) {
+    // Dès quatre aussi quand le bloc touche, à une autre hauteur, une pièce de même couleur : vues de dessus, elles se confondent.
+    const blocks = parts.length === 1 && can && f.group.length >= 4 ? blocksOf(f.group, !f.placed.length && f.n === 1) : []
+    const inBlock = new Set(blocks.flat())
+    const alike = [...inBlock].some((p) => f.group.some((q) => !inBlock.has(q) && q.color === p.color && q.z !== p.z && beside(p, q)))
+    if ((blocks.length > 1 && f.group.length >= 5) || (blocks.length && (f.group.length >= 6 || alike))) {
       const split = (seed: Placement[]) => {
         const own = new Set(seed)
         for (let grown = own.size > 0; grown; ) {
