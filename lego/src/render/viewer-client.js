@@ -408,7 +408,7 @@ function noticePixels() {
  * rang + 1 de la pièce neuve qu'on y voit (0 = aucune) ; `solid` : la même chose sans rien autour, donc la
  * silhouette entière de chaque pièce ; `share` : la part visible de chacune.
  */
-function noticeMask(fresh, view) {
+function noticeMask(fresh, view, bare = false) {
   // Chaque pièce neuve a sa teinte (le bleu porte son rang).
   const rank = new Map(fresh.map((p, k) => [p, Math.min(k, notice.tints.length - 1)]))
   const saved = []
@@ -432,10 +432,11 @@ function noticeMask(fresh, view) {
   noticeLook(view)
   const px = noticePixels()
   const seen = read(px)
-  const others = notice.parts.filter((p) => p.group.visible && !rank.has(p))
+  // `bare` : rien d'autre n'est affiché, la silhouette est ce qu'on voit.
+  const others = bare ? [] : notice.parts.filter((p) => p.group.visible && !rank.has(p))
   for (const p of others) p.group.visible = false
-  noticeLook(view)
-  const alone = read(noticePixels())
+  if (!bare) noticeLook(view)
+  const alone = bare ? seen : read(noticePixels())
   for (const p of others) p.group.visible = true
   for (const [o, k, v] of saved) o[k] = v
   const share = seen.each.map((n, k) => (alone.each[k] ? n / alone.each[k] : 1))
@@ -762,40 +763,101 @@ function noticeTop(fresh, back, slopes = [], ranks = []) {
   }
   return out.toDataURL('image/jpeg', 0.8)
 }
-/** Un petit bloc seul, sous l'angle de l'image, ses pièces écartées l'une au-dessus de l'autre. */
-function noticeBlock(parts, view) {
+/**
+ * Un petit bloc seul, sous l'angle de l'image : d'abord ses pièces écartées, avec en rouge les tenons où chacune
+ * vient se poser (`joints` : [pièce du dessus, pièce du dessous, tenons]), puis le bloc clipsé, les pièces surtout cachées en pointillé.
+ */
+function noticeBlock(parts, view, joints = []) {
   const shown = notice.parts.filter((p) => p.group.visible)
   for (const p of shown) p.group.visible = false
   const floors = [...new Set(parts.map((p) => Math.round(p.box.min.y)))].sort((a, b) => a - b)
   const thin = parts.every((p) => p.box.max.y - p.box.min.y < 16)
   let lift = 0
   const lifts = floors.map((y, k) => {
-    if (k) lift += parts.filter((p) => Math.round(p.box.min.y) === floors[k - 1]).every((p) => p.box.max.y - p.box.min.y < 16) && (thin || parts.length > 5) ? 9 : parts.filter((p) => Math.round(p.box.min.y) === floors[k - 1]).length > 3 ? 90 : 44 // quatre pièces ou plus dessous : on les montre en entier
+    if (k) lift += parts.filter((p) => Math.round(p.box.min.y) === floors[k - 1]).every((p) => p.box.max.y - p.box.min.y < 16) && (thin || parts.length > 5) ? 9 : parts.filter((p) => Math.round(p.box.min.y) === floors[k - 1]).length > 3 ? 90 : 52 // quatre pièces ou plus dessous : on les montre en entier
     return lift
   })
+  const ups = parts.map((p) => lifts[floors.indexOf(Math.round(p.box.min.y))])
   const box = new THREE.Box3()
-  const moved = parts.map((p) => { const up = lifts[floors.indexOf(Math.round(p.box.min.y))]; p.group.visible = true; p.group.position.y -= up; box.union(p.box.clone().translate(new THREE.Vector3(0, up, 0))); return [p, up] })
-  model.updateMatrixWorld(true)
+  const move = (k) => { parts.forEach((p, i) => { p.group.position.y -= ups[i] * k; p.box.translate(new THREE.Vector3(0, ups[i] * k, 0)) }); model.updateMatrixWorld(true) }
+  move(1)
+  for (const p of parts) { p.group.visible = true; box.union(p.box) }
   box.getCenter(center)
   radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 40)
+  const apart = noticeMask(parts, view, true)
   noticeLook(view)
-  const px = noticePixels(), b = noticeBounds(px)
-  // Une petite flèche par emboîtement, du dessous d'une pièce au dessus de celle qui la reçoit.
+  const px = noticePixels(), w = px.width, h = px.height
   const ctx = notice.pad.getContext('2d')
-  const at = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return [((v.x + 1) / 2) * px.width, ((1 - v.y) / 2) * px.height] }
-  for (const [p, up] of moved) for (const [q, low] of moved) {
-    const gap = p.box.min.y - q.box.max.y
-    if (up - low < 12 || gap < -6 || gap > 1) continue
-    const x = [Math.max(p.box.min.x, q.box.min.x), Math.min(p.box.max.x, q.box.max.x)], z = [Math.max(p.box.min.z, q.box.min.z), Math.min(p.box.max.z, q.box.max.z)]
-    if (x[1] - x[0] < 10 || z[1] - z[0] < 10) continue
-    const cx = (x[0] + x[1]) / 2, cz = (z[0] + z[1]) / 2
-    noticeArrow(ctx, at(cx, p.box.min.y + up + 2, cz), at(cx, q.box.max.y + low - 2, cz), px.width / 130)
+  const at = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h] }
+  // Les tenons pris, posés à plat sur la pièce du dessous, là où on la voit.
+  const layer = document.createElement('canvas')
+  layer.width = w; layer.height = h
+  const ink = layer.getContext('2d', { willReadFrequently: true })
+  const arrows = new Map()
+  for (const [up, low, cells] of joints) {
+    if (ups[up] - ups[low] < 12) continue
+    const L = Math.min(low, notice.tints.length - 1) + 1
+    ink.clearRect(0, 0, w, h)
+    for (const [cx, cy, cz] of cells) {
+      const c = [(cx + 0.5) * 20, cz * 8 + ups[low] + (parts[low].box.max.y - ups[low] > cz * 8 + 1 ? 4.5 : 0.5), -(cy + 0.5) * 20]
+      for (const [r, color] of [[8, '#ffffff'], [6.3, '#e4002b']]) {
+        ink.beginPath()
+        for (let k = 0; k <= 24; k++) { const a = (k / 24) * Math.PI * 2, q = at(c[0] + r * Math.cos(a), c[1], c[2] + r * Math.sin(a)); k ? ink.lineTo(...q) : ink.moveTo(...q) }
+        ink.fillStyle = color; ink.fill()
+      }
+      const sum = arrows.get(up) ?? arrows.set(up, []).get(up)
+      sum.push(c)
+    }
+    const drawn = ink.getImageData(0, 0, w, h)
+    for (let i = 0; i < apart.label.length; i++) if (drawn.data[i * 4 + 3] && apart.label[i] !== L) drawn.data[i * 4 + 3] = 0
+    ink.putImageData(drawn, 0, 0)
+    ctx.drawImage(layer, 0, 0)
   }
-  const image = noticeCut(b ? noticeGrow(b, px.width, px.height, 0.02) : { x0: 0, y0: 0, x1: px.width - 1, y1: px.height - 1 }, 'image/jpeg', 0.85)
-  for (const [p, up] of moved) { p.group.position.y += up; p.group.visible = false }
-  model.updateMatrixWorld(true)
+  // Une flèche par pièce qui descend, du milieu de son dessous au milieu des tenons qu'elle prend.
+  for (const [up, cs] of arrows) {
+    const m = [0, 1, 2].map((k) => cs.reduce((t, c) => t + c[k], 0) / cs.length)
+    noticeArrow(ctx, at(m[0], parts[up].box.min.y + 2, m[2]), at(m[0], m[1] + 3, m[2]), w / 110)
+  }
+  const crop = (b) => { const r = b ? noticeGrow(b, w, h, 0.02) : { x0: 0, y0: 0, x1: w - 1, y1: h - 1 }, c = document.createElement('canvas'); c.width = r.x1 - r.x0 + 1; c.height = r.y1 - r.y0 + 1; c.getContext('2d').drawImage(notice.pad, r.x0, r.y0, c.width, c.height, 0, 0, c.width, c.height); return c }
+  const first = crop(noticeBounds(px))
+  // Le bloc clipsé, à la même échelle.
+  move(-1)
+  const seen = noticeMask(parts, view, true)
+  for (const p of parts) p.group.visible = false
+  const whole = parts.map((p) => { p.group.visible = true; const m = noticeMask([p], view, true).solid; p.group.visible = false; return m })
+  for (const p of parts) p.group.visible = true
+  noticeLook(view)
+  const done = noticePixels(), dash = Math.max(10, w / 75), thick = Math.max(4, w / 260)
+  for (const p of parts) p.group.visible = false
+  ctx.fillStyle = '#e4002b'
+  whole.forEach((_, k) => {
+    const solid = whole[k], L = Math.min(k, notice.tints.length - 1) + 1
+    let hid = 0, all = 0
+    for (let i = 0; i < solid.length; i++) if (solid[i]) { all++; if (seen.label[i] !== L) hid++ }
+    if (hid < all * 0.6) return
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x
+      if (solid[i] && seen.label[i] && seen.label[i] !== L && !(solid[i - 1] && solid[i + 1] && solid[i - w] && solid[i + w]) && (x + 2 * y) % (2 * dash) < dash) ctx.fillRect(x - thick / 2, y - thick / 2, thick, thick)
+    }
+  })
+  const second = crop(noticeBounds(done))
   for (const p of shown) p.group.visible = true
-  return image
+  // L'un au-dessus de l'autre ou côte à côte, selon ce qui remplit le mieux l'encadré ; une flèche entre les deux.
+  const gap = w / 14, fits = (a, b) => Math.min(52 / a, 40 / b)
+  const wide = [first.width + gap + second.width, Math.max(first.height, second.height)], tall = [Math.max(first.width, second.width), first.height + gap + second.height]
+  const row = fits(...wide) > fits(...tall), size = row ? wide : tall
+  const out = document.createElement('canvas')
+  out.width = Math.round(size[0]); out.height = Math.round(size[1])
+  const o = out.getContext('2d')
+  o.fillStyle = '#ffffff'; o.fillRect(0, 0, out.width, out.height)
+  if (row) {
+    o.drawImage(first, 0, (size[1] - first.height) / 2); o.drawImage(second, first.width + gap, (size[1] - second.height) / 2)
+    noticeArrow(o, [first.width + gap * 0.15, size[1] / 2], [first.width + gap * 0.85, size[1] / 2], w / 110)
+  } else {
+    o.drawImage(first, (size[0] - first.width) / 2, 0); o.drawImage(second, (size[0] - second.width) / 2, first.height + gap)
+    noticeArrow(o, [size[0] / 2, first.height + gap * 0.15], [size[0] / 2, first.height + gap * 0.85], w / 110)
+  }
+  return out.toDataURL('image/jpeg', 0.85)
 }
 /** Un bout de table sous des pièces posées sans être clipsées ; rend de quoi l'enlever. */
 function noticeTable(parts) {
@@ -928,7 +990,7 @@ window.__noticeStep = (n, opts = {}) => {
     }
   }
   const top = opts.top ? noticeTop(fresh, best === 2 || best === 3, (opts.slopes ?? []).flatMap((s) => (fresh.includes(all[s.k]) ? [{ p: all[s.k], d: s.d, u: s.u }] : [])), (opts.ranks ?? []).flatMap((s) => (fresh.includes(all[s.k]) ? [{ p: all[s.k], n: s.n }] : []))) : null
-  const blocks = (opts.blocks ?? []).map((b) => noticeBlock(b.map((k) => all[k]), NOTICE_VIEWS[best]))
+  const blocks = (opts.blocks ?? []).map((b, i) => noticeBlock(b.map((k) => all[k]), NOTICE_VIEWS[best], opts.joints?.[i]))
   return { image, inset, top, alt, blocks, view: best, turned, hidden, covered, blind: alt ? [] : blind }
 }
 /**

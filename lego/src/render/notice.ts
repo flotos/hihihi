@@ -446,6 +446,8 @@ export function noticeHtml(d: NoticeData): string {
   .step.denser .pile img { max-height: 4.5mm; }
   .shot { width: 100%; height: 84mm; object-fit: contain; }
   .step.topped { grid-template-columns: 46mm 1fr 56mm; gap: 3mm; }
+  .step.topped:has(.blocks) { grid-template-columns: 58mm 1fr 52mm; gap: 3mm; }
+  .step:has(.blocks) .parts { width: 46mm; }
   .top { margin: 0; align-self: center; }
   .top img { width: 100%; max-height: 70mm; object-fit: contain; border: 0.3mm solid #9aa7b4; border-radius: 1.5mm; padding: 0.6mm; }
   .top.two img { max-height: 33mm; }
@@ -549,7 +551,11 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
       // La pièce qui relie le bloc au montage : celle qui le tient par le plus de tenons.
       const ties = [...new Set([...b].flatMap(upperOf))].filter((q) => here.has(q) && !b.has(q))
       const grip = (q: Placement) => [...b].filter((p) => touching.get(p)!.includes(q)).reduce((n, p) => n + shared(p, q), 0)
-      if (ties.length) b.add(ties.reduce((a, q) => (grip(q) > grip(a) ? q : a)))
+      // Ses jumelles qui se posent sur le même bloc viennent avec : on les prendrait pour oubliées.
+      if (ties.length) {
+        const main = ties.reduce((a, q) => (grip(q) > grip(a) ? q : a))
+        for (const q of ties) if (q.part === main.part && q.color === main.color && q.rot === main.rot && q.z === main.z && grip(q) === grip(main)) b.add(q)
+      }
       for (const other of blocks.filter((o) => [...o].some((p) => b.has(p)))) { for (const p of other) b.add(p); blocks.splice(blocks.indexOf(other), 1) }
       blocks.push(b)
     }
@@ -651,7 +657,7 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
     return lots.length < 2 ? [] : f.group.filter((p) => p.z === ground && !main.includes(p)).map((p) => ps.indexOf(p))
   }
   const shoot = async (f: Frame) =>
-    (await page.evaluate(`window.__noticeStep(${f.n}, ${JSON.stringify({ ...(f.split ? { only: f.only, placed: f.placed } : {}), prev: steps.at(-1)?.view ?? 0, top: true, bias: viewBias(f.group, mid), slopes: slopesOf(f), ranks: ranksOf(f), table: onTable(f), blocks: blocksOf(f.group, !f.placed.length && f.n === 1).map((b) => b.map((p) => mainSteps[f.n - 1].indexOf(p))), tucked: tuckedOf(f).map((p) => mainSteps[f.n - 1].indexOf(p)) })})`)) as Shot
+    (await page.evaluate(`window.__noticeStep(${f.n}, ${JSON.stringify({ ...(f.split ? { only: f.only, placed: f.placed } : {}), prev: steps.at(-1)?.view ?? 0, top: true, bias: viewBias(f.group, mid), slopes: slopesOf(f), ranks: ranksOf(f), table: onTable(f), blocks: blocksOf(f.group, !f.placed.length && f.n === 1).map((b) => b.map((p) => mainSteps[f.n - 1].indexOf(p))), joints: blocksOf(f.group, !f.placed.length && f.n === 1).map((b) => b.flatMap((p, i) => b.flatMap((q, k) => (touching.get(p)!.includes(q) && q.z < p.z ? [[i, k, contacts([q], [p], true)]] : [])))), tucked: tuckedOf(f).map((p) => mainSteps[f.n - 1].indexOf(p)) })})`)) as Shot
   const keep = (f: Frame, shot: Shot) => {
     // Les piles : même emprise, l'une sur l'autre, de bas en haut.
     const sameSpot = (p: Placement, q: Placement) => { const a = footprint(findPart(p.part)!, p.rot), b = footprint(findPart(q.part)!, q.rot); return p.x === q.x && p.y === q.y && a.w === b.w && a.d === b.d }
