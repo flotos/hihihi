@@ -356,6 +356,7 @@ async function main() {
 // Devant-droite, devant-gauche, les deux de dos, puis deux vues plus hautes pour les pièces posées dans un creux.
 // Les vues hautes écrasent les niveaux : elles ne servent que si une pièce ne se voit nettement pas autrement.
 const NOTICE_VIEWS = [[35, 30], [-35, 30], [145, 30], [-145, 30], [35, 55], [-35, 55]]
+const NOTICE_PROBE = 3
 const NOTICE_WEIGHTS = [1, 1, 0.6, 0.6, 0.55, 0.55]
 const NOTICE_INK = [228, 0, 43]
 let notice = null
@@ -390,6 +391,10 @@ function noticeSetup() {
 /** Montre les pièces des étapes < step (ou seulement celles de l'étape `only`). */
 function noticeShow(step, only) {
   for (const p of notice.parts) p.group.visible = only === undefined ? p.step < step : p.step === only
+}
+/** Taille de l'image de travail, divisée par `k` : comparer des angles n'a pas besoin de la pleine taille. */
+function noticeSize(k) {
+  renderer.setSize(Math.round(canvas.clientWidth / k), Math.round(canvas.clientHeight / k), false)
 }
 function noticeLook([az, el]) {
   setView(`${az}_${el}`)
@@ -929,6 +934,7 @@ window.__noticeStep = (n, opts = {}) => {
   }
   if (opts.prev !== undefined) N.view = opts.prev
   const zoomed = noticeZoom(fresh, whole)
+  noticeSize(NOTICE_PROBE)
   // La vue : celle où l'on voit le mieux chaque pièce neuve. On ne tourne le modèle que si l'on y gagne
   // nettement, et l'on préfère le voir de devant, sans plonger.
   const seen = NOTICE_VIEWS.map((v) => noticeMask(fresh, v))
@@ -957,13 +963,15 @@ window.__noticeStep = (n, opts = {}) => {
   }
   const inPile = (p) => fresh.some((q) => q !== p && noticeTwin(p, q))
   const main = fresh.map((p, k) => shows(seen[best], NOTICE_VIEWS[best], k))
+  noticeSize(1)
+  const sharp = noticeMask(fresh, NOTICE_VIEWS[best])
   const restore = noticeFade(fresh)
   const table = noticeTable((opts.table ?? []).map((k) => all[k]))
   noticeLook(NOTICE_VIEWS[best])
   const px = noticePixels()
   restore()
   table()
-  noticeOutline(px, seen[best])
+  noticeOutline(px, sharp)
   const b = noticeBounds(px)
   const image = noticeCut(b ? noticeGrow(b, px.width, px.height, 0.03) : { x0: 0, y0: 0, x1: px.width - 1, y1: px.height - 1 }, 'image/jpeg', 0.8)
   const inset = zoomed ? noticeInset(fresh, whole, NOTICE_VIEWS[best]) : null
@@ -975,19 +983,22 @@ window.__noticeStep = (n, opts = {}) => {
   let alt = null
   if (faint.length && opts.top) {
     noticeZoom(faint.map((k) => fresh[k]), whole)
+    noticeSize(NOTICE_PROBE)
     const angles = [30, 55, 72].flatMap((el) => [35, -35, 145, -145].map((az) => [az, el]))
     const tried = angles.map((v) => noticeMask(fresh, v))
     const least = tried.map((m, i) => Math.min(...faint.map((k) => shows(m, angles[i], k))))
     // La moins plongeante qui montre assez la pièce : de trop haut, on ne verrait que la vue de dessus.
     const top = [0, 4, 8].map((k) => least.indexOf(Math.max(...least.slice(k, k + 4)), k))
     const pick = top.find((i) => least[i] >= 0.4) ?? top.reduce((a, i) => (least[i] > least[a] ? i : a))
+    noticeSize(1)
     if (least[pick] > 0.3) {
+      const sharp = noticeMask(fresh, angles[pick])
       const undo = noticeFade(fresh)
       noticeLook(angles[pick])
       const shot = noticePixels()
       undo()
-      noticeOutline(shot, tried[pick])
-      const only = tried[pick].label.map((L) => (faint.includes(L - 1) ? 1 : 0))
+      noticeOutline(shot, sharp)
+      const only = sharp.label.map((L) => (faint.includes(L - 1) ? 1 : 0))
       const box = { x0: shot.width, y0: shot.height, x1: -1, y1: -1 }
       only.forEach((v, i) => { if (!v) return; const x = i % shot.width, y = (i - x) / shot.width; box.x0 = Math.min(box.x0, x); box.x1 = Math.max(box.x1, x); box.y0 = Math.min(box.y0, y); box.y1 = Math.max(box.y1, y) })
       alt = noticeCut(noticeGrow(box, shot.width, shot.height, 0.5, 0.42), 'image/jpeg', 0.8)

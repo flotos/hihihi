@@ -118,6 +118,8 @@ Le résultat est figé dans `models/eurasier-lune.pieces.json` ; le modèle refu
 
 Forme A (à l'envers), les petites pièces qui se posent dessus une fois retournée, puis B, C et D, et enfin les quatre petites formes E à H : ce sont les plus fragiles, plus rien ne vient s'appuyer à côté après elles. Le support gris reste un accessoire à part, en dernier.
 
+Dans la forme A, les 38 étapes gardent les mêmes pièces mais se suivent de proche en proche : l'ancienne étape 14 revenait à la tête après six étapes passées à l'autre bout. La distance cumulée entre étapes voisines baisse d'environ 60 %, et les contrôles donnent les mêmes maxima qu'avant : 0,97 sur la table et 0,62 en main pour la pose la plus dure (étape 19), 0,74 pour soulever la forme, aucun bloc qui pivote. Les étapes 1 à 7, 16 à 20 et 38 n'ont pas changé, et l'on a posé les mêmes pièces à la fin des étapes 15 et 20.
+
 L'ordre actuel n'a pas encore été monté en vraies briques.
 
 ## Essai de lecture à l'aveugle

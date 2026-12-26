@@ -14,6 +14,7 @@ import { validate } from '../validate.ts'
 import type { Form, Model, Placement } from '../model.ts'
 import { viewerHtml } from './viewer.ts'
 import { launchChromium } from './png.ts'
+import { heapKey, pieceKey, pruneShots, shotBase, shotPage, type ShotPage } from './shots.ts'
 
 type Page = Awaited<ReturnType<Awaited<ReturnType<typeof launchChromium>>['newPage']>>
 
@@ -484,7 +485,7 @@ ${pages.join('\n')}
  * Les images d'un morceau de la notice, page `page` ouverte sur `model` : les étapes `own` de `mainSteps` (numéros à
  * partir de 1 ; les autres sont déjà montées). `offset` : le numéro, dans le livret, de l'étape qui précède la première.
  */
-async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], own: number[], offset: number, opts: NoticeOptions, tick: () => void) {
+async function shootSteps(page: ShotPage, model: Model, mainSteps: Placement[][], own: number[], offset: number, opts: NoticeOptions, tick: () => void) {
   const hanging = new Set(stepReport(model).hanging.map((p) => `${p.part}|${p.x},${p.y},${p.z}`))
   const pendingFrames: { n: number; part?: string; group: Placement[]; loose: boolean; only: number[]; placed: number[]; split: boolean }[] = []
   const steps: NoticeStep[] = []
@@ -566,7 +567,7 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
     // Les étapes d'un autre morceau (les formes déjà assemblées) : montées, sans image.
     if (!own.includes(n) || (opts.onlySteps && !opts.onlySteps.includes(n + offset))) { for (const p of ps) done.add(p); continue }
     // Le rang des pièces est celui du fichier LDraw (20 unités par tenon, 8 par plate) : on le vérifie.
-    const boxes = (await page.evaluate(`window.__noticeBoxes(${n})`)) as number[][]
+    const boxes = (await page.evaluate(`window.__noticeBoxes(${n})`, ['boxes', ps.map(pieceKey)])) as number[][]
     const sameOrder = boxes.length === ps.length && boxes.every((b, k) => b[0] === 20 * ps[k].x && Math.abs(b[1] - 8 * ps[k].z) <= 5) // à l'envers, les tenons dépassent dessous
     // Une image par étape tant que le lot reste petit. Une grosse étape qui empile ses pièces est montrée
     // couche par couche : d'abord ce qui se pose sur le montage, puis ce qui se pose sur ces pièces-là. Les
@@ -656,8 +657,18 @@ async function shootSteps(page: Page, model: Model, mainSteps: Placement[][], ow
     const main = lots.reduce((a, b) => (b.length > a.length ? b : a))
     return lots.length < 2 ? [] : f.group.filter((p) => p.z === ground && !main.includes(p)).map((p) => ps.indexOf(p))
   }
-  const shoot = async (f: Frame) =>
-    (await page.evaluate(`window.__noticeStep(${f.n}, ${JSON.stringify({ ...(f.split ? { only: f.only, placed: f.placed } : {}), prev: steps.at(-1)?.view ?? 0, top: true, bias: viewBias(f.group, mid), slopes: slopesOf(f), ranks: ranksOf(f), table: onTable(f), blocks: blocksOf(f.group, !f.placed.length && f.n === 1).map((b) => b.map((p) => mainSteps[f.n - 1].indexOf(p))), joints: blocksOf(f.group, !f.placed.length && f.n === 1).map((b) => b.flatMap((p, i) => b.flatMap((q, k) => (touching.get(p)!.includes(q) && q.z < p.z ? [[i, k, contacts([q], [p], true)]] : [])))), tucked: tuckedOf(f).map((p) => mainSteps[f.n - 1].indexOf(p)) })})`)) as Shot
+  const shoot = async (f: Frame) => {
+    const blocks = blocksOf(f.group, !f.placed.length && f.n === 1)
+    const rank = (p: Placement) => mainSteps[f.n - 1].indexOf(p)
+    const opts = {
+      ...(f.split ? { only: f.only, placed: f.placed } : {}),
+      prev: steps.at(-1)?.view ?? 0, top: true, bias: viewBias(f.group, mid), slopes: slopesOf(f), ranks: ranksOf(f), table: onTable(f),
+      blocks: blocks.map((b) => b.map(rank)),
+      joints: blocks.map((b) => b.flatMap((p, i) => b.flatMap((q, k) => (touching.get(p)!.includes(q) && q.z < p.z ? [[i, k, contacts([q], [p], true)]] : [])))),
+      tucked: tuckedOf(f).map(rank),
+    }
+    return (await page.evaluate(`window.__noticeStep(${f.n}, ${JSON.stringify(opts)})`, ['step', heapKey(mainSteps.slice(0, f.n - 1).flat()), mainSteps[f.n - 1].map(pieceKey), opts])) as Shot
+  }
   const keep = (f: Frame, shot: Shot) => {
     // Les piles : même emprise, l'une sur l'autre, de bas en haut.
     const sameSpot = (p: Placement, q: Placement) => { const a = footprint(findPart(p.part)!, p.rot), b = footprint(findPart(q.part)!, q.rot); return p.x === q.x && p.y === q.y && a.w === b.w && a.d === b.d }
@@ -779,11 +790,16 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
   }
   fs.mkdirSync(outDir, { recursive: true })
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'brick-notice-'))
-  const browser = await launchChromium()
+  // Un navigateur par page : dans un même navigateur, toutes les pages passent par un seul processus graphique,
+  // et le rendu logiciel n'occupe qu'un cœur.
+  const browsers: Awaited<ReturnType<typeof launchChromium>>[] = []
+  const launch = async () => { const b = await launchChromium(); browsers.push(b); return b }
+  const browser = await launch()
   try {
-    const open = async (m: Model, file: string, width: number, height: number, lots?: Placement[][]) => {
+    const open = async (m: Model, file: string, width: number, height: number, lots?: Placement[][], own = false) => {
+      const host = own ? await launch() : browser
       fs.writeFileSync(path.join(tmp, file), await viewerHtml(m, lots))
-      const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 })
+      const page = await host.newPage({ viewport: { width, height }, deviceScaleFactor: 1 })
       await page.goto(`${pathToFileURL(path.join(tmp, file)).href}?shot=iso`)
       await page.waitForFunction('window.__ready || window.__error', undefined, { timeout: 120_000 })
       const error = await page.evaluate('window.__error')
@@ -804,10 +820,12 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
     const total = built.filter((ps) => ps.length).length
     const tick = () => opts.progress?.(++made, total)
     const bare: Model = { ...model, forms: undefined }
+    const base = shotBase(model.placements)
+    pruneShots()
     const { page, last } = await (async () => {
       if (!model.forms?.length) {
         const page = await open(model, 'modele.html', 1500, 1125)
-        const all = await shootSteps(page, model, mainSteps, mainSteps.map((_, k) => k + 1), 0, opts, tick)
+        const all = await shootSteps(shotPage(async () => page, base), model, mainSteps, mainSteps.map((_, k) => k + 1), 0, opts, tick)
         steps.push(...all.steps); frames.push(...all.frames); adrift.push(...all.adrift)
         return { page, last: mainSteps.length }
       }
@@ -816,7 +834,8 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
       const jobs = stages.map((stage, k) => { const offset = at; at += stage.kind === 'finish' ? stage.steps.filter((ps) => !isAccessory(ps)).length : stage.steps.length; return { stage, offset, k } })
       // Lots de la page d'assemblage : une forme, ou les pièces posées une à une entre deux assemblages.
       const joined = jobs.filter((j) => j.stage.kind !== 'join').map((j) => j.stage.source.flat())
-      const joinPage = await open(bare, 'assemblage.html', 1500, 1125, joined)
+      const joinPage = shotPage(() => open(bare, 'assemblage.html', 1500, 1125, joined), base)
+      const lotKeys = joined.map(heapKey)
       const parts = new Array<{ steps: NoticeStep[]; frames: NoticeFrame[]; adrift: number[] }>(jobs.length)
       const letter = (form: Form) => form.name.split(' ').at(-1)!
       /** Vue d'une forme montée à l'envers, juste avant qu'on la retourne. */
@@ -828,7 +847,7 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
         const all = stage.before?.length ? [stage.before, ...mine] : mine
         const own = mine.map((_, i) => all.length - mine.length + 1 + i)
         if (!own.length) { parts[k] = { steps: [], frames: [], adrift: [] }; return }
-        const whole = await open(stage.model, `forme-${k}.html`, 1500, 1125, all)
+        const whole = shotPage(() => open(stage.model!, `forme-${k}.html`, 1500, 1125, all, true), base)
         const got = await shootSteps(whole, stage.model, all, own, offset - (own[0] - 1), opts, tick)
         // Suite d'une forme déjà à l'endroit : elle garde sa lettre.
         if (stage.kind === 'finish' && stage.form) for (const s of got.steps) s.form = letter(stage.form)
@@ -837,26 +856,27 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
             s.form = letter(stage.form)
             s.upside = !!stage.form.flip
           }
-          if (stage.form.flip) turnedFrom.set(k, (await whole.evaluate(`window.__noticeShot([35, 22])`)) as string)
+          if (stage.form.flip) turnedFrom.set(k, (await whole.evaluate(`window.__noticeShot([35, 22])`, ['shot', heapKey(all.flat())])) as string)
         }
         await whole.close()
         parts[k] = got
       }
-      // Trois pages à la fois : le rendu est logiciel, chaque page occupe un cœur.
-      const queue = [...jobs]
-      await Promise.all(Array.from({ length: 3 }, async () => { for (let j = queue.shift(); j; j = queue.shift()) await work(j) }))
-      let rank = 0, base = ''
+      // Une page par cœur (le rendu est logiciel), les plus longues formes d'abord.
+      const queue = [...jobs].sort((a, b) => b.stage.steps.length - a.stage.steps.length)
+      await Promise.all(Array.from({ length: Math.min(6, Math.max(2, os.availableParallelism())) }, async () => { for (let j = queue.shift(); j; j = queue.shift()) await work(j) }))
+      let rank = 0, below = ''
       const mounted: Placement[] = []
       for (const { stage, offset, k } of jobs) {
         if (stage.kind === 'join') {
           const lot = joined[rank - 1]
           if (!opts.onlySteps || opts.onlySteps.includes(offset + 1)) {
             const at = contacts(mounted, lot)
-            const shot = (await joinPage.evaluate(`window.__noticeJoin(${rank}, ${steps.at(-1)?.view ?? 0}, ${JSON.stringify(at)}, ${JSON.stringify(contacts(mounted, lot, true))})`)) as { image: string; view: number; top: string; inset: string }
-            steps.push({ n: offset + 1, image: shot.image, view: shot.view, top: shot.top, inset: shot.inset, turned: false, under: false, lines: [], join: { top: letter(stage.form!), base } })
+            const args = `${steps.at(-1)?.view ?? 0}, ${JSON.stringify(at)}, ${JSON.stringify(contacts(mounted, lot, true))}`
+            const shot = (await joinPage.evaluate(`window.__noticeJoin(${rank}, ${args})`, ['join', rank, args, lotKeys])) as { image: string; view: number; top: string; inset: string }
+            steps.push({ n: offset + 1, image: shot.image, view: shot.view, top: shot.top, inset: shot.inset, turned: false, under: false, lines: [], join: { top: letter(stage.form!), base: below } })
             frames.push({ n: offset + 1, view: shot.view, placements: [], stage: k, act: 'join' })
           }
-          base += letter(stage.form!)
+          below += letter(stage.form!)
           mounted.push(...lot)
           continue
         }
@@ -867,13 +887,13 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
         }
         const from = turnedFrom.get(k)
         if (from && steps.length) {
-          const to = (await joinPage.evaluate(`window.__noticeShot([35, 22], { only: ${rank - 1} })`)) as string
+          const to = (await joinPage.evaluate(`window.__noticeShot([35, 22], { only: ${rank - 1} })`, ['only', lotKeys[rank - 1]])) as string
           const n = steps.at(-1)!.n
           steps.push({ n, image: '', view: 0, turned: false, under: false, lines: [], form: letter(stage.form!), flip: { from, to } })
           frames.push({ n, view: 0, placements: [], stage: k, act: 'flip' })
         }
         // La première forme et ce qui se pose dessus n'ont pas de page d'assemblage : ils sont déjà réunis.
-        if (!mounted.length || stage.kind === 'finish') { if (!mounted.length) base = letter(stage.form!); mounted.push(...stage.source.flat()) }
+        if (!mounted.length || stage.kind === 'finish') { if (!mounted.length) below = letter(stage.form!); mounted.push(...stage.source.flat()) }
       }
       return { page: await (async () => { await joinPage.close(); return open(bare, 'modele.html', 1500, 1125, [model.placements.filter((p) => !isAccessory([p])), accPlacements].filter((l) => l.length)) })(), last: at }
     })()
@@ -922,7 +942,7 @@ export async function buildNotice(model: Model, outDir: string, opts: NoticeOpti
     }
     return { file: out, hiddenSteps: [...new Set(steps.filter((s) => s.hidden).map((s) => s.n))], cramped, adrift: adrift.map((k) => `${steps[k].n}${steps[k].part ?? ''}`) }
   } finally {
-    await browser.close()
+    await Promise.all(browsers.map((b) => b.close()))
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 }
